@@ -49,6 +49,33 @@ NODE
 
 npm install --no-audit --no-fund
 
+# Expo SQLite web's default AccessHandlePoolVFS is single-instance and fails when a stale
+# Chrome tab/custom-tab worker still owns OPFS sync handles. Use wa-sqlite's cooperative
+# multi-tab VFS for the hosted tester only; native Android still uses expo-sqlite normally.
+cp "$ROOT/patches/OPFSCoopSyncVFS.js" node_modules/expo-sqlite/web/wa-sqlite/OPFSCoopSyncVFS.js
+node <<'NODE'
+const fs = require('fs');
+for (const file of [
+  'node_modules/expo-sqlite/web/worker.ts',
+  'node_modules/expo-sqlite/web/worker.js',
+]) {
+  if (!fs.existsSync(file)) continue;
+  const before = fs.readFileSync(file, 'utf8');
+  let after = before.replace(
+    "import { AccessHandlePoolVFS } from './wa-sqlite/AccessHandlePoolVFS';",
+    "import { OPFSCoopSyncVFS } from './wa-sqlite/OPFSCoopSyncVFS';"
+  );
+  after = after.replaceAll('AccessHandlePoolVFS', 'OPFSCoopSyncVFS');
+  if (after === before || after.includes('AccessHandlePoolVFS')) {
+    throw new Error(`Could not switch expo-sqlite web VFS in ${file}`);
+  }
+  if (!after.includes('OPFSCoopSyncVFS.create')) {
+    throw new Error(`Cooperative VFS create call missing in ${file}`);
+  }
+  fs.writeFileSync(file, after);
+}
+NODE
+
 # Expo SQLite 57 imports its WASM asset from inside the web worker. On static SPA hosting,
 # that generated asset URL can fall through to index.html. Pin the worker to a real root asset
 # and ship the exact WASM binary from the installed matching expo-sqlite package.
