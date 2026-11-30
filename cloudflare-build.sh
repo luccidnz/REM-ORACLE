@@ -20,6 +20,10 @@ fi
 
 cd "$WORKDIR"
 
+# Inject the real Tohunga Tech mark supplied for REM ORACLE.
+mkdir -p assets/branding
+cp "$ROOT/branding/tohunga-tech-logo.png" assets/branding/tohunga-tech-logo-placeholder.png
+
 # Expo SDK 57 / Reanimated 4.5.1 require the SDK-compatible Worklets 0.10.x line.
 node -e "const fs=require('fs');const p=require('./package.json');p.dependencies['react-native-worklets']='0.10.1';fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n')"
 
