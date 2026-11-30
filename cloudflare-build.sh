@@ -55,6 +55,15 @@ npm install --no-audit --no-fund
 cp "$ROOT/patches/OPFSCoopSyncVFS.js" node_modules/expo-sqlite/web/wa-sqlite/OPFSCoopSyncVFS.js
 node <<'NODE'
 const fs = require('fs');
+const p = 'node_modules/expo-sqlite/web/wa-sqlite/OPFSCoopSyncVFS.js';
+let src = fs.readFileSync(p, 'utf8');
+src = src
+  .replace("from '../FacadeVFS.js'", "from './FacadeVFS.js'")
+  .replace("from '../VFS.js'", "from './VFS.js'");
+fs.writeFileSync(p, src);
+NODE
+node <<'NODE'
+const fs = require('fs');
 for (const file of [
   'node_modules/expo-sqlite/web/worker.ts',
   'node_modules/expo-sqlite/web/worker.js',
