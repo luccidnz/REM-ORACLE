@@ -23,6 +23,26 @@ cd "$WORKDIR"
 # Expo SDK 57 / Reanimated 4.5.1 require the SDK-compatible Worklets 0.10.x line.
 node -e "const fs=require('fs');const p=require('./package.json');p.dependencies['react-native-worklets']='0.10.1';fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n')"
 
+# The dependency-free Node core build uses explicit .js ESM specifiers. Metro resolves the
+# original TypeScript source directly, so normalize only relative source imports for web export.
+node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+
+function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (/\.(ts|tsx)$/.test(entry.name)) {
+      const before = fs.readFileSync(full, 'utf8');
+      const after = before.replace(/(['"])(\.\.?\/[^'"]+?)\.js\1/g, '$1$2$1');
+      if (after !== before) fs.writeFileSync(full, after);
+    }
+  }
+}
+for (const dir of ['src', 'app']) if (fs.existsSync(dir)) walk(dir);
+NODE
+
 npm install --no-audit --no-fund
 npm run web:build
 
