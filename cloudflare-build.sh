@@ -44,7 +44,53 @@ for (const dir of ['src', 'app']) if (fs.existsSync(dir)) walk(dir);
 NODE
 
 npm install --no-audit --no-fund
+
+# Expo SQLite 57 imports its WASM asset from inside the web worker. On static SPA hosting,
+# that generated asset URL can fall through to index.html. Pin the worker to a real root asset
+# and ship the exact WASM binary from the installed matching expo-sqlite package.
+mkdir -p public
+cp node_modules/expo-sqlite/web/wa-sqlite/wa-sqlite.wasm public/wa-sqlite.wasm
+node <<'NODE'
+const fs = require('fs');
+for (const file of [
+  'node_modules/expo-sqlite/web/worker.ts',
+  'node_modules/expo-sqlite/web/worker.js',
+]) {
+  if (!fs.existsSync(file)) continue;
+  const before = fs.readFileSync(file, 'utf8');
+  const after = before.replace(
+    /(?:\/\/ @ts-expect-error wasm module is not typed\s*)?import wasmModule from ['"]\.\/wa-sqlite\/wa-sqlite\.wasm['"];?/,
+    "const wasmModule = '/wa-sqlite.wasm';"
+  );
+  if (after === before) {
+    throw new Error(`Could not patch expo-sqlite WASM URL in ${file}`);
+  }
+  fs.writeFileSync(file, after);
+}
+NODE
+
+# Make the WASM response explicit under Cloudflare Pages.
+cat >> public/_headers <<'EOF'
+
+/wa-sqlite.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+EOF
+
 npm run web:build
+
+# Refuse deployment unless the emitted SQLite WASM is actually a WebAssembly binary.
+node <<'NODE'
+const fs = require('fs');
+const p = 'dist/wa-sqlite.wasm';
+if (!fs.existsSync(p)) throw new Error('dist/wa-sqlite.wasm is missing');
+const b = fs.readFileSync(p);
+const magic = [...b.subarray(0, 4)].map(x => x.toString(16).padStart(2, '0')).join('');
+if (magic !== '0061736d') {
+  throw new Error(`Invalid WASM magic bytes: ${magic}`);
+}
+console.log(`REM ORACLE SQLite WASM verified: ${magic} (${b.length} bytes)`);
+NODE
 
 cd "$ROOT"
 rm -rf dist
