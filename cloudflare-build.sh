@@ -24,6 +24,33 @@ cd "$WORKDIR"
 mkdir -p assets/branding
 cp "$ROOT/branding/tohunga-tech-logo.png" assets/branding/tohunga-tech-logo-placeholder.png
 
+# Replace the first onboarding icon shell with the real Tohunga Tech logo.
+node <<'NODE'
+const fs = require('fs');
+const p = 'app/onboarding.tsx';
+let src = fs.readFileSync(p, 'utf8');
+
+src = src.replace(
+  "import { Pressable, StyleSheet, Text, View } from 'react-native';",
+  "import { Image, Pressable, StyleSheet, Text, View } from 'react-native';"
+);
+
+src = src.replace(
+  "<View style={styles.iconShell}><Ionicons name={page.icon} size={72} color={colours.violetBright} /></View>",
+  "<View style={styles.iconShell}>{index === 0 ? <Image source={require('../assets/branding/tohunga-tech-logo-placeholder.png')} style={styles.logoImage} resizeMode=\"contain\" /> : <Ionicons name={page.icon} size={72} color={colours.violetBright} />}</View>"
+);
+
+src = src.replace(
+  "iconShell: { width: 156, height: 156, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(157,92,255,0.12)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: spacing.xl },",
+  "iconShell: { width: 172, height: 172, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(5,10,20,0.44)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: spacing.xl },\n  logoImage: { width: 160, height: 160, borderRadius: 28 },"
+);
+
+if (!src.includes("logoImage:") || !src.includes("require('../assets/branding/tohunga-tech-logo-placeholder.png')")) {
+  throw new Error('Failed to patch onboarding Tohunga Tech logo');
+}
+fs.writeFileSync(p, src);
+NODE
+
 # Expo SDK 57 / Reanimated 4.5.1 require the SDK-compatible Worklets 0.10.x line.
 node -e "const fs=require('fs');const p=require('./package.json');p.dependencies['react-native-worklets']='0.10.1';fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n')"
 
