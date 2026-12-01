@@ -7,3 +7,5 @@ This repository is the source for the REM ORACLE tester and native Android lanes
 Dream data remains local to the tester's device. The hosted tester channel serves application assets only.
 
 Tester channel: Cloudflare production deploys are enabled from `main`.
+
+Current branded tester checkpoint: v0.1.2.
