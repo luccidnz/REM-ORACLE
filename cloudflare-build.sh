@@ -44,6 +44,7 @@ NODE
 
 # Apply the tested mobile-web polish layer captured from real device screenshots.
 node "$ROOT/patches/web-mobile-polish.mjs" "$WORKDIR"
+node "$ROOT/patches/web-icon-hardening.mjs" "$WORKDIR"
 
 npm install --no-audit --no-fund
 
