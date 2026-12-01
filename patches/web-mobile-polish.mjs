@@ -16,7 +16,7 @@ function edit(rel, edits) {
 
 edit('app/onboarding.tsx', [
   [
-    "];\\n\\nexport default function OnboardingScreen()",
+    "];\n\nexport default function OnboardingScreen()",
     `];
 
 const WEB_PAGE_GLYPHS: Partial<Record<keyof typeof Ionicons.glyphMap, string>> = {
@@ -67,7 +67,7 @@ export default function OnboardingScreen()`,
   ],
   [
     "  iconShell: { width: 156, height: 156, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(157,92,255,0.12)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: spacing.xl },",
-    "  iconShell: { width: 118, height: 118, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(157,92,255,0.10)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: 22 },\\n  webGlyph: { color: colours.violetBright, fontSize: 58, lineHeight: 64, fontWeight: '700', textAlign: 'center' },",
+    "  iconShell: { width: 118, height: 118, borderRadius: 34, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(157,92,255,0.10)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: 22 },\n  webGlyph: { color: colours.violetBright, fontSize: 58, lineHeight: 64, fontWeight: '700', textAlign: 'center' },",
     'onboarding icon shell',
   ],
   [
