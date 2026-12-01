@@ -11,3 +11,5 @@ Tester channel: Cloudflare production deploys are enabled from `main`.
 Current branded tester checkpoint: v0.1.2.
 
 Mobile web polish checkpoint: onboarding + Dream Map layout/icon hardening.
+
+Global web icon hardening: enabled.
