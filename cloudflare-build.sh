@@ -42,6 +42,9 @@ function walk(dir) {
 for (const dir of ['src', 'app']) if (fs.existsSync(dir)) walk(dir);
 NODE
 
+# Apply the tested mobile-web polish layer captured from real device screenshots.
+node "$ROOT/patches/web-mobile-polish.mjs" "$WORKDIR"
+
 npm install --no-audit --no-fund
 
 # Hosted-web-only SQLite VFS hardening. Native Android keeps normal expo-sqlite.
