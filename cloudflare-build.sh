@@ -46,7 +46,7 @@ src = src.replace(
   "iconShell: { width: 172, height: 172, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(5,10,20,0.44)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: spacing.xl },\n  logoImage: { width: 160, height: 160, borderRadius: 28 },"
 );
 
-if (!src.includes("logoImage:") || !src.includes("require('../assets/branding/tohunga-tech-logo-placeholder.png')")) {
+if (!src.includes("logoImage:") || !src.includes("uri: '/tohunga-tech-logo.png'")) {
   throw new Error('Failed to patch onboarding Tohunga Tech logo');
 }
 fs.writeFileSync(p, src);
