@@ -4,7 +4,7 @@ import path from 'node:path';
 const root = process.argv[2];
 if (!root) throw new Error('Expected REM ORACLE source root');
 
-const componentPath = path.join(root, 'components/ui/WebSafeIcon.tsx');
+const componentPath = path.join(root, 'src/components/ui/WebSafeIcon.tsx');
 fs.mkdirSync(path.dirname(componentPath), { recursive: true });
 fs.writeFileSync(componentPath, `import { Platform, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
