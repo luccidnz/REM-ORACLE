@@ -21,8 +21,9 @@ fi
 cd "$WORKDIR"
 
 # Inject the real Tohunga Tech mark supplied for REM ORACLE.
-mkdir -p assets/branding
+mkdir -p assets/branding public
 cp "$ROOT/branding/tohunga-tech-logo.png" assets/branding/tohunga-tech-logo-placeholder.png
+cp "$ROOT/branding/tohunga-tech-logo.png" public/tohunga-tech-logo.png
 
 # Replace the first onboarding icon shell with the real Tohunga Tech logo.
 node <<'NODE'
@@ -37,7 +38,7 @@ src = src.replace(
 
 src = src.replace(
   "<View style={styles.iconShell}><Ionicons name={page.icon} size={72} color={colours.violetBright} /></View>",
-  "<View style={styles.iconShell}>{index === 0 ? <Image source={require('../assets/branding/tohunga-tech-logo-placeholder.png')} style={styles.logoImage} resizeMode=\"contain\" /> : <Ionicons name={page.icon} size={72} color={colours.violetBright} />}</View>"
+  "<View style={styles.iconShell}>{index === 0 ? <Image source={{ uri: '/tohunga-tech-logo.png' }} style={styles.logoImage} resizeMode=\"contain\" /> : <Ionicons name={page.icon} size={72} color={colours.violetBright} />}</View>"
 );
 
 src = src.replace(
