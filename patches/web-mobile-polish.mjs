@@ -8,7 +8,7 @@ function edit(rel, edits) {
   const file = path.join(root, rel);
   let src = fs.readFileSync(file, 'utf8');
   for (const [from, to, label] of edits) {
-    if (!src.includes(from)) throw new Error(\`web mobile polish: missing \${label} in \${rel}\`);
+    if (!src.includes(from)) throw new Error(`web mobile polish: missing ${label} in ${rel}`);
     src = src.replace(from, to);
   }
   fs.writeFileSync(file, src);
@@ -17,7 +17,7 @@ function edit(rel, edits) {
 edit('app/onboarding.tsx', [
   [
     "];\\n\\nexport default function OnboardingScreen()",
-    \`];
+    `];
 
 const WEB_PAGE_GLYPHS: Partial<Record<keyof typeof Ionicons.glyphMap, string>> = {
   'shield-checkmark-outline': '◇',
@@ -32,7 +32,7 @@ function OnboardingGlyph({ name }: { name: keyof typeof Ionicons.glyphMap }) {
   return <Ionicons name={name} size={58} color={colours.violetBright} />;
 }
 
-export default function OnboardingScreen()\`,
+export default function OnboardingScreen()`,
     'onboarding web glyph helper',
   ],
   [
@@ -99,13 +99,13 @@ edit('app/(tabs)/map.tsx', [
     'map Platform import',
   ],
   [
-    \`const WINDOWS = [
+    `const WINDOWS = [
   { label: 'All', value: null },
   { label: '30D', value: 30 },
   { label: '90D', value: 90 },
   { label: '1Y', value: 365 },
-] as const;\`,
-    \`const WINDOWS = [
+] as const;`,
+    `const WINDOWS = [
   { label: 'All', value: null },
   { label: '30D', value: 30 },
   { label: '90D', value: 90 },
@@ -132,7 +132,7 @@ function MapIcon({ name, size, color }: { name: keyof typeof Ionicons.glyphMap; 
     return <Text style={{ color, fontSize: Math.max(13, size * 0.92), lineHeight: size + 2, fontWeight: '700', textAlign: 'center' }}>{WEB_ICON_GLYPHS[name] ?? '•'}</Text>;
   }
   return <Ionicons name={name} size={size} color={color} />;
-}\`,
+}`,
     'map web icon helper',
   ],
   ['<Ionicons name="bug-outline" size={20} color={diagnosticsOpen ? colours.amber : colours.textMuted} />', '<MapIcon name="bug-outline" size={20} color={diagnosticsOpen ? colours.amber : colours.textMuted} />', 'map diagnostics icon'],
@@ -164,13 +164,13 @@ edit('app/(tabs)/_layout.tsx', [
     'tabs Platform import',
   ],
   [
-    \`const icons = {
+    `const icons = {
   map: ['map-outline', 'map'] as const,
   journal: ['moon-outline', 'moon'] as const,
   insights: ['sparkles-outline', 'sparkles'] as const,
   profile: ['person-circle-outline', 'person-circle'] as const,
-};\`,
-    \`const icons = {
+};`,
+    `const icons = {
   map: ['map-outline', 'map'] as const,
   journal: ['moon-outline', 'moon'] as const,
   insights: ['sparkles-outline', 'sparkles'] as const,
@@ -182,7 +182,7 @@ const webGlyphs: Record<keyof typeof icons, string> = {
   journal: '◐',
   insights: '✦',
   profile: '◉',
-};\`,
+};`,
     'tabs web glyphs',
   ],
   [
