@@ -147,6 +147,23 @@ EOF
 
 npm run web:build
 
+# Expo export does not reliably carry arbitrary public files into dist in this setup.
+# Copy the real Tohunga Tech mark into the final publish directory explicitly.
+cp "$ROOT/branding/tohunga-tech-logo.png" dist/tohunga-tech-logo.png
+
+# Refuse deployment unless the emitted logo is a real PNG.
+node <<'NODE'
+const fs = require('fs');
+const p = 'dist/tohunga-tech-logo.png';
+if (!fs.existsSync(p)) throw new Error('dist/tohunga-tech-logo.png is missing');
+const b = fs.readFileSync(p);
+const magic = [...b.subarray(0, 8)].map(x => x.toString(16).padStart(2, '0')).join('');
+if (magic !== '89504e470d0a1a0a') {
+  throw new Error(`Invalid PNG magic bytes: ${magic}`);
+}
+console.log(`REM ORACLE Tohunga Tech logo verified: ${magic} (${b.length} bytes)`);
+NODE
+
 # Refuse deployment unless the emitted SQLite WASM is actually a WebAssembly binary.
 node <<'NODE'
 const fs = require('fs');
