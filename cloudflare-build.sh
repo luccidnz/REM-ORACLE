@@ -33,12 +33,12 @@ let src = fs.readFileSync(p, 'utf8');
 
 src = src.replace(
   "import { Pressable, StyleSheet, Text, View } from 'react-native';",
-  "import { Image, Pressable, StyleSheet, Text, View } from 'react-native';"
+  "import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';"
 );
 
 src = src.replace(
   "<View style={styles.iconShell}><Ionicons name={page.icon} size={72} color={colours.violetBright} /></View>",
-  "<View style={styles.iconShell}>{index === 0 ? <Image source={{ uri: '/tohunga-tech-logo.png' }} style={styles.logoImage} resizeMode=\"contain\" /> : <Ionicons name={page.icon} size={72} color={colours.violetBright} />}</View>"
+  "<View style={styles.iconShell}>{index === 0 ? (Platform.OS === 'web' ? <img src=\"/tohunga-tech-logo.png\" alt=\"Tohunga Tech\" style={{ width: 160, height: 160, objectFit: 'contain', borderRadius: 28, display: 'block' }} /> : null) : <Ionicons name={page.icon} size={72} color={colours.violetBright} />}</View>"
 );
 
 src = src.replace(
@@ -46,7 +46,7 @@ src = src.replace(
   "iconShell: { width: 172, height: 172, borderRadius: radius.xl, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: 'rgba(5,10,20,0.44)', borderWidth: 1, borderColor: colours.borderStrong, marginBottom: spacing.xl },\n  logoImage: { width: 160, height: 160, borderRadius: 28 },"
 );
 
-if (!src.includes("logoImage:") || !src.includes("uri: '/tohunga-tech-logo.png'")) {
+if (!src.includes("Platform.OS === 'web'") || !src.includes('tohunga-tech-logo.png')) {
   throw new Error('Failed to patch onboarding Tohunga Tech logo');
 }
 fs.writeFileSync(p, src);
