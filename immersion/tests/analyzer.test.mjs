@@ -1,0 +1,130 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { analyseDream } from '../.core-build/src/core/analysis/deterministicAnalyzer.js';
+
+const dream = {
+  title: 'The Neon River That Knew My Name',
+  content: 'I stood beside a glowing neon river and crossed a broken bridge. Shadows moved under the water. The river called my name and I floated above it, afraid but filled with awe and strange calm.',
+  dreamDate: '2026-08-06',
+  isLucid: false,
+  audioUri: null,
+};
+
+test('local oracle extracts stable symbols and a normalised vector', () => {
+  const result = analyseDream(dream, new Date('2026-08-06T00:00:00.000Z'));
+  const symbols = result.symbols.map((symbol) => symbol.canonical);
+  assert.ok(symbols.includes('water'));
+  assert.ok(symbols.includes('bridge'));
+  assert.ok(symbols.includes('shadow'));
+  assert.ok(symbols.includes('name'));
+  assert.equal(result.featureVector.values.length, 128);
+  const norm = Math.sqrt(result.featureVector.values.reduce((sum, value) => sum + value * value, 0));
+  assert.ok(Math.abs(norm - 1) < 0.001);
+  assert.match(result.disclaimer, /symbolic reflection, not diagnosis/i);
+  assert.equal(result.source, 'local-oracle-v1');
+});
+
+test('analysis is deterministic when time is controlled', () => {
+  const now = new Date('2026-08-06T00:00:00.000Z');
+  assert.deepEqual(analyseDream(dream, now), analyseDream(dream, now));
+});
+
+
+test('neutral language does not fabricate emotional evidence', () => {
+  const result = analyseDream({
+    title: 'A Plain Workshop',
+    content: 'I placed three wooden blocks on a table, opened a drawer, wrote a number on paper, and closed the window.',
+    dreamDate: '2026-08-07',
+    isLucid: false,
+    audioUri: null,
+  }, new Date('2026-08-07T00:00:00.000Z'));
+
+  assert.deepEqual(result.emotions, []);
+  assert.equal(result.emotionalIntensity, 0);
+  assert.equal(result.valence, 0);
+  assert.equal(result.arousal, 0);
+  assert.equal(result.engineVersion, 'local-oracle-1.2.0');
+});
+
+test('oracle recognises a broader real-world dream symbol vocabulary', () => {
+  const result = analyseDream({
+    title: 'Keys beneath the mountain storm',
+    content: 'A key was buried beneath a tree in a forest. I climbed a mountain as a storm rolled in, then entered a cave and found a tunnel beside an old road. An elevator opened onto a school where my teeth fell out beside a clock and money covered the floor.',
+    dreamDate: '2026-08-08',
+    isLucid: false,
+    audioUri: null,
+  }, new Date('2026-08-08T00:00:00.000Z'));
+
+  const symbols = new Set(result.symbols.map((symbol) => symbol.canonical));
+  for (const expected of ['key', 'tree', 'forest', 'mountain', 'storm', 'cave', 'tunnel', 'road', 'elevator', 'school', 'teeth', 'time', 'money']) {
+    assert.ok(symbols.has(expected), `expected symbol ${expected}`);
+  }
+});
+
+test('oracle interpretation explains the measured theme role of multiple detected symbols', () => {
+  const result = analyseDream({
+    title: 'The key under the tree',
+    content: 'I found a key under a huge tree. Its roots wrapped around a locked gate while I wondered whether to open it.',
+    dreamDate: '2026-08-09',
+    isLucid: false,
+    audioUri: null,
+  }, new Date('2026-08-09T00:00:00.000Z'));
+
+  assert.match(result.interpretation, /tree[\s\S]*(growth|lineage)/i);
+  assert.match(result.interpretation, /for you|if that fits/i);
+  assert.ok(result.symbols.some(s => s.canonical === 'key'));
+});
+
+test('sparse recall preserves a waking impression without inventing a scene', () => {
+  const content = "I cannot recall the story. I woke up feeling eerie.";
+  const r = analyseDream({ ...dream, content });
+  assert.match(r.summary, /hazy.*eerie/i);
+  assert.doesNotMatch(r.summary, /I cannot recall/);
+  assert.deepEqual(r.symbols, []);
+  assert.match(r.reflectionPrompts[0], /eerie/);
+});
+
+test('a confrontation takes precedence over furniture and keeps lucidity and waking distinct', () => {
+  const content = 'A puppet looked possessed on a bed. I fought the puppet with a sword. I knew I was dreaming just before I woke, my hands still moving.';
+  const r = analyseDream({ ...dream, content, isLucid: true });
+  assert.equal(r.symbols[0].canonical, 'confrontation');
+  assert.ok(!r.symbols.some(s => s.canonical === 'bedroom'));
+  assert.match(r.summary, /confrontation involving a sword/);
+  assert.match(r.summary, /movement around waking/);
+  assert.match(r.summary, /final moments/);
+  assert.ok(r.summary.length < 240);
+});
+
+test('mentioning real life alone does not imply moving in sleep', () => {
+  const r = analyseDream({ ...dream, content: 'I opened a door in a house I knew in real life. Then I woke.' });
+  assert.doesNotMatch(r.summary, /movement around waking/);
+});
+
+test('upgrading an older local entry preserves its identity and flags, and is idempotent', async () => {
+  const { refreshSavedReading } = await import('../.core-build/src/core/analysis/refreshSavedReading.js');
+  const original = { ...dream, id: 'synthetic-a', isPinned: true, isFavourite: true, createdAt: '2026-08-01T00:00:00.000Z', updatedAt: '2026-08-06T10:00:00.000Z', analysis: { ...analyseDream(dream), summary: dream.content, engineVersion: 'local-oracle-1.0.0' }, clusterId: 'old', position: { x: 1, y: 2, z: 3 } };
+  const refreshed = refreshSavedReading(original);
+  assert.notEqual(refreshed.analysis.summary, original.content);
+  assert.equal(refreshed.clusterId, refreshed.analysis.themes[0].label);
+  for (const key of ['id', 'createdAt', 'updatedAt', 'isPinned', 'isFavourite', 'content', 'audioUri']) assert.equal(refreshed[key], original[key]);
+  assert.equal(refreshSavedReading(refreshed), refreshed);
+});
+
+test('short scene and waking feeling become a recap rather than two copied sentences', () => {
+  const content = 'I climbed a ladder and found a clock spinning on its side. I woke feeling curious.';
+  const { summary } = analyseDream({ ...dream, content });
+  for (const detail of ['ladder', 'clock', 'curious']) assert.ok(summary.includes(detail));
+  for (const sentence of content.split('.').filter(Boolean)) assert.ok(!summary.includes(sentence.trim()));
+});
+
+test('a long entry has a bounded summary with only brief quotations', () => {
+  const content = [
+    'I walked beside the river with my shoes in my hand as the light fell across the stones.',
+    'A small boat appeared upstream and a drum began to sound from somewhere on the bank.',
+    'When I reached the bridge its boards lifted from the water as if someone had pulled on them.',
+    'I waited there for a little while before crossing and woke up wondering where the track would lead.',
+  ].join(' ');
+  const { summary } = analyseDream({ ...dream, content });
+  assert.ok(summary.split(/\s+/).length < content.split(/\s+/).length / 2);
+  assert.ok([...summary.matchAll(/“([^”]*)”/g)].every(m => m[1].split(/\s+/).length <= 12));
+});

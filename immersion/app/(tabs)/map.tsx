@@ -271,7 +271,7 @@ export default function DreamMapScreen() {
 
         {selectedDream ? (
           <View style={styles.focusCard}>
-            <MoodSeal mood={selectedDream.analysis.dominantMood} size={48} />
+            <MoodSeal dreamId={selectedDream.id} size={48} />
             <Pressable style={styles.focusMain} onPress={() => router.push(`/dream/${selectedDream.id}`)}>
               <View style={styles.focusMetaRow}>
                 <Text style={[styles.focusMood, { color: MOOD_PALETTE[selectedDream.analysis.dominantMood].glow }]}>{MOOD_PALETTE[selectedDream.analysis.dominantMood].label.toUpperCase()}</Text>

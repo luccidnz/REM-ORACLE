@@ -104,7 +104,7 @@ export default function JournalScreen() {
               <GlassCard style={[styles.card, item.isPinned && styles.pinnedCard]}>
                 <LinearGradient colors={[`${palette.primary}20`, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                 <View style={styles.cardContent}>
-                  <MoodSeal mood={item.analysis.dominantMood} />
+                  <MoodSeal dreamId={item.id} />
                   <View style={styles.cardMain}>
                     <View style={styles.titleRow}>
                       <Text numberOfLines={2} style={styles.cardTitle}>{item.title}</Text>

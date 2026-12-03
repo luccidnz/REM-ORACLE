@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { AdditiveBlending, Color, Group, Mesh } from 'three';
 import { useFrame, type ThreeEvent } from '@react-three/fiber/native';
 import type { DreamRecord } from '@/core/models';
-import { MOOD_PALETTE } from '@/core/analysis/lexicons';
+import { orbAppearance } from '@/core/map/orbAppearance';
 import { seededUnit } from '@/utils/hash';
 
 import { orbFragment, orbVertex } from './astralMaterials';
@@ -18,11 +18,13 @@ export function DreamOrb({ dream, selected, reduceMotion, onPress }: DreamOrbPro
   const group = useRef<Group>(null);
   const core = useRef<Mesh>(null);
   const [pressed, setPressed] = useState(false);
-  const palette = MOOD_PALETTE[dream.analysis.dominantMood];
+  const appearance = useMemo(() => orbAppearance(dream.id), [dream.id]);
   const uniforms = useMemo(() => ({
-    uBody: { value: new Color(palette.primary) },
-    uRim: { value: new Color(palette.glow) },
-  }), [palette]);
+    uBody: { value: new Color(appearance.primary) },
+    uRim: { value: new Color(appearance.glow) },
+    uSurface: { value: appearance.surfaceIndex },
+    uPhase: { value: appearance.phase },
+  }), [appearance]);
   const seed = seededUnit(dream.id, 'orb-phase') * Math.PI * 2;
   const baseScale = 0.28 + dream.analysis.emotionalIntensity * 0.17 + (dream.isLucid ? 0.06 : 0);
 
@@ -50,25 +52,28 @@ export function DreamOrb({ dream, selected, reduceMotion, onPress }: DreamOrbPro
     <group ref={group} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
       <mesh
         ref={core}
+        rotation={[0, appearance.phase, appearance.tilt]}
         onClick={handlePress}
         onPointerDown={() => setPressed(true)}
         onPointerUp={() => setPressed(false)}
       >
-        <sphereGeometry args={[1, 24, 16]} />
+        {appearance.surface === 'faceted'
+          ? <icosahedronGeometry args={[1, 1]} />
+          : <sphereGeometry args={[1, 24, 16]} />}
         <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} />
       </mesh>
       <mesh scale={1.35}>
         <sphereGeometry args={[1, 24, 18]} />
-        <meshBasicMaterial color={palette.glow} transparent opacity={selected ? 0.2 : 0.11} depthWrite={false} blending={AdditiveBlending} />
+        <meshBasicMaterial color={appearance.glow} transparent opacity={selected ? 0.2 : 0.11} depthWrite={false} blending={AdditiveBlending} />
       </mesh>
       <mesh scale={1.75}>
         <sphereGeometry args={[1, 20, 14]} />
-        <meshBasicMaterial color={palette.primary} transparent opacity={selected ? 0.08 : 0.035} depthWrite={false} blending={AdditiveBlending} />
+        <meshBasicMaterial color={appearance.primary} transparent opacity={selected ? 0.08 : 0.035} depthWrite={false} blending={AdditiveBlending} />
       </mesh>
       {dream.isLucid || selected ? (
         <mesh rotation={[1.14, 0.18, -0.28]}>
           <torusGeometry args={[1.22, 0.035, 8, 64]} />
-          <meshBasicMaterial color={dream.isLucid ? "#EBD5A1" : palette.glow} transparent opacity={0.72} blending={AdditiveBlending} />
+          <meshBasicMaterial color={dream.isLucid ? "#EBD5A1" : appearance.glow} transparent opacity={0.72} blending={AdditiveBlending} />
         </mesh>
       ) : null}
     </group>

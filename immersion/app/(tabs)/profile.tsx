@@ -1,3 +1,4 @@
+import appConfig from '../../app.json';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -63,7 +64,7 @@ export default function ProfileScreen() {
 
       <Text style={styles.section}>REM ORACLE</Text>
       <GlassCard>
-        <MenuRow icon="information-circle-outline" label="Version" detail="0.1.2" />
+        <MenuRow icon="information-circle-outline" label="Version" detail={appConfig.expo.version} />
         <MenuRow icon="business-outline" label="Built by" detail="Tohunga-Tech" last />
       </GlassCard>
     </Screen>

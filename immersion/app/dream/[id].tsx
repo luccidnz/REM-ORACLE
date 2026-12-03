@@ -79,7 +79,7 @@ export default function DreamDetailScreen() {
       <LinearGradient colors={[`${palette.primary}28`, '#101022', '#0D0E1D']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
         style={[styles.hero, { borderColor: `${palette.glow}42` }]}>
         <View style={styles.heroRow}>
-          <MoodSeal mood={dream.analysis.dominantMood} size={60} />
+          <MoodSeal dreamId={dream.id} size={60} />
           <View style={styles.heroMeta}>
             <Text style={styles.date}>{formatDreamDate(dream.dreamDate)}</Text>
             <Text style={[styles.heroMood, { color: palette.glow }]}>{palette.label}{dream.isLucid ? ' · Lucid' : ''}</Text>
@@ -108,12 +108,14 @@ export default function DreamDetailScreen() {
         <Text selectable style={styles.reflection}>{dream.analysis.interpretation}</Text>
       </GlassCard>
 
-      <SectionLabel style={styles.section}>Emotional Intensity</SectionLabel>
+      {dream.analysis.emotions.length > 0 && <>
+      <SectionLabel style={styles.section}>Emotional cues in the wording</SectionLabel>
       <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(dream.analysis.emotionalIntensity * 100)}%`, backgroundColor: palette.glow }]} /></View>
       <Text style={[styles.mood, { color: palette.glow }]}>{palette.label}</Text>
+      </>}
 
       <SectionLabel style={styles.section}>Emotions</SectionLabel>
-      <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>No distinct emotion surfaced in the text.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={`${emotion.key} ${Math.round(emotion.score * 100)}%`} accent={palette.glow} />)}</View>
+      <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
       <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <TagPill key={symbol.canonical} label={symbol.label} />)}</View>

@@ -1,3 +1,4 @@
+import appConfig from '../app.json';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -224,7 +225,7 @@ export default function SettingsScreen() {
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
       <Pressable style={styles.dangerButton} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
-      <Text style={styles.footer}>REM ORACLE 0.1.2 · Tohunga-Tech · Sovereign local foundation</Text>
+      <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
     </Screen>
   );
 }

@@ -1,25 +1,39 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { StyleSheet, View } from 'react-native';
-import { MOOD_PALETTE } from '@/core/analysis/lexicons';
-import type { DreamMood } from '@/core/models';
+import { orbAppearance } from '@/core/map/orbAppearance';
 
-/** A static two-layer seal, also suitable for recycled journal rows. */
-export function MoodSeal({ mood, size = 36 }: { mood: DreamMood; size?: number }) {
-  const { primary, glow } = MOOD_PALETTE[mood];
+/** Static miniature of the mapped orb, suitable for recycled journal rows. */
+export function MoodSeal({ dreamId, size = 36 }: { dreamId: string; size?: number }) {
+  const { primary, glow, surface, tilt } = orbAppearance(dreamId);
+  const diameter = size * 0.68;
   return (
     <View accessible={false} pointerEvents="none" style={[styles.orbit, {
       width: size, height: size, borderRadius: size / 2,
-      backgroundColor: primary + '12', borderColor: glow + '40',
+      backgroundColor: primary + '18', borderColor: glow + '55',
     }]}>
       <LinearGradient colors={[glow, primary, '#17122A']} locations={[0, 0.42, 1]}
-        start={{ x: 0.26, y: 0.1 }} end={{ x: 0.8, y: 0.94 }} style={styles.core} />
-      <View style={[styles.satellite, { backgroundColor: glow }]} />
+        start={{ x: 0.26, y: 0.06 }} end={{ x: 0.8, y: 0.94 }}
+        style={{ width: diameter, height: diameter, borderRadius: surface === 'faceted' ? diameter * .32 : diameter / 2,
+          overflow: 'hidden', transform: [{ rotate: `${tilt}rad` }] }}>
+        {surface === 'cratered'
+          ? [[.16,.33,.34],[.62,.21,.19],[.57,.70,.25]].map(([x,y,d], index) => (
+            <View key={index} style={{ position: 'absolute', left: x! * diameter, top: y! * diameter,
+              width: d! * diameter, height: d! * diameter, borderRadius: diameter,
+              backgroundColor: '#16132670', borderColor: glow + '77', borderWidth: .7 }} />
+          ))
+          : surface === 'faceted'
+            ? <View style={{ position: 'absolute', width: diameter * .68, height: diameter,
+              left: diameter * .48, backgroundColor: '#18132955', borderLeftWidth: 1,
+              borderColor: glow + 'AA', transform: [{ rotate: '32deg' }] }} />
+            : [0.28, 0.6].map(top => <View key={top} style={{ position: 'absolute', left: -diameter * .2,
+              top: diameter * top, width: diameter * 1.4, height: surface === 'banded' ? diameter * .13 : 1.5,
+              backgroundColor: glow + (surface === 'banded' ? '88' : 'BC'),
+              transform: [{ rotate: surface === 'banded' ? '-9deg' : top < .5 ? '-32deg' : '24deg' }] }} />)}
+      </LinearGradient>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   orbit: { flexShrink: 0, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  core: { width: '61%', height: '61%', borderRadius: 100 },
-  satellite: { position: 'absolute', width: 4, height: 4, borderRadius: 2, top: '12%', right: '11%' },
 });

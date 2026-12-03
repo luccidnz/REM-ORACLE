@@ -26,7 +26,16 @@ export function StarField({ count = 900, radius = 48, reduceMotion = false, colo
     return result;
   }, [count, radius]);
   const material = useMemo(
-    () => new PointsMaterial({ color: colour, vertexColors: true, fog: false, size: 0.095, transparent: true, opacity: 0.72, depthWrite: false, blending: AdditiveBlending }),
+    () => {
+      const stars = new PointsMaterial({ color: colour, vertexColors: true, fog: false, size: 0.095, transparent: true, opacity: 0.72, depthWrite: false, blending: AdditiveBlending });
+      stars.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <alphamap_fragment>', `
+          #include <alphamap_fragment>
+          diffuseColor.a *= 1.0 - smoothstep(0.12, 0.50, length(gl_PointCoord - vec2(0.5)));
+        `);
+      };
+      return stars;
+    },
     [colour],
   );
 
