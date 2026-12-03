@@ -59,15 +59,26 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     onRendererStatus?.('waiting');
   }, [onRendererStatus, rendererKey]);
 
+  const onlyOrb = dreams.length === 1 ? dreams[0]?.position : undefined;
+  const resetView = useCallback(() => {
+    clearAutoResume();
+    control.current.target = onlyOrb ? [onlyOrb.x, onlyOrb.y, onlyOrb.z] : [0, 0, 0];
+    control.current.distance = onlyOrb ? 7 : 12;
+    control.current.autoDrift = true;
+  }, [clearAutoResume, onlyOrb]);
+
   useEffect(() => {
-    if (!selectedDreamId) return;
+    if (!selectedDreamId) {
+      resetView();
+      return;
+    }
     const selected = dreams.find((dream) => dream.id === selectedDreamId);
     if (!selected) return;
     clearAutoResume();
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = 4.2;
-  }, [clearAutoResume, dreams, selectedDreamId]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId]);
 
   const panResponder = useMemo(
     () => PanResponder.create({
@@ -142,10 +153,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           camera={{ fov: 54, near: 0.08, far: 110, position: [0, 1, 12] }}
           gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
           onPointerMissed={() => {
-            clearAutoResume();
-            control.current.target = [0, 0, 0];
-            control.current.distance = 12;
-            control.current.autoDrift = true;
+            resetView();
             onClearSelection?.();
           }}
           onCreated={({ scene }) => {
