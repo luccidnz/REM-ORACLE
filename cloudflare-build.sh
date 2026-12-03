@@ -2,25 +2,11 @@
 set -euo pipefail
 
 ROOT="$(pwd)"
-BRANDED_ARCHIVE="REM-ORACLE-BRANDED-v0.1.2.zip"
-FALLBACK_ARCHIVE="REM-ORACLE-TESTER-CHANNEL-v0.1.1.zip"
-
-if [[ -f "$BRANDED_ARCHIVE" ]]; then
-  ARCHIVE="$BRANDED_ARCHIVE"
-elif [[ -f "$FALLBACK_ARCHIVE" ]]; then
-  ARCHIVE="$FALLBACK_ARCHIVE"
-else
-  echo "REM ORACLE source archive is missing." >&2
-  exit 2
-fi
-
-rm -rf REM-ORACLE
-unzip -q "$ARCHIVE"
-WORKDIR="$ROOT/REM-ORACLE"
+BUILD_DIR="$(mktemp -d "$ROOT/.rem-web.XXXXXX")"
+trap 'rm -rf "$BUILD_DIR"' EXIT
+WORKDIR="$BUILD_DIR/REM-ORACLE"
+bash "$ROOT/scripts/prepare-source.sh" "$WORKDIR"
 cd "$WORKDIR"
-
-# Expo SDK 57 / Reanimated 4.5.1 require the SDK-compatible Worklets 0.10.x line.
-node -e "const fs=require('fs');const p=require('./package.json');p.dependencies['react-native-worklets']='0.10.1';fs.writeFileSync('package.json', JSON.stringify(p,null,2)+'\\n')"
 
 # The dependency-free Node core build uses explicit .js ESM specifiers. Metro resolves
 # the original TypeScript source directly, so normalize only relative source imports.
@@ -41,10 +27,6 @@ function walk(dir) {
 }
 for (const dir of ['src', 'app']) if (fs.existsSync(dir)) walk(dir);
 NODE
-
-# Apply the tested mobile-web polish layer captured from real device screenshots.
-node "$ROOT/patches/web-mobile-polish.mjs" "$WORKDIR"
-node "$ROOT/patches/web-icon-hardening.mjs" "$WORKDIR"
 
 npm install --no-audit --no-fund
 

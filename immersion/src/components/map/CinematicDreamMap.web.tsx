@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, StyleSheet, View } from 'react-native';
+import { Canvas } from '@react-three/fiber';
+import { FogExp2 } from 'three';
+import type { DreamConnection, DreamRecord } from '@/core/models';
+import { CameraRig } from './CameraRig';
+import { DreamConnections } from './DreamConnections';
+import { DreamMapErrorBoundary } from './DreamMapErrorBoundary';
+import { DreamOrb } from './DreamOrb';
+import { NebulaDome } from './NebulaDome';
+import { StarField } from './StarField';
+import type { MapCameraControl } from './types';
+import { MAP_THEMES, type MapThemeKey } from './theme';
+import { mapRenderProfile } from '@/core/map/renderPolicy';
+
+export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
+
+interface Props {
+  active: boolean;
+  dreams: DreamRecord[];
+  connections: DreamConnection[];
+  selectedDreamId: string | null;
+  reduceMotion: boolean;
+  quality: 'auto' | 'high' | 'balanced' | 'battery';
+  themeKey: MapThemeKey;
+  onSelectDream: (dream: DreamRecord) => void;
+  onClearSelection?: () => void;
+  onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
+}
+
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus }: Props) {
+  const theme = MAP_THEMES[themeKey];
+  const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
+  const pinchDistance = useRef<number | null>(null);
+  const lastGesture = useRef({ dx: 0, dy: 0 });
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [rendererRetry, setRendererRetry] = useState(0);
+  const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
+  const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
+
+  const clearAutoResume = useCallback(() => {
+    if (resumeTimer.current) {
+      clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+  }, []);
+
+  const scheduleAutoResume = useCallback((delay = 2200) => {
+    clearAutoResume();
+    resumeTimer.current = setTimeout(() => {
+      resumeTimer.current = null;
+      if (!selectedDreamId) control.current.autoDrift = true;
+    }, delay);
+  }, [clearAutoResume, selectedDreamId]);
+
+  useEffect(() => () => clearAutoResume(), [clearAutoResume]);
+
+  useEffect(() => {
+    onRendererStatus?.('waiting');
+  }, [onRendererStatus, rendererKey]);
+
+  const onlyOrb = dreams.length === 1 ? dreams[0]?.position : undefined;
+  const resetView = useCallback(() => {
+    clearAutoResume();
+    control.current.target = onlyOrb ? [onlyOrb.x, onlyOrb.y, onlyOrb.z] : [0, 0, 0];
+    control.current.distance = onlyOrb ? 7 : 12;
+    control.current.autoDrift = true;
+  }, [clearAutoResume, onlyOrb]);
+
+  useEffect(() => {
+    if (!selectedDreamId) {
+      resetView();
+      return;
+    }
+    const selected = dreams.find((dream) => dream.id === selectedDreamId);
+    if (!selected) return;
+    clearAutoResume();
+    control.current.autoDrift = false;
+    control.current.target = [selected.position.x, selected.position.y, selected.position.z];
+    control.current.distance = 4.2;
+  }, [clearAutoResume, dreams, resetView, selectedDreamId]);
+
+  const panResponder = useMemo(
+    () => PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, state) => Math.abs(state.dx) + Math.abs(state.dy) > 4,
+      onPanResponderGrant: (event) => {
+        clearAutoResume();
+        control.current.autoDrift = false;
+        lastGesture.current = { dx: 0, dy: 0 };
+        if (event.nativeEvent.touches.length >= 2) {
+          const [a, b] = event.nativeEvent.touches;
+          if (a && b) pinchDistance.current = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+        }
+      },
+      onPanResponderMove: (event, state) => {
+        const touches = event.nativeEvent.touches;
+        if (touches.length >= 2) {
+          const [a, b] = touches;
+          if (!a || !b) return;
+          const distance = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
+          if (pinchDistance.current) {
+            const ratio = pinchDistance.current / Math.max(1, distance);
+            control.current.distance = Math.max(2.4, Math.min(28, control.current.distance * ratio));
+          }
+          pinchDistance.current = distance;
+          return;
+        }
+        const deltaX = state.dx - lastGesture.current.dx;
+        const deltaY = state.dy - lastGesture.current.dy;
+        lastGesture.current = { dx: state.dx, dy: state.dy };
+        control.current.yaw -= deltaX * 0.006;
+        control.current.pitch = Math.max(-1.05, Math.min(1.05, control.current.pitch + deltaY * 0.005));
+      },
+      onPanResponderRelease: () => {
+        pinchDistance.current = null;
+        lastGesture.current = { dx: 0, dy: 0 };
+        scheduleAutoResume();
+      },
+      onPanResponderTerminate: () => {
+        pinchDistance.current = null;
+        lastGesture.current = { dx: 0, dy: 0 };
+        scheduleAutoResume(650);
+      },
+    }),
+    [clearAutoResume, scheduleAutoResume],
+  );
+
+  const focusDream = (dream: DreamRecord) => {
+    clearAutoResume();
+    control.current.autoDrift = false;
+    control.current.target = [dream.position.x, dream.position.y, dream.position.z];
+    control.current.distance = 4.2;
+    onSelectDream(dream);
+  };
+
+  const retryRenderer = () => {
+    onRendererStatus?.('waiting');
+    setRendererRetry((value) => value + 1);
+  };
+
+  return (
+    <View style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
+      <DreamMapErrorBoundary
+        resetKey={rendererKey}
+        onError={(error) => onRendererStatus?.('error', error.message)}
+        onRetry={retryRenderer}
+      >
+        <Canvas
+          frameloop={active ? 'always' : 'never'}
+          key={rendererKey}
+          style={styles.fill}
+          dpr={renderProfile.dprMin === renderProfile.dprMax ? renderProfile.dprMin : [renderProfile.dprMin, renderProfile.dprMax]}
+          camera={{ fov: 54, near: 0.08, far: 110, position: [0, 1, 12] }}
+          gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
+          onPointerMissed={() => {
+            resetView();
+            onClearSelection?.();
+          }}
+          onCreated={({ scene }) => {
+            scene.fog = new FogExp2(theme.background, 0.028);
+            onRendererStatus?.('ready');
+          }}
+        >
+          <ambientLight intensity={0.34} />
+          <directionalLight position={[6, 10, 8]} intensity={1.1} color={theme.keyLight} />
+          <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
+          <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
+          <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
+          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} />
+          {dreams.map((dream) => (
+            <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} reduceMotion={reduceMotion} onPress={focusDream} />
+          ))}
+          <CameraRig control={control} reduceMotion={reduceMotion} />
+        </Canvas>
+      </DreamMapErrorBoundary>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ fill: { flex: 1, backgroundColor: '#03030A' } });

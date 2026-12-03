@@ -1,0 +1,198 @@
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router, useLocalSearchParams } from 'expo-router';
+import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
+import { Screen } from '@/components/ui/Screen';
+import { MoodSeal } from '@/components/ui/MoodSeal';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { TagPill } from '@/components/ui/TagPill';
+import { SectionLabel } from '@/components/ui/Typography';
+import { useDreamStore } from '@/stores/useDreamStore';
+import { MOOD_PALETTE } from '@/core/analysis/lexicons';
+import { formatDreamDate } from '@/utils/date';
+import { colours, radius, spacing, typography } from '@/theme/tokens';
+import { OracleAlert } from '@/services/ui/OracleAlert';
+
+export default function DreamDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [expandedDream, setExpandedDream] = useState<string | null>(null);
+  const dreams = useDreamStore((state) => state.dreams);
+  const connections = useDreamStore((state) => state.connections);
+  const deleteDream = useDreamStore((state) => state.deleteDream);
+  const updateDreamFlags = useDreamStore((state) => state.updateDreamFlags);
+  const setSelectedDream = useDreamStore((state) => state.setSelectedDream);
+  const dream = dreams.find((item) => item.id === id);
+  const related = useMemo(() => {
+    if (!dream) return [];
+    return connections
+      .filter((connection) => connection.fromDreamId === dream.id || connection.toDreamId === dream.id)
+      .map((connection) => ({ connection, dream: dreams.find((item) => item.id === (connection.fromDreamId === dream.id ? connection.toDreamId : connection.fromDreamId)) }))
+      .filter((entry): entry is { connection: typeof connections[number]; dream: typeof dreams[number] } => Boolean(entry.dream))
+      .sort((a, b) => b.connection.score - a.connection.score);
+  }, [dream, dreams, connections]);
+
+  const player = useAudioPlayer(dream?.audioUri ?? null);
+  const playerStatus = useAudioPlayerStatus(player);
+
+  if (!dream) {
+    return <Screen><View style={styles.missing}><Text style={styles.missingTitle}>Dream not found</Text><Pressable onPress={() => router.back()}><Text style={styles.backLink}>Return to the journal</Text></Pressable></View></Screen>;
+  }
+
+  const palette = MOOD_PALETTE[dream.analysis.dominantMood];
+
+  const updateFlagsSafely = async (flags: { isPinned?: boolean; isFavourite?: boolean }) => {
+    try {
+      await updateDreamFlags(dream.id, flags);
+    } catch (error) {
+      OracleAlert.alert('Dream update failed', error instanceof Error ? error.message : 'The change could not be saved to the local vault.');
+    }
+  };
+
+  const deleteDreamSafely = async () => {
+    try {
+      await deleteDream(dream.id);
+      router.replace('/(tabs)/journal');
+    } catch (error) {
+      OracleAlert.alert('Delete failed', error instanceof Error ? error.message : 'The dream could not be removed from the local vault.');
+    }
+  };
+
+  const confirmDelete = () => OracleAlert.alert('Delete this dream?', 'This removes the dream and rebuilds its connections. This cannot be undone.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: () => { void deleteDreamSafely(); } },
+  ]);
+
+  return (
+    <Screen header={
+      <View style={styles.header}>
+        <Pressable style={styles.circleButton} onPress={() => router.back()} accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
+        <View style={styles.headerActions}>
+          <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace('/(tabs)/map'); }} accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
+          <Pressable style={styles.smallCircleButton} onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
+          <Pressable style={styles.smallCircleButton} onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
+          <Pressable style={[styles.smallCircleButton, styles.delete]} onPress={confirmDelete} accessibilityLabel="Delete dream"><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /></Pressable>
+        </View>
+      </View>
+    } contentStyle={styles.content}>
+      <LinearGradient colors={[`${palette.primary}28`, '#101022', '#0D0E1D']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
+        style={[styles.hero, { borderColor: `${palette.glow}42` }]}>
+        <View style={styles.heroRow}>
+          <MoodSeal dreamId={dream.id} size={60} />
+          <View style={styles.heroMeta}>
+            <Text style={styles.date}>{formatDreamDate(dream.dreamDate)}</Text>
+            <Text style={[styles.heroMood, { color: palette.glow }]}>{palette.label}{dream.isLucid ? ' · Lucid' : ''}</Text>
+          </View>
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>{dream.title}</Text>
+      </LinearGradient>
+
+      <SectionLabel style={styles.section}>In your words</SectionLabel>
+      <GlassCard>
+        <Text selectable numberOfLines={dream.content.length > 500 && expandedDream !== dream.id ? 6 : undefined} style={styles.raw}>{dream.content}</Text>
+        {dream.content.length > 500 && (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: expandedDream === dream.id }}
+            style={styles.readMore} onPress={() => setExpandedDream(expandedDream === dream.id ? null : dream.id)}>
+            <Text style={styles.readMoreText}>{expandedDream === dream.id ? 'Show less' : 'Read full entry'}</Text>
+          </Pressable>
+        )}
+      </GlassCard>
+
+      <SectionLabel style={styles.section}>Oracle Summary</SectionLabel>
+      <GlassCard><Text selectable style={styles.cardText}>{dream.analysis.summary}</Text></GlassCard>
+
+      <SectionLabel style={styles.section}>Symbolic Reflection</SectionLabel>
+      <GlassCard strong style={{ borderColor: `${palette.primary}55` }}>
+        <LinearGradient colors={[`${palette.primary}15`, 'transparent']} style={StyleSheet.absoluteFill} />
+        <Text selectable style={styles.reflection}>{dream.analysis.interpretation}</Text>
+      </GlassCard>
+
+      {dream.analysis.emotions.length > 0 && <>
+      <SectionLabel style={styles.section}>Emotional cues in the wording</SectionLabel>
+      <View style={styles.track}><View style={[styles.fill, { width: `${Math.round(dream.analysis.emotionalIntensity * 100)}%`, backgroundColor: palette.glow }]} /></View>
+      <Text style={[styles.mood, { color: palette.glow }]}>{palette.label}</Text>
+      </>}
+
+      <SectionLabel style={styles.section}>Emotions</SectionLabel>
+      <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
+
+      <SectionLabel style={styles.section}>Symbols</SectionLabel>
+      <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <TagPill key={symbol.canonical} label={symbol.label} />)}</View>
+
+      {dream.audioUri ? (
+        <GlassCard style={styles.audioCard}>
+          <Pressable style={styles.audioRow} onPress={() => { if (playerStatus.playing) player.pause(); else player.play(); }}>
+            <View style={styles.audioIcon}><WebSafeIcon name={playerStatus.playing ? 'pause' : 'play'} size={23} color={colours.white} /></View>
+            <View style={{ flex: 1 }}><Text style={styles.audioTitle}>Dream voice note</Text><Text style={styles.audioBody}>Stored privately on this device</Text></View>
+          </Pressable>
+        </GlassCard>
+      ) : null}
+
+      <SectionLabel style={styles.section}>Questions to Carry</SectionLabel>
+      <GlassCard>
+        <View style={styles.questions}>{dream.analysis.reflectionPrompts.map((prompt, index) => <View key={prompt} style={[styles.question, index > 0 && styles.questionDivider]}><Text style={styles.questionNumber}>{String(index + 1).padStart(2, '0')}</Text><Text style={styles.questionText}>{prompt}</Text></View>)}</View>
+      </GlassCard>
+
+      {related.length ? (
+        <>
+          <SectionLabel style={styles.section}>Connected Dreams</SectionLabel>
+          <GlassCard>
+            {related.map(({ dream: linked, connection }, index) => (
+              <Pressable key={linked.id} style={[styles.related, index > 0 && styles.questionDivider]} onPress={() => router.replace(`/dream/${linked.id}`)}>
+                <View style={[styles.relatedDot, { backgroundColor: MOOD_PALETTE[linked.analysis.dominantMood].glow }]} />
+                <View style={{ flex: 1 }}><Text numberOfLines={1} style={styles.relatedTitle}>{linked.title}</Text><Text style={styles.relatedSub}>{Math.round(connection.score * 100)}% resonance · {connection.reasons.join(' · ')}</Text></View>
+                <WebSafeIcon name="arrow-forward" size={18} color={colours.textFaint} />
+              </Pressable>
+            ))}
+          </GlassCard>
+        </>
+      ) : null}
+
+      <Text style={styles.disclaimer}>{dream.analysis.disclaimer}</Text>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { height: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(3,3,10,0.7)' },
+  circleButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  smallCircleButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
+  delete: { borderColor: 'rgba(255,107,125,0.28)' },
+  content: { paddingTop: 20 },
+  hero: { borderRadius: radius.lg, padding: 22, borderWidth: 1 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  heroMeta: { flex: 1 },
+  heroMood: { ...typography.caption, marginTop: 4 },
+  title: { ...typography.h1, color: colours.text, marginTop: 16 },
+  date: { ...typography.caption, color: colours.textMuted },
+  section: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  track: { height: 7, borderRadius: 5, backgroundColor: colours.surfaceRaised, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: 5 },
+  mood: { ...typography.bodyStrong, marginTop: 9 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  cardText: { ...typography.body, color: colours.text, lineHeight: 27, padding: 20 },
+  raw: { ...typography.body, fontSize: 17, lineHeight: 28, color: colours.text, padding: 20 },
+  readMore: { paddingHorizontal: 20, minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: colours.border },
+  readMoreText: { ...typography.bodyStrong, color: colours.violetBright },
+  reflection: { ...typography.body, color: colours.text, lineHeight: 27, padding: 20, borderLeftWidth: 2, borderLeftColor: colours.violetBright },
+  audioCard: { marginTop: spacing.lg },
+  audioRow: { padding: 16, flexDirection: 'row', alignItems: 'center', gap: 13 },
+  audioIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: colours.violet, alignItems: 'center', justifyContent: 'center' },
+  audioTitle: { ...typography.bodyStrong, color: colours.text },
+  audioBody: { ...typography.caption, color: colours.textMuted },
+  questions: { paddingHorizontal: 18 },
+  question: { flexDirection: 'row', gap: 14, paddingVertical: 17 },
+  questionDivider: { borderTopWidth: 1, borderTopColor: colours.border },
+  questionNumber: { ...typography.overline, color: colours.violetBright },
+  questionText: { ...typography.body, color: colours.text, flex: 1 },
+  related: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 72, paddingHorizontal: 18 },
+  relatedDot: { width: 11, height: 11, borderRadius: 6 },
+  relatedTitle: { ...typography.bodyStrong, color: colours.text },
+  relatedSub: { ...typography.caption, color: colours.textMuted, marginTop: 3 },
+  disclaimer: { ...typography.caption, color: colours.textFaint, lineHeight: 19, marginTop: 18, marginBottom: 18 },
+  missing: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  missingTitle: { ...typography.h2, color: colours.text },
+  backLink: { ...typography.bodyStrong, color: colours.violetBright, marginTop: 14 },
+});

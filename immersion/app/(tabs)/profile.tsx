@@ -1,0 +1,107 @@
+import appConfig from '../../app.json';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import type { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Screen } from '@/components/ui/Screen';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { StatCard } from '@/components/ui/StatCard';
+import { useDreamStore } from '@/stores/useDreamStore';
+import { useSettingsStore } from '@/stores/useSettingsStore';
+import { colours, radius, spacing, typography } from '@/theme/tokens';
+
+export default function ProfileScreen() {
+  const dreams = useDreamStore((state) => state.dreams);
+  const insights = useDreamStore((state) => state.insights);
+  const displayName = useSettingsStore((state) => state.displayName);
+  const tier = useSettingsStore((state) => state.tier);
+  const dreamerName = displayName.trim() || 'Dreamer';
+  const initial = (Array.from(dreamerName)[0] ?? 'D').toUpperCase();
+  const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
+
+  return (
+    <Screen>
+      <View style={styles.chamber}>
+        <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.chamberArt} />
+        <LinearGradient colors={['rgba(10,16,33,0.64)', 'rgba(20,18,42,0.74)', '#0F1021']} style={StyleSheet.absoluteFill} />
+        <Image source={require('../../assets/branding/wordmark.png')} resizeMode="contain" style={styles.brandBannerImage} accessibilityLabel="REM ORACLE by Tohunga-Tech" />
+        <View style={styles.horizon}>
+          <View style={styles.rule} />
+          <View style={styles.aura}>
+            <LinearGradient colors={['#45415E', '#282440', '#121223']} style={styles.avatar}>
+              <Text style={styles.avatarText}>{initial}</Text>
+            </LinearGradient>
+            <View style={styles.satellite} />
+          </View>
+          <View style={styles.rule} />
+        </View>
+        <Text style={styles.name}>{dreamerName}</Text>
+        <Text style={styles.private}>Private vault · {tier === 'pro' ? 'Pro constellation' : 'Free constellation'}</Text>
+      </View>
+      <View style={styles.stats}>
+        <StatCard value={dreams.length} label="Dreams" />
+        <StatCard value={`${Math.round(insights.lucidRate * 100)}%`} label="Lucid" />
+        <StatCard value={symbolCount} label="Symbols" />
+      </View>
+
+      {tier === 'free' ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push('/paywall')} style={styles.proPress}>
+          <LinearGradient colors={['#392B39', '#221B2D', '#171522']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.proCard}>
+            <WebSafeIcon name="sparkles" size={22} color={colours.amber} />
+            <View style={{ flex: 1 }}><Text style={styles.proTitle}>Explore REM ORACLE Pro</Text><Text style={styles.proBody}>Follow recurring symbols further back through your vault.</Text></View>
+            <WebSafeIcon name="arrow-forward" size={20} color={colours.amber} />
+          </LinearGradient>
+        </Pressable>
+      ) : null}
+
+      <Text style={styles.section}>YOUR ORACLE</Text>
+      <GlassCard>
+        <MenuRow icon="settings-outline" label="Settings & appearance" onPress={() => router.push('/settings')} />
+        <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first · no account" />
+        <MenuRow icon="cloud-offline-outline" label="Offline engine" detail="Ready" last />
+      </GlassCard>
+
+      <Text style={styles.section}>REM ORACLE</Text>
+      <GlassCard>
+        <MenuRow icon="information-circle-outline" label="Version" detail={appConfig.expo.version} />
+        <MenuRow icon="business-outline" label="Built by" detail="Tohunga-Tech" last />
+      </GlassCard>
+    </Screen>
+  );
+}
+
+function MenuRow({ icon, label, detail, onPress, last }: { icon: keyof typeof Ionicons.glyphMap; label: string; detail?: string; onPress?: () => void; last?: boolean }) {
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={[styles.menuRow, !last && styles.menuDivider]}>
+      <View style={styles.menuIcon}><WebSafeIcon name={icon} size={22} color={colours.violetBright} /></View>
+      <View style={{ flex: 1 }}><Text style={styles.menuLabel}>{label}</Text>{detail ? <Text style={styles.menuDetail}>{detail}</Text> : null}</View>
+      {onPress ? <WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint} /> : null}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 22, marginTop: 12 },
+  chamberArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  brandBannerImage: { width: '100%', maxWidth: 318, height: 100 },
+  horizon: { width: '100%', maxWidth: 360, flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
+  rule: { flex: 1, height: 1, backgroundColor: '#494257' },
+  aura: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: '#797086', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: '#8A83A6', alignItems: 'center', justifyContent: 'center' },
+  satellite: { position: 'absolute', top: 4, right: 9, width: 5, height: 5, borderRadius: 3, backgroundColor: colours.cyan },
+  avatarText: { fontSize: 25, color: colours.text, fontWeight: '500' },
+  name: { ...typography.h1, color: colours.text, textAlign: 'center' },
+  private: { ...typography.caption, color: colours.textMuted, marginTop: 4, textAlign: 'center' },
+  stats: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  proPress: { marginTop: 18 },
+  proCard: { borderWidth: 1, borderColor: '#69543D', borderRadius: radius.lg, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  proTitle: { ...typography.h3, color: colours.white },
+  proBody: { ...typography.caption, color: 'rgba(255,255,255,0.78)', marginTop: 3 },
+  section: { ...typography.overline, color: colours.textMuted, marginTop: spacing.xl, marginBottom: spacing.sm },
+  menuRow: { minHeight: 72, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  menuDivider: { borderBottomWidth: 1, borderBottomColor: colours.border },
+  menuIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(157,92,255,0.11)', alignItems: 'center', justifyContent: 'center' },
+  menuLabel: { ...typography.bodyStrong, color: colours.text },
+  menuDetail: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
+});

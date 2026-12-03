@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "REM ORACLE",
+    "slug": "rem-oracle",
+    "version": "0.1.3",
+    "orientation": "portrait",
+    "scheme": "remoracle",
+    "userInterfaceStyle": "dark",
+    "icon": "./assets/branding/rem-oracle-icon.png",
+    "android": {
+      "package": "com.tohungatech.remoracle",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/branding/rem-oracle-adaptive.png",
+        "backgroundColor": "#03030A"
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "VIBRATE"
+      ],
+      "softwareKeyboardLayoutMode": "resize",
+      "versionCode": 4
+    },
+    "ios": {
+      "bundleIdentifier": "com.tohungatech.remoracle",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "REM ORACLE can record a private voice note for a dream when you choose to use the microphone."
+      },
+      "buildNumber": "3"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow REM ORACLE to record a private voice note for your dream.",
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#03030A",
+          "image": "./assets/branding/rem-oracle-emblem.png",
+          "imageWidth": 230
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/branding/rem-oracle-favicon.png"
+    }
+  }
+}
