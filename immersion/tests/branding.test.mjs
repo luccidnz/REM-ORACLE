@@ -28,7 +28,8 @@ test('REM ORACLE brand system wires each approved artwork to its intended surfac
 
   assert.equal(appJson.expo.icon, './assets/branding/rem-oracle-icon.png');
   assert.equal(appJson.expo.android.adaptiveIcon.foregroundImage, './assets/branding/rem-oracle-adaptive.png');
-  assert.equal(appJson.expo.splash.image, './assets/branding/rem-oracle-emblem.png');
+  const splashPlugin = appJson.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-splash-screen');
+  assert.equal(splashPlugin?.[1].image, './assets/branding/rem-oracle-emblem.png');
   assert.equal(appJson.expo.web.favicon, './assets/branding/rem-oracle-favicon.png');
 
   assert.match(boot, /rem-oracle-splash-portrait\.png/);

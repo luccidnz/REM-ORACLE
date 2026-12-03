@@ -179,7 +179,7 @@ Your draft is still here so you can try again.`);
           ) : null}
 
           <View style={styles.entryHeader}>
-            <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.entryArt} />
             <LinearGradient colors={['rgba(9,10,25,0.64)', 'rgba(9,10,25,0.94)']} style={StyleSheet.absoluteFill} />
             <Text style={styles.entryLabel}>Dream title</Text>
             <TextInput
@@ -285,8 +285,9 @@ const styles = StyleSheet.create({
   limitTitle: { ...typography.bodyStrong, color: colours.white },
   limitBody: { ...typography.caption, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
   entryHeader: { borderRadius: radius.lg, borderWidth: 1, borderColor: colours.borderStrong, overflow: 'hidden', paddingHorizontal: 18, paddingTop: 18 },
+  entryArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   entryLabel: { ...typography.overline, color: colours.cyan },
-  titleInput: { ...typography.h2, color: colours.text, minHeight: 66, paddingVertical: 12 },
+  titleInput: { ...typography.h2, position: 'relative', color: colours.text, minHeight: 66, paddingVertical: 12 },
   dateRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colours.border },
   dateLabel: { ...typography.caption, color: colours.textMuted, flex: 1 },
   dateInput: { ...typography.bodyStrong, color: colours.text, textAlign: 'right', minWidth: 112, paddingVertical: 10 },

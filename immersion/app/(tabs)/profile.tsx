@@ -22,7 +22,8 @@ export default function ProfileScreen() {
   return (
     <Screen>
       <View style={styles.chamber}>
-        <LinearGradient colors={['#0A1021', '#1C1733', '#0F1021']} style={StyleSheet.absoluteFill} />
+        <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.chamberArt} />
+        <LinearGradient colors={['rgba(10,16,33,0.64)', 'rgba(20,18,42,0.74)', '#0F1021']} style={StyleSheet.absoluteFill} />
         <Image source={require('../../assets/branding/wordmark.png')} resizeMode="contain" style={styles.brandBannerImage} accessibilityLabel="REM ORACLE by Tohunga-Tech" />
         <View style={styles.horizon}>
           <View style={styles.rule} />
@@ -81,7 +82,8 @@ function MenuRow({ icon, label, detail, onPress, last }: { icon: keyof typeof Io
 
 const styles = StyleSheet.create({
   chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 22, marginTop: 12 },
-  brandBannerImage: { width: '90%', maxWidth: 360, aspectRatio: 3 },
+  chamberArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
+  brandBannerImage: { width: '100%', maxWidth: 318, height: 100 },
   horizon: { width: '100%', maxWidth: 360, flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
   rule: { flex: 1, height: 1, backgroundColor: '#494257' },
   aura: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: '#797086', alignItems: 'center', justifyContent: 'center' },
