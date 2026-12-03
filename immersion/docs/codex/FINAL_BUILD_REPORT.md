@@ -29,6 +29,14 @@ The shared work includes `VeilHeader`, `MoodSeal`, `useReducedMotionPreference`,
 | bash cloudflare-build.sh | Hosted web export passed, including branding checks and verification of the 621,492-byte SQLite WASM |
 | Chromium, 360 × 800 | Checked the ritual, all three chapters, empty map, dream entry, reading, reload persistence, Journal, Insights, Profile and Settings. Confirmed the title is visible over the hero artwork. Opened Pro from the Timeline gate, unlocked tester Pro, selected Timeline and Ember Gate and loaded the 12-dream demo. Diagnostics reported 12 nodes and seven threads. A separate reduced-motion run tapped the first visible orb and opened its matching dream. |
 | Chromium, 1280 × 800 | Checked populated Journal and Profile. Browser checks detected no horizontal overflow or uncaught page errors in the tested flows. |
-| Android | Expo prebuild and native Hermes export passed. |
+| Android | Expo prebuild, native Hermes export and Gradle assembleRelease passed. The standalone internal tester APK contains the JavaScript bundle and native binaries for four ABIs. Android build tools verified its v2 signature, application ID and versionCode 3. |
 
 Physical-device frame timing, microphone recording and playback, purchases through a live store and iOS device behaviour were outside the exercised runtime checks. Browser QA used a disposable vault with synthetic dreams.
+
+## Internal Android tester
+
+Package version 0.1.2. The APK is debug-key signed for internal distribution. Device launch and microphone tests require a handset.
+
+- Artifact: `REM-ORACLE-v0.1.2-Immersion-Tester.apk`
+- SHA-256: `6cc37eb38ae81c63477c225950a86add450ee3b2b2d26849f86139b704a58100`
+- ADB install: `adb install -r REM-ORACLE-v0.1.2-Immersion-Tester.apk`
