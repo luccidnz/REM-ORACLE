@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Points, PointsMaterial } from 'three';
 import { useFrame } from '@react-three/fiber';
 import { seededUnit } from '@/utils/hash';
@@ -9,9 +9,9 @@ export function StarField({ count = 900, radius = 48, reduceMotion = false, colo
     const positions = new Float32Array(count * 3);
     const brightness = new Float32Array(count * 3);
     for (let i = 0; i < count; i += 1) {
-      const u = seededUnit(String(i), 'star-u');
-      const v = seededUnit(String(i), 'star-v');
-      const r = radius * (0.35 + seededUnit(String(i), 'star-r') * 0.65);
+      const u = seededUnit('star-u', String(i * 2654435761));
+      const v = seededUnit('star-v', String(i * 2654435761));
+      const r = radius * (0.35 + seededUnit('star-r', String(i * 2654435761)) * 0.65);
       const light = 0.30 + 0.70 * u;
       brightness.set([light, light * (0.82 + 0.18 * v), light * (0.78 + 0.22 * (1 - v))], i * 3);
       const theta = u * Math.PI * 2;
@@ -26,9 +26,12 @@ export function StarField({ count = 900, radius = 48, reduceMotion = false, colo
     return result;
   }, [count, radius]);
   const material = useMemo(
-    () => new PointsMaterial({ color: colour, vertexColors: true, size: 0.065, transparent: true, opacity: 0.72, depthWrite: false, blending: AdditiveBlending }),
+    () => new PointsMaterial({ color: colour, vertexColors: true, fog: false, size: 0.095, transparent: true, opacity: 0.72, depthWrite: false, blending: AdditiveBlending }),
     [colour],
   );
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
 
   useFrame((state, delta) => {
     if (!reduceMotion && points.current) {
