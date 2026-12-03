@@ -1,0 +1,46 @@
+import { Tabs } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import { colours, typography } from '@/theme/tokens';
+
+const icons = {
+  map: ['map-outline', 'map'] as const,
+  journal: ['moon-outline', 'moon'] as const,
+  insights: ['sparkles-outline', 'sparkles'] as const,
+  profile: ['person-circle-outline', 'person-circle'] as const,
+};
+
+export default function TabsLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const inset = Math.max(8, bottom);
+  return (
+    <Tabs screenOptions={{
+      headerShown: false,
+      sceneStyle: { backgroundColor: colours.void },
+      tabBarStyle: [styles.tab, { height: 60 + inset, paddingBottom: inset }],
+      tabBarActiveTintColor: colours.text,
+      tabBarInactiveTintColor: colours.textFaint,
+      tabBarLabelStyle: styles.label,
+      tabBarHideOnKeyboard: true,
+    }}>
+      {Object.entries(icons).map(([name, pair]) => (
+        <Tabs.Screen key={name} name={name} options={{
+          title: name[0]!.toUpperCase() + name.slice(1),
+          tabBarIcon: ({ focused, color, size }) => (
+            <View style={[styles.icon, focused && styles.selected]}>
+              <WebSafeIcon name={focused ? pair[1] : pair[0]} color={focused ? colours.cyan : color} size={size - 1} />
+            </View>
+          ),
+        }} />
+      ))}
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  tab: { position: 'absolute', paddingTop: 4, backgroundColor: '#0E101F', borderTopColor: colours.borderStrong, borderTopWidth: 1 },
+  icon: { alignItems: 'center', justifyContent: 'center', width: 44, height: 27, borderRadius: 15 },
+  selected: { backgroundColor: '#20303F' },
+  label: { ...typography.caption, fontSize: 11, letterSpacing: 0.3 },
+});

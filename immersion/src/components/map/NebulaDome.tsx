@@ -1,0 +1,92 @@
+import { useMemo } from 'react';
+import { BackSide, Color } from 'three';
+import { useFrame } from '@react-three/fiber/native';
+import type { MapThemeDefinition } from './theme';
+
+const vertexShader = `
+  varying vec3 vPosition;
+  void main() {
+    vPosition = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+function createFragmentShader(octaves: number): string {
+  const safeOctaves = Math.max(1, Math.min(4, Math.round(octaves)));
+  return `
+    precision highp float;
+    varying vec3 vPosition;
+    uniform float uTime;
+    uniform vec3 uVoid;
+    uniform vec3 uPrimary;
+    uniform vec3 uSecondary;
+
+    float hash(vec3 p) {
+      p = fract(p * 0.3183099 + vec3(.1,.2,.3));
+      p *= 17.0;
+      return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    float noise(vec3 p) {
+      vec3 i = floor(p);
+      vec3 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                     mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                     mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+    }
+
+    float fbm(vec3 p) {
+      float value = 0.0;
+      float amplitude = 0.5;
+      for (int i = 0; i < ${safeOctaves}; i++) {
+        value += amplitude * noise(p);
+        p *= 2.03;
+        amplitude *= 0.5;
+      }
+      return value;
+    }
+
+    void main() {
+      vec3 p = normalize(vPosition) * 2.1;
+      float cloud = fbm(p + vec3(uTime * 0.008, -uTime * 0.004, uTime * 0.006));
+      float veil = smoothstep(0.36, 0.82, cloud);
+      float band = sin(p.y * 2.8 + p.x * 1.4 + uTime * 0.01) * 0.5 + 0.5;
+      vec3 nebula = mix(uPrimary, uSecondary, band);
+      float latitude = p.y + .30 * p.x + .38 * sin(p.z * 2.2 + cloud * 3.0);
+      float ribbon = 1.0 - smoothstep(.04, .58, abs(latitude + .16));
+      vec3 colour = mix(uVoid, nebula, veil * .55 + ribbon * (.08 + .26 * cloud));
+      colour += uSecondary * ribbon * ribbon * veil * .28;
+      gl_FragColor = vec4(colour, 1.0);
+      #include <colorspace_fragment>
+    }
+  `;
+}
+
+interface Props {
+  reduceMotion?: boolean;
+  theme: MapThemeDefinition;
+  nebulaOctaves: number;
+  widthSegments: number;
+  heightSegments: number;
+}
+
+export function NebulaDome({ reduceMotion = false, theme, nebulaOctaves, widthSegments, heightSegments }: Props) {
+  const fragmentShader = useMemo(() => createFragmentShader(nebulaOctaves), [nebulaOctaves]);
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 },
+    uVoid: { value: new Color(theme.voidColour) },
+    uPrimary: { value: new Color(theme.primaryNebula) },
+    uSecondary: { value: new Color(theme.secondaryNebula) },
+  }), [theme]);
+  useFrame((state) => {
+    uniforms.uTime.value = reduceMotion ? 0 : state.clock.elapsedTime;
+  });
+  return (
+    <mesh scale={42}>
+      <sphereGeometry args={[1, widthSegments, heightSegments]} />
+      <shaderMaterial vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms} side={BackSide} depthWrite={false} />
+    </mesh>
+  );
+}

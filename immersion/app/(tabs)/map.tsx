@@ -1,0 +1,354 @@
+import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map/CinematicDreamMap';
+import { LinearGradient } from 'expo-linear-gradient';
+import { MoodSeal } from '@/components/ui/MoodSeal';
+import { formatDreamDate } from '@/utils/date';
+import { filterDreamsByWindow, projectDreamsForView, type MapViewMode } from '@/core/map/views';
+import { useDreamStore } from '@/stores/useDreamStore';
+import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
+import { colours, radius, shadows, typography } from '@/theme/tokens';
+import { MOOD_PALETTE } from '@/core/analysis/lexicons';
+import { mapRenderProfile } from '@/core/map/renderPolicy';
+import { TESTER_TOOLS_ENABLED } from '@/config/runtimeProfile';
+import { MAP_THEMES } from '@/components/map/theme';
+import { OracleAlert } from '@/services/ui/OracleAlert';
+
+const MODES: Array<{ key: MapViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { key: 'universe', label: 'Universe', icon: 'planet-outline' },
+  { key: 'constellations', label: 'Constellations', icon: 'git-network-outline' },
+  { key: 'timeline', label: 'Timeline', icon: 'time-outline' },
+];
+const WINDOWS = [
+  { label: 'All', value: null },
+  { label: '30D', value: 30 },
+  { label: '90D', value: 90 },
+  { label: '1Y', value: 365 },
+] as const;
+
+export default function DreamMapScreen() {
+  const dreams = useDreamStore((state) => state.dreams);
+  const connections = useDreamStore((state) => state.connections);
+  const selectedDreamId = useDreamStore((state) => state.selectedDreamId);
+  const setSelectedDream = useDreamStore((state) => state.setSelectedDream);
+  const hydrate = useDreamStore((state) => state.hydrate);
+  const reduceMotion = useReducedMotionPreference();
+  const mapQuality = useSettingsStore((state) => state.mapQuality);
+  const mapTheme = useSettingsStore((state) => state.mapTheme);
+  const soundEnabled = useSettingsStore((state) => state.soundEnabled);
+  const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
+  const updateSetting = useSettingsStore((state) => state.update);
+  const entitlements = useEntitlements();
+  const [mode, setMode] = useState<MapViewMode>('universe');
+  const [windowDays, setWindowDays] = useState<number | null>(null);
+  const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
+  const [rendererDetail, setRendererDetail] = useState<string | null>(null);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [sceneActive, setSceneActive] = useState(true);
+  useFocusEffect(useCallback(() => {
+    setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
+    const subscription = AppState.addEventListener('change', (state) => setSceneActive(state === 'active'));
+    return () => { subscription.remove(); setSceneActive(false); };
+  }, []));
+  const player = useAudioPlayer(require('../../assets/audio/dream-map-ambient.wav'));
+
+  const nodeLimit = entitlements.limits['map.nodes'];
+  const constellationLimit = entitlements.limits['map.constellationFocus'];
+  const timelineUnlocked = entitlements.limits['map.timeline'] === true;
+  const premiumThemesUnlocked = entitlements.limits['themes.premium'] === true;
+
+  const visibleDreams = useMemo(() => {
+    const prioritised = dreams.slice().sort((left, right) => Number(right.id === selectedDreamId) - Number(left.id === selectedDreamId)
+      || Number(right.isPinned) - Number(left.isPinned)
+      || Number(right.isFavourite) - Number(left.isFavourite)
+      || right.dreamDate.localeCompare(left.dreamDate)
+      || right.createdAt.localeCompare(left.createdAt));
+    let result = prioritised.slice(0, typeof nodeLimit === 'number' ? nodeLimit : prioritised.length);
+    if (mode === 'timeline') result = filterDreamsByWindow(result, windowDays);
+    if (mode === 'constellations' && typeof constellationLimit === 'number' && Number.isFinite(constellationLimit)) {
+      const permitted = new Set<string>();
+      for (const dream of result) {
+        if (permitted.has(dream.clusterId)) continue;
+        if (permitted.size >= constellationLimit) break;
+        permitted.add(dream.clusterId);
+      }
+      result = result.filter((dream) => permitted.has(dream.clusterId));
+    }
+    return projectDreamsForView(result, mode);
+  }, [constellationLimit, dreams, mode, nodeLimit, selectedDreamId, windowDays]);
+
+  const renderProfile = useMemo(() => mapRenderProfile(mapQuality, visibleDreams.length), [mapQuality, visibleDreams.length]);
+
+  const visibleIds = useMemo(() => new Set(visibleDreams.map((dream) => dream.id)), [visibleDreams]);
+  const visibleConnections = useMemo(
+    () => connections.filter((connection) => visibleIds.has(connection.fromDreamId) && visibleIds.has(connection.toDreamId)),
+    [connections, visibleIds],
+  );
+  const modeCaption = useMemo(() => {
+    if (mode === 'timeline' && visibleDreams.length) {
+      const first = visibleDreams[0]!.dreamDate;
+      const last = visibleDreams[visibleDreams.length - 1]!.dreamDate;
+      return first === last ? first : `${first}  →  ${last}`;
+    }
+    if (mode === 'constellations' && visibleDreams.length) {
+      const clusters = new Set(visibleDreams.map(dream => dream.clusterId));
+      return `${clusters.size} ${clusters.size === 1 ? 'constellation' : 'constellations'} · ${visibleConnections.length} threads`;
+    }
+    return `${visibleDreams.length} ${visibleDreams.length === 1 ? 'orb' : 'orbs'} · ${visibleConnections.length} ${visibleConnections.length === 1 ? 'thread' : 'threads'}`;
+  }, [mode, visibleDreams, visibleConnections.length]);
+
+  const selectedDream = useMemo(() => visibleDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, visibleDreams]);
+  const selectedConnectionCount = useMemo(() => selectedDream
+    ? visibleConnections.filter((connection) => connection.fromDreamId === selectedDream.id || connection.toDreamId === selectedDream.id).length
+    : 0, [selectedDream, visibleConnections]);
+
+  useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
+
+  const updateRendererStatus = useCallback((status: DreamMapRendererStatus, detail?: string) => {
+    setRendererStatus(status);
+    setRendererDetail(detail ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!timelineUnlocked && mode === 'timeline') {
+      setMode('universe');
+      setWindowDays(null);
+      setSelectedDream(null);
+    }
+  }, [mode, setSelectedDream, timelineUnlocked]);
+
+  useEffect(() => {
+    if (!premiumThemesUnlocked && MAP_THEMES[mapTheme].premium) {
+      void updateSetting('mapTheme', 'oracle').catch((error: unknown) => {
+        OracleAlert.alert('Map theme unavailable', error instanceof Error ? error.message : 'Could not restore the free Dream Map atmosphere.');
+      });
+    }
+  }, [mapTheme, premiumThemesUnlocked, updateSetting]);
+
+  useEffect(() => {
+    player.loop = true;
+    player.volume = 0.16;
+    void setAudioModeAsync({ playsInSilentMode: true });
+  }, [player]);
+
+  useFocusEffect(useCallback(() => {
+    if (soundEnabled) player.play();
+    return () => player.pause();
+  }, [player, soundEnabled]));
+
+  const selectDream = (dream: (typeof dreams)[number]) => {
+    setSelectedDream(dream.id);
+    if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const selectMode = (next: MapViewMode) => {
+    if (next === 'timeline' && !timelineUnlocked) {
+      router.push('/paywall');
+      return;
+    }
+    setSelectedDream(null);
+    setMode(next);
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  };
+
+  const toggleSound = async () => {
+    const next = !soundEnabled;
+    await updateSetting('soundEnabled', next);
+    if (next) player.play(); else player.pause();
+    if (hapticsEnabled) void Haptics.selectionAsync();
+  };
+
+  return (
+    <View style={styles.root}>
+      <CinematicDreamMap
+        active={sceneActive}
+        dreams={visibleDreams}
+        connections={visibleConnections}
+        selectedDreamId={selectedDreamId}
+        reduceMotion={reduceMotion}
+        quality={mapQuality}
+        themeKey={mapTheme}
+        onSelectDream={selectDream}
+        onClearSelection={() => setSelectedDream(null)}
+        onRendererStatus={updateRendererStatus}
+      />
+      <View pointerEvents="none" style={styles.headerShade}>
+        <LinearGradient colors={['#070815', 'rgba(7,8,21,.80)', 'rgba(7,8,21,0)']} style={StyleSheet.absoluteFill} />
+      </View>
+      <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none" edges={['top']}>
+        <View style={styles.header} pointerEvents="box-none">
+          <View style={styles.headerCopy}>
+            <Text style={styles.title}>Dream Map</Text>
+            <Text style={styles.subtitle}>{modeCaption}</Text>
+          </View>
+          <View style={styles.headerActions}>
+            {TESTER_TOOLS_ENABLED ? (
+              <Pressable style={styles.sound} onPress={() => setDiagnosticsOpen((value) => !value)} accessibilityLabel="Map diagnostics">
+                <WebSafeIcon name="bug-outline" size={20} color={diagnosticsOpen ? colours.amber : colours.textMuted} />
+              </Pressable>
+            ) : null}
+            <Pressable style={styles.sound} onPress={() => { void toggleSound(); }} accessibilityLabel={soundEnabled ? 'Mute dream ambience' : 'Play dream ambience'}>
+              <WebSafeIcon name={soundEnabled ? 'volume-medium' : 'volume-mute-outline'} size={21} color={soundEnabled ? colours.cyan : colours.textMuted} />
+            </Pressable>
+            <Pressable style={styles.add} onPress={() => router.push('/dream/new')} accessibilityLabel="Record a dream">
+              <WebSafeIcon name="add" size={34} color={colours.white} />
+            </Pressable>
+          </View>
+        </View>
+
+        {TESTER_TOOLS_ENABLED && diagnosticsOpen ? (
+          <View style={styles.diagnostics} pointerEvents="auto">
+            <Text style={styles.diagnosticsTitle}>Map diagnostics</Text>
+            <Text style={styles.diagnosticsText}>Renderer: {rendererStatus}</Text>
+            <Text style={styles.diagnosticsText}>Vault nodes: {dreams.length}</Text>
+            <Text style={styles.diagnosticsText}>Rendered nodes: {visibleDreams.length}</Text>
+            <Text style={styles.diagnosticsText}>Vault edges: {connections.length}</Text>
+            <Text style={styles.diagnosticsText}>Rendered edges: {visibleConnections.length}</Text>
+            <Text style={styles.diagnosticsText}>Mode: {mode}</Text>
+            <Text style={styles.diagnosticsText}>Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}</Text>
+            <Text style={styles.diagnosticsText}>Theme: {mapTheme} · Tier: {entitlements.tier}</Text>
+            {rendererDetail ? <Text numberOfLines={2} style={styles.diagnosticsError}>{rendererDetail}</Text> : null}
+          </View>
+        ) : null}
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.modeRow} style={styles.modeScroller} pointerEvents="box-none">
+          {MODES.map((entry) => {
+            const locked = entry.key === 'timeline' && !timelineUnlocked;
+            const active = mode === entry.key;
+            return (
+              <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked ? 'Timeline, Pro feature' : entry.label} accessibilityState={{ selected: active }} onPress={() => selectMode(entry.key)} style={[styles.mode, active && styles.modeActive]}>
+                <WebSafeIcon name={locked ? 'lock-closed-outline' : entry.icon} size={15} color={active ? colours.violetBright : colours.textMuted} />
+                <Text style={[styles.modeText, active && styles.modeTextActive]}>{entry.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {mode === 'timeline' ? (
+          <View style={styles.windowRow}>
+            {WINDOWS.map((entry) => (
+              <Pressable key={entry.label} accessibilityRole="button" accessibilityState={{ selected: windowDays === entry.value }} onPress={() => setWindowDays(entry.value)} style={[styles.window, windowDays === entry.value && styles.windowActive]}>
+                <Text style={[styles.windowText, windowDays === entry.value && styles.windowTextActive]}>{entry.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        {visibleDreams.length === 0 && rendererStatus !== 'error' ? (
+          <ScrollView style={styles.emptyScroll} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
+            <View style={styles.emptyCard}>
+              <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.emptyArt} />
+              <LinearGradient colors={['rgba(8,9,24,.2)', 'rgba(9,10,26,.8)', '#0C0D20']} locations={[0, .43, 1]} style={StyleSheet.absoluteFill} />
+              <View style={styles.emptyContent}>
+                <View style={styles.sealRing}><Image accessible={false} source={require('../../assets/branding/seal.png')} style={styles.seal} /></View>
+                <Text style={styles.emptyTitle}>{dreams.length ? 'A quiet stretch of time' : 'Light your first orb'}</Text>
+                <Text style={styles.emptyBody}>{dreams.length
+                  ? 'Your dreams fall outside this window. Open the full timeline to find them.'
+                  : 'A face, a colour, a place you almost remember. Save one fragment and it takes its place among the stars.'}</Text>
+                <Pressable accessibilityRole="button" style={styles.emptyAction} onPress={() => dreams.length ? setWindowDays(null) : router.push('/dream/new')}>
+                  <Text style={styles.emptyActionText}>{dreams.length ? 'Show all dreams' : 'Record first dream'}</Text>
+                  <WebSafeIcon name="arrow-forward" size={16} color="#EFEBFF" />
+                </Pressable>
+              </View>
+            </View>
+            <Text style={styles.emptyHint}>Drag to orbit · pinch to travel · tap an orb to focus</Text>
+          </ScrollView>
+        ) : null}
+
+        {mode === 'constellations' && !selectedDream && typeof constellationLimit === 'number' && Number.isFinite(constellationLimit) && dreams.length > visibleDreams.length ? (
+          <Pressable style={styles.limitNotice} onPress={() => router.push('/paywall')}>
+            <WebSafeIcon name="sparkles" size={15} color={colours.amber} />
+            <Text style={styles.limitNoticeText}>Free view reveals {constellationLimit} constellations · open all with Pro</Text>
+          </Pressable>
+        ) : null}
+
+        {selectedDream ? (
+          <View style={styles.focusCard}>
+            <MoodSeal mood={selectedDream.analysis.dominantMood} size={48} />
+            <Pressable style={styles.focusMain} onPress={() => router.push(`/dream/${selectedDream.id}`)}>
+              <View style={styles.focusMetaRow}>
+                <Text style={[styles.focusMood, { color: MOOD_PALETTE[selectedDream.analysis.dominantMood].glow }]}>{MOOD_PALETTE[selectedDream.analysis.dominantMood].label.toUpperCase()}</Text>
+                <Text style={styles.focusMeta}>{selectedConnectionCount} {selectedConnectionCount === 1 ? 'connection' : 'connections'}{selectedDream.isLucid ? ' · LUCID' : ''}</Text>
+              </View>
+              <Text numberOfLines={1} style={styles.focusTitle}>{selectedDream.title}</Text>
+              <Text numberOfLines={2} style={styles.focusSummary}>{mode === 'timeline'
+                ? formatDreamDate(selectedDream.dreamDate)
+                : mode === 'constellations' && selectedDream.analysis.symbols.length
+                  ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
+                  : selectedDream.analysis.summary}</Text>
+            </Pressable>
+            <View style={styles.focusActions}>
+              <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
+              <Pressable style={styles.focusEnter} onPress={() => router.push(`/dream/${selectedDream.id}`)} accessibilityLabel="Open dream"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
+            </View>
+          </View>
+        ) : visibleDreams.length > 0 && rendererStatus !== 'error' ? (
+          <View style={styles.hint} pointerEvents="none">
+            <WebSafeIcon name="finger-print-outline" size={16} color={colours.textMuted} />
+            <Text style={styles.hintText}>Drag to orbit · pinch to travel · tap an orb to focus</Text>
+          </View>
+        ) : null}
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colours.void },
+  headerShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 210 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 18, paddingTop: 12, paddingBottom: 12 },
+  headerCopy: { flex: 1, minWidth: 0, paddingRight: 8, paddingTop: 2 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { ...typography.h1, fontSize: 30, lineHeight: 34, color: colours.text, textShadowColor: '#000', textShadowRadius: 18 },
+  subtitle: { ...typography.caption, color: colours.textMuted, marginTop: 3, lineHeight: 18 },
+  sound: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(8,8,22,0.78)', borderWidth: 1, borderColor: colours.border },
+  add: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#513082', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', ...shadows.glow },
+  diagnostics: { position: 'absolute', top: 154, right: 18, zIndex: 20, width: 250, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(4,4,14,0.94)', borderWidth: 1, borderColor: colours.borderStrong },
+  diagnosticsTitle: { ...typography.bodyStrong, color: colours.cyan, marginBottom: 5 },
+  diagnosticsText: { ...typography.caption, color: colours.textMuted, lineHeight: 17 },
+  diagnosticsError: { ...typography.caption, color: colours.amber, marginTop: 5, lineHeight: 16 },
+  modeScroller: { flexGrow: 0, flexShrink: 0 },
+  modeRow: { paddingHorizontal: 18, gap: 7, alignItems: 'center' },
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,15,0.76)', borderWidth: 1, borderColor: colours.border },
+  modeActive: { backgroundColor: '#302248', borderColor: '#8B72AA' },
+  modeText: { ...typography.caption, color: colours.textMuted },
+  modeTextActive: { color: colours.violetBright },
+  windowRow: { alignSelf: 'flex-start', marginLeft: 18, marginTop: 8, flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,15,0.76)', borderWidth: 1, borderColor: colours.border },
+  window: { minWidth: 42, height: 29, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  windowActive: { backgroundColor: 'rgba(86,232,255,0.16)' },
+  windowText: { ...typography.caption, fontSize: 11, color: colours.textFaint },
+  windowTextActive: { color: colours.cyan },
+  emptyScroll: { flex: 1, marginBottom: 86 },
+  emptyWrap: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 20 },
+  emptyCard: { width: '100%', maxWidth: 410, overflow: 'hidden', borderRadius: 24, borderWidth: 1, borderColor: '#545271', backgroundColor: '#101126' },
+  emptyArt: { position: 'absolute', width: '100%', height: '100%', opacity: 0.83 },
+  emptyContent: { paddingVertical: 22, paddingHorizontal: 24, alignItems: 'center' },
+  sealRing: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: '#8A809A', backgroundColor: '#141527', alignItems: 'center', justifyContent: 'center' },
+  seal: { width: 58, height: 58 },
+  emptyTitle: { ...typography.h2, color: colours.text, textAlign: 'center', marginTop: 12 },
+  emptyBody: { ...typography.body, color: '#CDC9DF', textAlign: 'center', marginTop: 6, maxWidth: 320 },
+  emptyAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 16, minHeight: 46, paddingHorizontal: 20, borderRadius: radius.pill, backgroundColor: '#483266', borderWidth: 1, borderColor: '#8973A7' },
+  emptyActionText: { ...typography.bodyStrong, color: '#F6EFFC' },
+  emptyHint: { ...typography.caption, textAlign: 'center', color: '#C9C6DA', marginTop: 14 },
+  limitNotice: { position: 'absolute', left: 22, right: 22, bottom: 143, minHeight: 38, borderRadius: radius.pill, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: 'rgba(16,9,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)' },
+  limitNoticeText: { ...typography.caption, color: colours.textMuted },
+  focusCard: { position: 'absolute', left: 16, right: 16, bottom: 100, minHeight: 132, borderRadius: radius.xl, backgroundColor: 'rgba(8,7,22,0.95)', borderWidth: 1, borderColor: colours.borderStrong, flexDirection: 'row', alignItems: 'center', padding: 15, gap: 13, ...shadows.glow },
+  focusMain: { flex: 1, minWidth: 0 },
+  focusMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  focusMood: { ...typography.overline, fontSize: 10 },
+  focusMeta: { ...typography.caption, color: colours.textFaint, fontSize: 10, flexShrink: 1 },
+  focusTitle: { ...typography.h3, color: colours.text, marginTop: 4 },
+  focusSummary: { ...typography.caption, color: colours.textMuted, marginTop: 4, lineHeight: 17 },
+  focusActions: { alignSelf: 'stretch', justifyContent: 'space-between', alignItems: 'center' },
+  focusClose: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },
+  focusEnter: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.violet },
+  hint: { position: 'absolute', left: 20, right: 20, bottom: 101, flexDirection: 'row', justifyContent: 'center', gap: 7, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: 'rgba(4,4,12,0.74)' },
+  hintText: { ...typography.caption, color: colours.textMuted },
+});

@@ -1,0 +1,318 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import {
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  setAudioModeAsync,
+  useAudioRecorder,
+  useAudioRecorderState,
+} from 'expo-audio';
+import { OracleAlert } from '@/services/ui/OracleAlert';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { OracleButton } from '@/components/ui/OracleButton';
+import { useDreamStore } from '@/stores/useDreamStore';
+import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
+import { DreamDraftSchema } from '@/utils/validation';
+import { todayIso } from '@/utils/date';
+import { colours, gradients, radius, shadows, spacing, typography } from '@/theme/tokens';
+import { deleteTransientAudio } from '@/services/audio/transientAudio';
+
+
+async function restorePlaybackMode() {
+  try {
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+  } catch {
+    // Audio mode recovery is best-effort; the draft must remain usable even if native audio teardown fails.
+  }
+}
+
+const PROMPTS = [
+  'What was the atmosphere?',
+  'Who or what appeared?',
+  'What changed suddenly?',
+  'How did your body feel?',
+  'What colour or sound remains?',
+];
+
+export default function NewDreamScreen() {
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+  const [dreamDate, setDreamDate] = useState(todayIso());
+  const [isLucid, setIsLucid] = useState(false);
+  const [audioUri, setAudioUri] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const contentRef = useRef<TextInput>(null);
+  const audioUriRef = useRef<string | null>(null);
+  const savedRef = useRef(false);
+  const createDream = useDreamStore((state) => state.createDream);
+  const saving = useDreamStore((state) => state.saving);
+  const dreamCount = useDreamStore((state) => state.dreams.length);
+  const entitlements = useEntitlements();
+  const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
+  const audioUsage = useDreamStore((state) => state.dreams.filter((dream) => Boolean(dream.audioUri)).length);
+  const limit = entitlements.limits['dreams.create'];
+  const audioLimit = entitlements.limits['audio.record'];
+  const canCreate = typeof limit !== 'number' || dreamCount < limit;
+  const canRecordAudio = typeof audioLimit !== 'number' || audioUsage < audioLimit;
+
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: 'document' });
+  const recorderRef = useRef(recorder);
+  recorderRef.current = recorder;
+  const recorderState = useAudioRecorderState(recorder, 200);
+  const seconds = Math.max(0, Math.round((recorderState.durationMillis ?? 0) / 1000));
+
+  const promptRows = useMemo(() => PROMPTS, []);
+
+  const attachAudio = (uri: string | null) => {
+    audioUriRef.current = uri;
+    setAudioUri(uri);
+  };
+
+  useEffect(() => () => {
+    void restorePlaybackMode();
+    if (savedRef.current) return;
+    void (async () => {
+      const activeRecorder = recorderRef.current;
+      try { await activeRecorder.stop(); } catch { /* recorder may already be stopped */ }
+      const uri = activeRecorder.uri ?? audioUriRef.current;
+      await deleteTransientAudio(uri);
+    })();
+  }, []);
+
+  const discardAndClose = async () => {
+    try { if (recorderState.isRecording) await recorder.stop(); } catch { /* best-effort cleanup */ }
+    const uri = recorder.uri ?? audioUriRef.current;
+    await deleteTransientAudio(uri);
+    await restorePlaybackMode();
+    attachAudio(null);
+    router.back();
+  };
+
+  const toggleRecording = async () => {
+    try {
+      if (!recorderState.isRecording && !canRecordAudio) {
+        router.push('/paywall');
+        return;
+      }
+      if (recorderState.isRecording) {
+        await recorder.stop();
+        attachAudio(recorder.uri ?? null);
+        await restorePlaybackMode();
+        return;
+      }
+      const permission = await requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        OracleAlert.alert('Microphone permission needed', 'You can still type your dream. Voice recording is entirely optional.');
+        return;
+      }
+      if (audioUriRef.current) {
+        await deleteTransientAudio(audioUriRef.current);
+        attachAudio(null);
+      }
+      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+      await recorder.prepareToRecordAsync();
+      recorder.record();
+      if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch (error) {
+      await restorePlaybackMode();
+      OracleAlert.alert('Recording unavailable', error instanceof Error ? error.message : 'The recording could not be started.');
+    }
+  };
+
+  const save = async () => {
+    if (!canCreate) {
+      router.push('/paywall');
+      return;
+    }
+
+    try {
+      let finalAudioUri = audioUri;
+      if (recorderState.isRecording) {
+        await recorder.stop();
+        finalAudioUri = recorder.uri ?? audioUri;
+        attachAudio(finalAudioUri);
+        await restorePlaybackMode();
+      }
+      const parsed = DreamDraftSchema.safeParse({ title, content, dreamDate, isLucid, audioUri: finalAudioUri });
+      if (!parsed.success) {
+        setFormError(parsed.error.issues[0]?.message ?? 'Check the dream details and try again.');
+        return;
+      }
+      setFormError(null);
+      const dream = await createDream(parsed.data);
+      savedRef.current = true;
+      await restorePlaybackMode();
+      if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.replace(`/dream/${dream.id}`);
+    } catch (error) {
+      await restorePlaybackMode();
+      const message = error instanceof Error ? error.message : 'The dream could not be saved to the local vault.';
+      setFormError(message);
+      OracleAlert.alert('Unable to save dream', `${message}
+
+Your draft is still here so you can try again.`);
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <LinearGradient colors={['#141127', '#080A18', '#0F1220']} style={StyleSheet.absoluteFill} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.header}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} onPress={() => { void discardAndClose(); }}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
+          <Text style={styles.headerTitle}>Record Dream</Text>
+          <Pressable accessibilityRole="button" disabled={saving} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
+        </View>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {!canCreate ? (
+            <Pressable onPress={() => router.push('/paywall')}>
+              <LinearGradient colors={gradients.pro} style={styles.limitCard}>
+                <WebSafeIcon name="sparkles" size={24} color="#FFE970" />
+                <View style={{ flex: 1 }}><Text style={styles.limitTitle}>Your free constellation is full</Text><Text style={styles.limitBody}>Upgrade to Pro for unlimited dreams and the full map timeline.</Text></View>
+              </LinearGradient>
+            </Pressable>
+          ) : null}
+
+          <View style={styles.entryHeader}>
+            <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(9,10,25,0.64)', 'rgba(9,10,25,0.94)']} style={StyleSheet.absoluteFill} />
+            <Text style={styles.entryLabel}>Dream title</Text>
+            <TextInput
+              accessibilityLabel="Dream title"
+              value={title}
+              onChangeText={setTitle}
+              placeholder="Name the dream…"
+              placeholderTextColor={colours.textFaint}
+              style={styles.titleInput}
+              maxLength={120}
+              returnKeyType="next"
+              onSubmitEditing={() => contentRef.current?.focus()}
+            />
+            <View style={styles.dateRow}>
+              <WebSafeIcon name="calendar-outline" size={19} color={colours.violetBright} />
+              <Text style={styles.dateLabel}>Dream date</Text>
+              <TextInput
+                value={dreamDate}
+                onChangeText={setDreamDate}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colours.textFaint}
+                style={styles.dateInput}
+                keyboardType="numbers-and-punctuation"
+                maxLength={10}
+                accessibilityLabel="Dream date in year month day format"
+              />
+            </View>
+
+          </View>
+
+          <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to add a prompt</Text></View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prompts}>
+            {promptRows.map((prompt) => (
+              <Pressable key={prompt} accessibilityRole="button" style={styles.prompt} onPress={() => {
+                setContent((current) => `${current}${current.trim() ? '\n\n' : ''}${prompt}\n`);
+                setTimeout(() => contentRef.current?.focus(), 40);
+              }}><Text style={styles.promptText}>{prompt}</Text></Pressable>
+            ))}
+          </ScrollView>
+
+          <GlassCard style={styles.contentCard} strong>
+            <Text style={styles.contentLabel}>Dream memory</Text>
+            <TextInput
+              accessibilityLabel="Dream memory"
+              ref={contentRef}
+              value={content}
+              onChangeText={setContent}
+              multiline
+              textAlignVertical="top"
+              placeholder="Start with the detail you can still see, hear or feel…"
+              placeholderTextColor={colours.textFaint}
+              style={styles.contentInput}
+              maxLength={20_000}
+            />
+            <View style={styles.counterRow}><Text style={styles.counter}>{content.length.toLocaleString()} / 20,000</Text></View>
+          </GlassCard>
+
+          <GlassCard style={styles.optionCard}>
+            <View style={styles.optionRow}>
+              <View style={[styles.optionIcon, { backgroundColor: 'rgba(86,232,255,0.11)' }]}><WebSafeIcon name="eye-outline" size={23} color={colours.cyan} /></View>
+              <View style={styles.optionText}><Text style={styles.optionTitle}>Lucid Dream</Text><Text style={styles.optionBody}>Were you aware you were dreaming?</Text></View>
+              <Switch accessibilityLabel="Lucid dream" value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
+            </View>
+          </GlassCard>
+
+          <GlassCard style={styles.optionCard}>
+            <View style={styles.optionRow}>
+              <View style={[styles.optionIcon, { backgroundColor: 'rgba(255,105,200,0.11)' }]}><WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic-outline'} size={23} color={colours.pink} /></View>
+              <View style={styles.optionText}><Text style={styles.optionTitle}>{recorderState.isRecording ? `Recording · ${seconds}s` : audioUri ? 'Voice note attached' : canRecordAudio ? 'Private voice note' : 'Pro voice memories'}</Text><Text style={styles.optionBody}>{audioUri ? 'Stored with this dream on your device.' : canRecordAudio ? 'Optional audio memory, kept locally.' : `The free tier includes ${audioLimit} attached voice memories.`}</Text></View>
+              <Pressable accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Stop recording' : canRecordAudio ? 'Record voice note' : 'View Pro voice memories'} style={[styles.recordButton, recorderState.isRecording && styles.recording]} onPress={() => { void toggleRecording(); }}>
+                <WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic'} size={20} color={colours.white} />
+              </Pressable>
+            </View>
+          </GlassCard>
+
+          <GlassCard style={styles.oracleCard}>
+            <View style={styles.oracleRow}>
+              <WebSafeIcon name="hardware-chip-outline" size={25} color={colours.violetBright} />
+              <Text style={styles.oracleText}>On save, the local oracle reads for symbols, mood and themes, then places this dream on your map. Your words stay on this device.</Text>
+            </View>
+          </GlassCard>
+
+          {formError ? <Text style={styles.error}>{formError}</Text> : null}
+          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} style={styles.primary} />
+          <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colours.void },
+  flex: { flex: 1 },
+  header: { height: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
+  close: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border },
+  headerTitle: { ...typography.h2, color: colours.text },
+  saveMini: { minWidth: 76, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B358B', borderWidth: 1, borderColor: '#987BB6' },
+  saveMiniText: { ...typography.bodyStrong, color: colours.white },
+  muted: { opacity: 0.45 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 56, width: '100%', maxWidth: 780, alignSelf: 'center' },
+  limitCard: { flexDirection: 'row', alignItems: 'center', gap: 13, padding: 16, borderRadius: radius.lg, marginBottom: 18 },
+  limitTitle: { ...typography.bodyStrong, color: colours.white },
+  limitBody: { ...typography.caption, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
+  entryHeader: { borderRadius: radius.lg, borderWidth: 1, borderColor: colours.borderStrong, overflow: 'hidden', paddingHorizontal: 18, paddingTop: 18 },
+  entryLabel: { ...typography.overline, color: colours.cyan },
+  titleInput: { ...typography.h2, color: colours.text, minHeight: 66, paddingVertical: 12 },
+  dateRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colours.border },
+  dateLabel: { ...typography.caption, color: colours.textMuted, flex: 1 },
+  dateInput: { ...typography.bodyStrong, color: colours.text, textAlign: 'right', minWidth: 112, paddingVertical: 10 },
+  promptHeader: { marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'space-between' },
+  promptLabel: { ...typography.overline, color: colours.textMuted },
+  promptHint: { ...typography.caption, color: colours.textFaint },
+  prompts: { gap: 9, paddingVertical: 13 },
+  prompt: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 15, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: colours.borderStrong, backgroundColor: 'rgba(157,92,255,0.08)' },
+  promptText: { ...typography.caption, color: colours.violetBright },
+  contentCard: { marginTop: 4, borderColor: '#514462' },
+  contentLabel: { ...typography.overline, color: colours.violetBright, marginHorizontal: 18, marginTop: 18 },
+  contentInput: { ...typography.body, color: colours.text, minHeight: 180, padding: 18, lineHeight: 26 },
+  counterRow: { alignItems: 'flex-end', paddingHorizontal: 16, paddingBottom: 12 },
+  counter: { ...typography.caption, color: colours.textFaint },
+  optionCard: { marginTop: 14 },
+  optionRow: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 13 },
+  optionIcon: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  optionText: { flex: 1 },
+  optionTitle: { ...typography.bodyStrong, color: colours.text },
+  optionBody: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
+  recordButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.pink, ...shadows.glow },
+  recording: { backgroundColor: colours.danger },
+  oracleCard: { marginTop: 14, borderColor: 'rgba(157,92,255,0.28)' },
+  oracleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, padding: 17 },
+  oracleText: { ...typography.caption, lineHeight: 20, color: colours.textMuted, flex: 1 },
+  error: { ...typography.caption, color: colours.danger, marginTop: 14 },
+  primary: { marginTop: 20 },
+  boundary: { ...typography.caption, color: colours.textFaint, textAlign: 'center', marginTop: 14 },
+});
