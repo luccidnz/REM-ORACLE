@@ -28,6 +28,8 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
+const focusedDistance = 3.4;
+
 export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus }: Props) {
   const theme = MAP_THEMES[themeKey];
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
@@ -77,7 +79,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
-    control.current.distance = 4.2;
+    control.current.distance = focusedDistance;
   }, [clearAutoResume, dreams, resetView, selectedDreamId]);
 
   const panResponder = useMemo(
@@ -130,7 +132,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     control.current.autoDrift = false;
     control.current.target = [dream.position.x, dream.position.y, dream.position.z];
-    control.current.distance = 4.2;
+    control.current.distance = focusedDistance;
     onSelectDream(dream);
   };
 
@@ -169,7 +171,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} />
           {dreams.map((dream) => (
-            <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} reduceMotion={reduceMotion} onPress={focusDream} />
+            <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} quality={renderProfile.effectiveQuality} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
         </Canvas>

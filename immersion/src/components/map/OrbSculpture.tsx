@@ -1,0 +1,67 @@
+import { useEffect, useMemo, useRef } from 'react';
+import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
+import { Color, DoubleSide, Group } from 'three';
+import type { DreamRecord } from '@/core/models';
+import { orbAppearance } from '@/core/map/orbAppearance';
+import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
+import { createOrbGeometry } from './orbGeometry';
+import { orbVertex, orbFragment } from './astralMaterials';
+
+interface Props {
+  dream: DreamRecord;
+  selected: boolean;
+  reduceMotion: boolean;
+  quality: EffectiveMapQuality;
+  onPress: (dream: DreamRecord) => void;
+}
+
+// Both Fiber hosts run the same sculpture; only the renderer-bound hook differs.
+export function bindDreamOrb(useFrame: typeof frameHook) {
+  return function DreamOrb({ dream, selected, reduceMotion, quality, onPress }: Props) {
+    const root = useRef<Group>(null);
+    const body = useRef<Group>(null);
+    const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
+    const geometry = useMemo(() => createOrbGeometry(shape, quality), [shape, quality]);
+    useEffect(() => () => geometry.dispose(), [geometry]);
+    const uniforms = useMemo(() => ({
+      uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
+      uAccent: { value: new Color(shape.accent) }, uPhase: { value: shape.phase },
+      uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
+    }), [shape]);
+    const baseScale = 0.43 + dream.analysis.emotionalIntensity * 0.14 + (dream.isLucid ? 0.035 : 0);
+    useFrame(({ camera, clock }, delta) => {
+      if (!root.current || !body.current) return;
+      const t = reduceMotion ? 0 : clock.elapsedTime;
+      uniforms.uTime.value = t;
+      uniforms.uFocus.value = selected ? 1 : 0;
+      uniforms.uLucid.value = dream.isLucid ? 1 : 0;
+      root.current.quaternion.copy(camera.quaternion);
+      root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
+      const scale = baseScale * (selected ? 1.22 : 1);
+      const easing = reduceMotion ? 1 : 1 - Math.exp(-delta * 8);
+      root.current.scale.setScalar(root.current.scale.x + (scale - root.current.scale.x) * easing);
+      body.current.rotation.set(
+        .11 + (reduceMotion ? 0 : .13 * Math.sin(t * .36 + shape.phase)),
+        .18 * Math.sin(shape.phase) + (reduceMotion ? 0 : .34 * Math.sin(t * .29 + shape.phase)),
+        shape.tilt,
+      );
+    });
+    const select = (event: ThreeEvent<MouseEvent>) => {
+      event.stopPropagation();
+      onPress(dream);
+    };
+    return (
+      <group ref={root} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
+        <group ref={body} rotation={[.11, .18 * Math.sin(shape.phase), shape.tilt]}>
+          <mesh geometry={geometry}>
+            <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} />
+          </mesh>
+        </group>
+        {/* Negative space within each sculpture is tappable as part of the dream. */}
+        <mesh visible={false} onClick={select}>
+          <sphereGeometry args={[1.8, 12, 8]} />
+        </mesh>
+      </group>
+    );
+  };
+}

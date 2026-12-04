@@ -7,7 +7,24 @@ test('orb identity survives reloads, ordering and reanalysis with only the vault
   const first = new Map(ids.map(id => [id, orbAppearance(id)]));
   for (const id of ids.reverse()) assert.deepEqual(orbAppearance(id), first.get(id));
   const appearances = [...first.values()];
-  assert.equal(new Set(appearances.map(item => item.surface)).size, 4);
+  assert.equal(new Set(appearances.map(item => item.family)).size, 5);
   assert.equal(new Set(appearances.map(item => item.primary)).size, 12);
   assert.equal(new Set(appearances.map(item => JSON.stringify(item))).size, ids.length);
+});
+
+test('each membrane has tapered ends and a raised centre ridge', async () => {
+  const { orbStripCount, sampleOrbStrip } = await import('../.core-build/src/core/map/orbForm.js');
+  for (let id = 0; id < 80; id++) {
+    const shape = orbAppearance(String(id));
+    for (let strip = 0; strip < orbStripCount(shape); strip++) {
+      for (const end of [0, 1]) {
+        const left = sampleOrbStrip(shape, strip, end, -1);
+        const right = sampleOrbStrip(shape, strip, end, 1);
+        assert.ok(Math.hypot(...left.map((v, n) => v - right[n])) < 0.00001);
+      }
+      const [left, ridge, right] = [-1, 0, 1].map(w => sampleOrbStrip(shape, strip, .5, w));
+      assert.ok(Math.hypot(...left.map((v, n) => v - right[n])) > .08);
+      assert.ok(ridge[2] > (left[2] + right[2]) / 2);
+    }
+  }
 });

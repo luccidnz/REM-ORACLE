@@ -2,7 +2,7 @@ import { hashString } from '../../utils/hash.js';
 
 // These pairs are indexed by saved dream ID. Keep their order stable so an
 // existing orb keeps its colours across edits, backups and oracle revisions.
-const gemstones = [
+export const orbPalette = [
   ['#8E5BD9', '#E6AEFF'],
   ['#CE4494', '#FFB6DD'],
   ['#D25154', '#FFD8AC'],
@@ -17,19 +17,24 @@ const gemstones = [
   ['#768AA9', '#E4F5FF'],
 ] as const;
 
-export const orbSurfaces = ['banded', 'veined', 'faceted', 'cratered'] as const;
+
+export const orbFamilies = ['veil', 'helix', 'calyx', 'rift', 'drift'] as const;
+export type OrbFamily = typeof orbFamilies[number];
 
 export function orbAppearance(id: string) {
   const bits = hashString(id);
-  const [primary, glow] = gemstones[(bits >>> 16) % gemstones.length]!;
-  const surfaceIndex = (bits >>> 9) % orbSurfaces.length;
+  const paletteIndex = (bits >>> 16) % orbPalette.length;
+  const [primary, glow] = orbPalette[paletteIndex]!;
+  const familySeed = hashString(id + '/form');
+  const accent = ['#6BF0E1', '#C2A5FF', '#FFB086', '#B1D9FF'][(familySeed >>> 16) % 4]!;
   return {
-    primary,
-    glow,
-    surface: orbSurfaces[surfaceIndex]!,
-    surfaceIndex,
-    // Keep the markings broad enough to read at the map's resting distance.
+    family: orbFamilies[familySeed % orbFamilies.length]!,
+    primary, glow, accent, paletteIndex,
     phase: ((bits & 255) / 256) * Math.PI * 2,
-    tilt: (((bits >>> 24) / 255) - 0.5) * 0.95,
+    tilt: (((bits >>> 24) / 255) - 0.5) * 0.87,
+    stretch: 0.86 + ((familySeed >>> 8) & 255) / 750,
+    spread: 0.85 + ((bits >>> 8) & 255) / 715,
   };
 }
+
+export type OrbAppearance = ReturnType<typeof orbAppearance>;

@@ -1,56 +1,46 @@
-// Broad, object-space markings stay legible when the orb is small. Lighting
-// stays on the vertices and the surface uses no texture maps or extra passes.
+// Single opaque, double-sided membrane material. Seams, riblets and travelling
+// light share one draw call with the body; no texture reads or bloom pass.
 export const orbVertex = `
-  varying vec3 vLight;
-  varying vec3 vStone;
-  uniform vec3 uBody;
-  uniform vec3 uRim;
-
+  attribute float sheet;
+  varying vec2 vUv;
+  varying float vSheet;
+  varying vec3 vN;
   void main() {
-    vec4 eye = modelViewMatrix * vec4(position, 1.0);
-    vec3 n = normalize(normalMatrix * normal);
-    vec3 viewDir = normalize(-eye.xyz);
-    float facing = clamp(dot(n, viewDir), 0.0, 1.0);
-    float lit = max(dot(n, normalize(vec3(-.65,.7,.55))), 0.0);
-    float rim = pow(1.0 - facing, 2.2);
-    float glint = pow(max(dot(n, normalize(vec3(-.32,.44,.84))), 0.0), 28.0);
-    vLight = uBody * (.28 + .85 * lit) + uRim * (.09 * lit + .55 * rim) + vec3(.76) * glint;
-    vStone = position;
-    gl_Position = projectionMatrix * eye;
+    vUv = uv;
+    vSheet = sheet;
+    vN = normalMatrix * normal;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `;
 
 export const orbFragment = `
-  varying vec3 vLight;
-  varying vec3 vStone;
-  uniform float uSurface;
-  uniform float uPhase;
+  varying vec2 vUv;
+  varying float vSheet;
+  varying vec3 vN;
+  uniform vec3 uBody;
   uniform vec3 uRim;
-
+  uniform vec3 uAccent;
+  uniform float uTime;
+  uniform float uPhase;
+  uniform float uLucid;
+  uniform float uFocus;
   void main() {
-    vec3 p = normalize(vStone);
-    vec3 stone = vLight;
-    if (uSurface < .5) {
-      float band = smoothstep(-.28, .42, sin(p.y * 11.0 + 1.35 * p.x + .5 * sin(3.0 * p.z + uPhase)));
-      stone = mix(vLight * .54, vLight + uRim * .28, band);
-    } else if (uSurface < 1.5) {
-      float fault = abs(sin(p.x * 4.6 + 1.8 * sin(3.0 * p.y + uPhase) + 1.3 * p.z));
-      float vein = 1.0 - smoothstep(.06, .25, fault);
-      stone = mix(vLight * .76, vLight * .9 + uRim * .86, vein);
-    } else if (uSurface < 2.5) {
-      // Low-poly geometry gives this cut a visible silhouette. Its planes
-      // catch the light independently of the angle of the camera.
-      vec3 plane = normalize(cross(dFdx(vStone), dFdy(vStone)));
-      float facing = dot(plane, normalize(vec3(-.45,.8,.39)));
-      stone = vLight * (.73 + .55 * facing) + uRim * max(facing, 0.0) * .26;
-    } else {
-      vec3 cell = fract(p * 1.65 + vec3(.17, .31, .46)) - .5;
-      float basin = length(cell);
-      float pit = 1.0 - smoothstep(.29, .41, basin);
-      float lip = 1.0 - smoothstep(.0, .06, abs(basin - .38));
-      stone = vLight * (1.0 - .62 * pit) + uRim * lip * .27;
-    }
-    gl_FragColor = vec4(stone, 1.0);
+    float t = vUv.x;
+    float w = 2.0 * vUv.y - 1.0;
+    vec3 n = normalize(vN + vec3(0.0,0.0,.001));
+    if (n.z < 0.0) n = -n;
+    float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
+    float ribs = .5 + .5*cos(t*68.0 + 6.5*abs(w) + 1.5*sin(t*7.0+uPhase));
+    float light = .24 + .55*face + .22*ribs*face;
+    vec3 colour = mix(uBody, uAccent, .32*smoothstep(.36,.98,t) + .12*mod(vSheet,2.0)) * light;
+    float edge = smoothstep(.74,1.0,abs(w));
+    float seam = 1.0-smoothstep(.015,.19,abs(w));
+    float window = sin(t*3.14159);
+    float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
+    vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
+    colour += uRim*edge*(.27+.38*face);
+    colour += filament*seam*(.48+.70*window*pulse+.3*uFocus);
+    gl_FragColor = vec4(colour,1.0);
     #include <colorspace_fragment>
   }
 `;
