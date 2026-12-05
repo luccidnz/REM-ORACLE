@@ -67,6 +67,11 @@ try{
  await waitText('Dream Map');
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
  await capture('map');
+ await text('Quiet view').click();
+ await label('Zoom in').click();
+ await label('Zoom out').click();
+ await capture('quiet-map');
+ await text('Show map controls').click();
  await text('Dream Atlas').click();
  await label('Search map dreams').fill('smoke river');
  await label('Focus Browser smoke river').click();
@@ -79,6 +84,7 @@ try{
  await text('Constellations').click();
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
  await capture('constellations');
+ await label('Recentre map').click();
  await text('Journal').click();
  await waitText('Dream Journal');
  await label('Search the dream journal').fill('smoke river');

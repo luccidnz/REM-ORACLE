@@ -72,7 +72,15 @@ export const orbFragment = `
       accentMix = .30+.31*sin(t*10.0-w*5.0+uPhase);
       glint = pow(max(0.0,textureSignal),3.0)*.36;
     }
+    // Distinguish material response as well as surface patterns. Calyx is dense
+    // opal, rift is dark mineral, veil is diffuse, helix is conductive, drift is ink.
     float light = .20 + .55*face + .28*textureSignal*face + .06*grain;
+    float familyRim=1.0;
+    if(uFamily<.5){light=.29+.40*face+.19*textureSignal;familyRim=.75;}
+    else if(uFamily<1.5){light=.14+.42*face+.36*textureSignal*face;familyRim=.85;}
+    else if(uFamily<2.5){light=.32+.42*face+.19*textureSignal;familyRim=.56;}
+    else if(uFamily<3.5){light=.07+.30*face+.25*textureSignal;familyRim=.64;}
+    else{light=.18+.46*face+.20*textureSignal;familyRim=.58;}
     vec3 colour = mix(uBody, uAccent, clamp(accentMix+.08*mod(vSheet,2.0),0.0,.8)) * light;
     colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face);
     float edge = smoothstep(.74,1.0,abs(w));
@@ -80,14 +88,17 @@ export const orbFragment = `
     float window = sin(t*3.14159);
     float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
-    colour += uRim*edge*(.27+.38*face);
-    colour += filament*seam*(.34+.50*window*pulse+.38*uFocus);
+    colour += uRim*edge*(.19+.32*face)*familyRim;
+    colour += filament*seam*(.21+.35*window*pulse+.38*uFocus)*familyRim;
+    if(uFamily<.5){float interference=.5+.5*sin(t*12.0-w*7.0+uPhase);colour+=mix(uAccent,uRim,interference)*(.09+.14*textureSignal)*(1.0-edge);}
+    else if(uFamily<2.5&&uFamily>1.5){colour+=uAccent*textureSignal*.12;}
+    else if(uFamily>3.5){colour=mix(colour,colour*uBody*1.55,.28*(1.0-edge));}
     // Saved favourites and pins gain fine, warm edge markings, independent of colour.
     float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
     colour += uRim*uFocus*(.12+.17*edge);
     // Finish changes light response, never the stable ID-derived palette.
-    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),5.0)*(.22+.35*glint);
+    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),7.0)*(.12+.25*glint);
     else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
     else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);

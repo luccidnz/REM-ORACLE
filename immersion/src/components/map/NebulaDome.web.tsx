@@ -56,8 +56,14 @@ function createFragmentShader(octaves: number): string {
       vec3 nebula = mix(uPrimary, uSecondary, band);
       float latitude = p.y + .30 * p.x + .38 * sin(p.z * 2.2 + cloud * 3.0);
       float ribbon = 1.0 - smoothstep(.04, .58, abs(latitude + .16));
-      vec3 colour = mix(uVoid, nebula, veil * .55 + ribbon * (.08 + .26 * cloud));
-      colour += uSecondary * ribbon * ribbon * veil * .28;
+      // A second low-cost, folded dust lane makes the sky read as a deep
+      // atmosphere rather than a flat two-colour gradient. No extra texture.
+      float filament=sin(p.x*8.0+p.z*5.0+cloud*9.0)*.5+.5;
+      float dust=smoothstep(.48,.83,cloud)*(.25+.75*filament);
+      float darkLane=1.0-smoothstep(.015,.16,abs(latitude-.10*sin(p.x*3.7)));
+      vec3 colour = mix(uVoid, nebula, veil * .46 + ribbon * (.05 + .30 * cloud));
+      colour += uSecondary * ribbon * ribbon * veil * (.16+.29*dust);
+      colour *= 1.0-.25*darkLane*veil;
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }

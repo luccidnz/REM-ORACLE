@@ -12,6 +12,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
+import { zoomDistance,type CameraCommand } from '@/core/map/mapExploration';
 import { constellationFrame, directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -20,6 +21,7 @@ export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
   active: boolean;
+  cameraCommand?:CameraCommand|null;
   material?: UniverseMaterial;
   waves?: boolean;
   drift?: boolean;
@@ -38,10 +40,11 @@ interface Props {
 
 const focusedDistance = 3.4;
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
+  const handledCommand=useRef(0);
   const pinchDistance = useRef<number | null>(null);
   const lastGesture = useRef({ dx: 0, dy: 0 });
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -94,6 +97,14 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     control.current.distance = focusedDistance;
   }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame]);
 
+  useEffect(()=>{
+    if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;
+    handledCommand.current=cameraCommand.sequence;clearAutoResume();
+    if(cameraCommand.kind==='reset'){control.current.yaw=.25;control.current.pitch=.12;resetView();return;}
+    control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,constellationGroups?38:28);
+    control.current.autoDrift=false;scheduleAutoResume();
+  },[cameraCommand,clearAutoResume,resetView,scheduleAutoResume,constellationGroups]);
+
   const panResponder = useMemo(
     () => PanResponder.create({
       onStartShouldSetPanResponder: () => false,
@@ -120,6 +131,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           pinchDistance.current = distance;
           return;
         }
+        if(pinchDistance.current!==null){pinchDistance.current=null;lastGesture.current={dx:state.dx,dy:state.dy};return;}
         const deltaX = state.dx - lastGesture.current.dx;
         const deltaY = state.dy - lastGesture.current.dy;
         lastGesture.current = { dx: state.dx, dy: state.dy };
