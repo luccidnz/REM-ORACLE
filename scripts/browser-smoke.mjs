@@ -208,7 +208,8 @@ try{
  await capture('demo-resonance-narrow');
  await page.setViewportSize({width:412,height:840});
  await text('Rule links on').click();await waitText('Rule links off');
- await text('Emotions').click();await text('Elapsed time').click();await capture('demo-emotions');
+ await text('Emotions').click();await text('Elapsed time').click();
+ const chartPoint=page.getByRole('button',{name:/^Inspect .* on emotional chart$/}).filter({visible:true}).first();await chartPoint.click();await waitText('Open selected dream →');await capture('demo-emotions');
  await text('Profile').click();
  await page.getByRole('button',{name:/^Open .* lucid dreams$/}).filter({visible:true}).first().click();
  await waitText('Dream Journal');

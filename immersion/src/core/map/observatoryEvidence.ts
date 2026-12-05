@@ -26,3 +26,9 @@ export function elapsedPosition(date:string,first:string,last:string){
  if(![a,b,t].every(Number.isFinite))return null;
  return b<=a?.5:Math.max(0,Math.min(1,(t-a)/(b-a)));
 }
+
+// One ordered evidence set drives both emotional chart and its accessible list.
+export function chronologicalEvidence<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],ids?:ReadonlySet<string>){
+ return [...new Map(dreams.filter(d=>!ids||ids.has(d.id)).map(d=>[d.id,d])).values()].sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id));
+}
+export function intensityValue(value:number){return Number.isFinite(value)&&value>=0&&value<=1?Math.round(value*100):null;}

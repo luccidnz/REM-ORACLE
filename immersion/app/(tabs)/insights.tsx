@@ -13,7 +13,7 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
-import { observatoryEvidence,elapsedPosition } from '@/core/map/observatoryEvidence';
+import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements } from '@/stores/useSettingsStore';
@@ -50,7 +50,12 @@ export default function InsightsScreen() {
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
 
-  const arc = insights.emotionalArc.slice(-14);
+  const arc=useMemo(()=>chronologicalEvidence(visibleDreams).slice(-14).map(d=>({id:d.id,date:d.dreamDate,mood:d.analysis.dominantMood,intensity:intensityValue(d.analysis.emotionalIntensity),dream:d})),[visibleDreams]);
+  const selectedArc=arc.find(p=>p.id===arcSelection);
+  const activeMotif=evidence.motifs.find(m=>m.key===motif);
+  const motifEntries=useMemo(()=>activeMotif?chronologicalEvidence(visibleDreams,activeMotif.ids):[],[activeMotif,visibleDreams]);
+  const [motifKind,setMotifKind]=useState<'all'|'symbol'|'theme'>('all');
+  const shownMotifs=evidence.motifs.filter(m=>motifKind==='all'||m.kind===motifKind);
 
   return (
     <Screen>
@@ -87,28 +92,31 @@ export default function InsightsScreen() {
       </>:null}
       {section==='symbols'?<>
         <SectionLabel style={styles.section}>Symbol Observatory</SectionLabel>
-        <Text style={styles.explain}>Occurrences count distinct dreams in this insight window, not mentions. Themes are local interpretation cues.</Text>
+        <Text style={styles.explain}>Occurrences count distinct dreams in this insight window, not mentions. Open a motif to see its timeline, mood labels and available wording evidence. Themes are local interpretation cues.</Text>
+        <View style={styles.sectionNav}>{(['all','symbol','theme'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:motifKind===k}} onPress={()=>{setMotifKind(k);setMore(8);setMotif(null);}} style={[styles.navChip,motifKind===k&&styles.navActive]}><Text style={styles.navText}>{k==='all'?'All motifs':k==='symbol'?'Symbols only':'Themes only'}</Text></Pressable>)}</View>
+        <SectionLabel style={styles.section}>Motif Timelines</SectionLabel>
         <GlassCard><View style={styles.listBlock}>
-        {evidence.motifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>{setEntryLimit(12);setMotif(k=>k===m.key?null:m.key);}}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
-        {motif===m.key?visibleDreams.filter(d=>m.ids.has(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}{m.kind==='symbol'?' · '+(d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', '):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>):null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
-        {evidence.motifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
-        {!evidence.motifs.length?<Text style={styles.empty}>No recognised motifs in this window yet.</Text>:null}
-        </View></GlassCard><ArchaeologyPanel dreams={visibleDreams} section="motifs"/>
+        {shownMotifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityLabel={'Trace '+m.label} accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>{setEntryLimit(12);setMotif(k=>k===m.key?null:m.key);}}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
+        {motif===m.key?<><Text style={[styles.countText,{marginBottom:8}]}>{'TRACE · '+m.label.toUpperCase()}</Text><Text style={[styles.rowSub,{marginBottom:8}]}>{motifEntries[0]?.dreamDate} → {motifEntries.at(-1)?.dreamDate} · earliest to latest</Text>{motifEntries.slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label}{m.kind==='symbol'?' · '+((d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', ')||'No retained wording evidence'):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</>:null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
+        {shownMotifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
+        {!shownMotifs.length?<Text style={styles.empty}>No recognised motifs in this window yet.</Text>:null}
+        </View></GlassCard>
       </>:null}
       {section==='archive'?<ArchaeologyPanel dreams={visibleDreams} section="archive"/>:null}
       {section==='emotion'?<>
       <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
-      <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a dream below to inspect it.</Text>
+      <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a chart point or a dream below to inspect it. Missing intensity values are not plotted.</Text>
       <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>
       <GlassCard><View style={styles.arcPanel}>
       <Text style={styles.arcKey}>Latest 14 dreams · intensity scale 0–100</Text>
-      <View style={{height:120,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
+      <View style={{height:150,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
       {[0,50,100].map(v=><View key={v} style={{position:'absolute',bottom:`${v}%`,left:0,right:0,borderTopWidth:1,borderColor:colours.border}}><Text style={[styles.arcDate,{position:'absolute',left:-28,top:-8}]}>{v}</Text></View>)}
-      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;return x===null?null:<View key={index} accessibilityLabel={`${point.date}, ${palette.label}`} style={{position:'absolute',left:`${x*100}%`,bottom:`${Math.max(0,Math.min(1,point.intensity))*100}%`,width:9,height:9,borderRadius:5,backgroundColor:palette.glow,transform:[{translateX:-4},{translateY:4}]}}/>;})}
+      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;if(x===null||point.intensity===null)return null;return <Pressable key={point.id} accessibilityRole="button" accessibilityLabel={'Inspect '+point.dream.title+' on emotional chart'} accessibilityState={{selected:arcSelection===point.id}} onPress={()=>setArcSelection(point.id)} style={{position:'absolute',left:`${x*100}%`,bottom:`${point.intensity}%`,width:44,height:44,alignItems:'center',justifyContent:'center',transform:[{translateX:-22},{translateY:22}],zIndex:arcSelection===point.id?2:1}}><View style={{width:arcSelection===point.id?15:9,height:arcSelection===point.id?15:9,borderRadius:8,borderWidth:arcSelection===point.id?2:0,borderColor:colours.white,backgroundColor:palette.glow}}/></Pressable>;})}
       </View><View style={styles.axis}><Text style={styles.arcDate}>{arc[0]?.date??'No entries'}</Text><Text style={styles.arcDate}>{arc.at(-1)?.date??''}</Text></View>
       <View style={styles.sectionNav}>{[...new Set(arc.map(p=>p.mood))].map(m=><Text key={m} style={[styles.rowSub,{color:MOOD_PALETTE[m].glow}]}>● {MOOD_PALETTE[m].label}</Text>)}</View>
       </View></GlassCard>
-      <GlassCard><View style={styles.listBlock}>{visibleDreams.slice().sort((a,b)=>b.dreamDate.localeCompare(a.dreamDate)||b.createdAt.localeCompare(a.createdAt)).slice(0,14).map(d=><View key={d.id}><Pressable accessibilityRole="button" onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {Math.round(d.analysis.emotionalIntensity*100)}/100</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>
+      {selectedArc?<GlassCard strong style={{padding:12,marginTop:8}}><Text style={styles.rowTitle}>{selectedArc.dream.title}</Text><Text style={styles.rowSub}>{selectedArc.date} · {MOOD_PALETTE[selectedArc.mood].label} · {selectedArc.intensity===null?'Intensity unavailable':selectedArc.intensity+'/100 wording intensity'}</Text><Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${selectedArc.id}`)} style={styles.row}><Text style={styles.countText}>Open selected dream →</Text></Pressable></GlassCard>:null}
+      <GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
@@ -147,7 +155,7 @@ const styles = StyleSheet.create({
   listBlock: { paddingHorizontal: 18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17 },
   divider: { borderTopWidth: 1, borderTopColor: colours.border },
-  rowText: { flex: 1 },
+  rowText: { flex: 1,minWidth:0 },
   rowTitle: { ...typography.bodyStrong, color: colours.text },
   rowSub: { ...typography.caption, color: colours.textMuted, marginTop: 3 },
   count: { minWidth: 46, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(157,92,255,0.12)', alignItems: 'center' },
