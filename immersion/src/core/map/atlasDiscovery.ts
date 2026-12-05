@@ -11,7 +11,7 @@ export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId:
   const result = new Map<string, number>();
   if (!selectedId) return result;
   for (const edge of connections) {
-    const other = edge.fromDreamId === selectedId ? edge.toDreamId : edge.toDreamId === selectedId ? edge.fromDreamId : null;
+    const other: string | null = edge.fromDreamId === selectedId ? edge.toDreamId : edge.toDreamId === selectedId ? edge.fromDreamId : null;
     if (other && other !== selectedId) result.set(other, Math.max(result.get(other) ?? 0, edge.score));
   }
   return result;
