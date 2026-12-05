@@ -10,6 +10,7 @@ export function ArchaeologyPanel({dreams}:{dreams:DreamRecord[]}){
  const data=useMemo(()=>archaeology(dreams),[dreams]);
  const discoveries=useMemo(()=>organicDiscoveries(dreams),[dreams]);
  const [pairIndex,setPairIndex]=useState(0);
+ const [limit,setLimit]=useState(8);
  const [earlierIndex,setEarlierIndex]=useState(0);
  const earlier=data.earlier[earlierIndex%Math.max(1,data.earlier.length)];
  const [expanded,setExpanded]=useState<string|null>(null);
@@ -31,7 +32,7 @@ export function ArchaeologyPanel({dreams}:{dreams:DreamRecord[]}){
  </GlassCard>
  <Text style={styles.heading}>Organic Discoveries</Text>
  <GlassCard style={{padding:14}}><Text style={styles.sub}>Quiet landmarks drawn from your entries. No points, streaks, or spiritual rankings.</Text>
- {discoveries.map(d=><View key={d.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===d.key}} onPress={()=>setExpanded(e=>e===d.key?null:d.key)} style={styles.row}><Text style={styles.star}>✧</Text><View style={{flex:1}}><Text style={styles.label}>{d.title}</Text><Text style={styles.sub}>{d.body}</Text></View><Text style={styles.arrow}>{expanded===d.key?'−':'+'}</Text></Pressable>{expanded===d.key?d.ids.map(id=>lookup.get(id)).filter((x):x is DreamRecord=>Boolean(x)).map(row):null}</View>)}
+ {discoveries.map(d=><View key={d.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===d.key}} onPress={()=>{setLimit(8);setExpanded(e=>e===d.key?null:d.key);}} style={styles.row}><Text style={styles.star}>✧</Text><View style={{flex:1}}><Text style={styles.label}>{d.title}</Text><Text style={styles.sub}>{d.body}</Text></View><Text style={styles.arrow}>{expanded===d.key?'−':'+'}</Text></Pressable>{expanded===d.key?<>{d.ids.slice(0,limit).map(id=>lookup.get(id)).filter((x):x is DreamRecord=>Boolean(x)).map(row)}{d.ids.length>limit?<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+8)} style={styles.button}><Text style={styles.arrow}>Reveal 8 more · {d.ids.length-limit} remaining</Text></Pressable>:null}</>:null}</View>)}
  {!discoveries.length?<Text style={styles.sub}>Your first entry creates the first landmark.</Text>:null}
  </GlassCard></View>;
 }

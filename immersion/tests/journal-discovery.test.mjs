@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {filterJournalDreams} from '../.core-build/src/core/map/journalDiscovery.js';
+const make=(id,date,patch={})=>({id,title:id,content:'ocean memory',dreamDate:date,createdAt:date,isLucid:false,isPinned:false,isFavourite:false,analysis:{summary:'quiet shore',symbols:[{label:'Water'}],themes:[{label:'Change'}],emotions:[{key:'calm'}]},...patch});
+const a=make('a','2024-01-01',{isPinned:true}),b=make('b','2025-01-01',{isLucid:true}),c=make('c','2023-01-01',{isFavourite:true});
+test('journal order is stable and never mutates the vault',()=>{
+ const ds=[a,b,c];
+ assert.deepEqual(filterJournalDreams(ds,'','all','kept').map(d=>d.id),['a','c','b']);
+ assert.deepEqual(filterJournalDreams(ds,'','all','newest').map(d=>d.id),['b','a','c']);
+ assert.deepEqual(filterJournalDreams(ds,'','all','oldest').map(d=>d.id),['c','a','b']);
+ assert.deepEqual(ds,[a,b,c]);
+});
+test('journal searches across dates, symbols, emotions and words without ignoring filters',()=>{
+ assert.deepEqual(filterJournalDreams([a,b,c],' WATER  2025 calm ','lucid','kept').map(d=>d.id),['b']);
+ assert.equal(filterJournalDreams([a,b,c],'water','pinned','newest').length,1);
+ assert.equal(filterJournalDreams([a,b,c],'water nonexistent','all','newest').length,0);
+});

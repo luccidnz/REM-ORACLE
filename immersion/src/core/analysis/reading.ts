@@ -98,6 +98,7 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
     }
     if (!prompts.length) prompts.push('Which detail would you want to remember tomorrow?');
   }
+  if(draft.isLucid&&lowRecall){summary.push('You marked this dream as lucid.');prompts.push('Do you remember the moment you knew you were dreaming, even if the scene is hazy?');}
   if (emotions[0] && !lowRecall) prompts.push(`Does ${emotions[0].key} fit how the dream felt to you, or would you give it another name?`);
   return { summary: summary.join(' '), interpretation: reflection.join(' '), reflectionPrompts: prompts.slice(0, 3) };
 }

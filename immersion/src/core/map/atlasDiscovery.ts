@@ -18,12 +18,13 @@ export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId:
 }
 
 export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>): T[] {
-  const needle = query.trim().toLowerCase();
+  const needle = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return dreams.filter(d => {
     if (lens === 'kept' && !d.isPinned && !d.isFavourite) return false;
     if (lens === 'lucid' && !d.isLucid) return false;
     if (lens === 'linked' && !linked.has(d.id)) return false;
-    return !needle || [d.title, d.content, d.analysis.summary, ...d.analysis.symbols.map(s => s.label), ...d.analysis.themes.map(t => t.label)].join(' ').toLowerCase().includes(needle);
+    const searchable=[d.title,d.content,d.dreamDate,d.analysis.summary,...d.analysis.symbols.map(s=>s.label),...d.analysis.themes.map(t=>t.label)].join(' ').toLowerCase();
+    return needle.every(word=>searchable.includes(word));
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
     || b.dreamDate.localeCompare(a.dreamDate) || a.id.localeCompare(b.id));

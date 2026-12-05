@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
+import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
@@ -28,31 +29,11 @@ export default function JournalScreen() {
   const hydrate = useDreamStore((state) => state.hydrate);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<JournalFilter>('all');
+  const [order,setOrder]=useState<JournalOrder>('kept');
+  const lastRediscovery=useRef<string|null>(null);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
-  const visibleDreams = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return dreams
-      .filter((dream) => {
-        if (filter === 'lucid' && !dream.isLucid) return false;
-        if (filter === 'favourites' && !dream.isFavourite) return false;
-        if (filter === 'pinned' && !dream.isPinned) return false;
-        if (!needle) return true;
-        const searchable = [
-          dream.title,
-          dream.content,
-          dream.analysis.summary,
-          ...dream.analysis.symbols.map((symbol) => symbol.label),
-          ...dream.analysis.themes.map((theme) => theme.label),
-          ...dream.analysis.emotions.map((emotion) => emotion.key),
-        ].join(' ').toLowerCase();
-        return searchable.includes(needle);
-      })
-      .sort((left, right) => Number(right.isPinned) - Number(left.isPinned)
-        || Number(right.isFavourite) - Number(left.isFavourite)
-        || right.dreamDate.localeCompare(left.dreamDate)
-        || right.createdAt.localeCompare(left.createdAt));
-  }, [dreams, filter, query]);
+  const visibleDreams=useMemo(()=>filterJournalDreams(dreams,query,filter,order),[dreams,query,filter,order]);
 
   const hasFilters = query.trim().length > 0 || filter !== 'all';
 
@@ -91,8 +72,9 @@ export default function JournalScreen() {
         {hasFilters ? <Text accessibilityLabel={`${visibleDreams.length} results`} style={styles.resultCount}>{visibleDreams.length}</Text> : null}
       </View>
 
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
       <FlatList
-        ListHeaderComponent={visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams, null); if (dream) router.push(`/dream/${dream.id}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}
+        ListHeaderComponent={visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams,lastRediscovery.current); if (dream){lastRediscovery.current=dream.id;router.push(`/dream/${dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}

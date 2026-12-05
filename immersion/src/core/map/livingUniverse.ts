@@ -101,10 +101,11 @@ export function compareDreams(a:DreamLike,b:DreamLike) {
 export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
   const sorted=dreams.slice().sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||a.id.localeCompare(b.id));
   const byId=new Map(sorted.map(d=>[d.id,d]));
+  const order=new Map(sorted.map((d,i)=>[d.id,i]));
   const oldest=sorted[0];
   const candidates=new Map<string,{first:T;second:T;shared:Motif[];daysApart:number}>();
   for(const g of recurringMotifs(sorted)){
-    const ids=sorted.filter(d=>g.ids.has(d.id)).map(d=>d.id);
+    const ids=[...g.ids].sort((a,b)=>(order.get(a)??0)-(order.get(b)??0));
     const first=byId.get(ids[0]!),second=byId.get(ids[ids.length-1]!);
     if(!first||!second||first.id===second.id)continue;
     const comparison=compareDreams(first,second);

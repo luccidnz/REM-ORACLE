@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
+import { usePreventRemove } from '@react-navigation/native';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
   RecordingPresets,
@@ -53,6 +54,13 @@ export default function NewDreamScreen() {
   const contentRef = useRef<TextInput>(null);
   const audioUriRef = useRef<string | null>(null);
   const savedRef = useRef(false);
+  const navigation=useNavigation();
+  const busyRef=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [allowLeave,setAllowLeave]=useState(false);
+  const [savedDreamId,setSavedDreamId]=useState<string|null>(null);
+  const pendingLeave=useRef<Parameters<typeof navigation.dispatch>[0]|null>(null);
+  useEffect(()=>{if(allowLeave&&savedDreamId)router.replace(`/dream/${savedDreamId}`);},[allowLeave,savedDreamId]);
   const createDream = useDreamStore((state) => state.createDream);
   const saving = useDreamStore((state) => state.saving);
   const dreamCount = useDreamStore((state) => state.dreams.length);
@@ -71,6 +79,17 @@ export default function NewDreamScreen() {
   const seconds = Math.max(0, Math.round((recorderState.durationMillis ?? 0) / 1000));
 
   const promptRows = useMemo(() => PROMPTS, []);
+  const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
+  usePreventRemove(!allowLeave&&(dirty||busy||saving),({data})=>{
+    if(busyRef.current||saving)return;
+    OracleAlert.alert('Leave this dream unfinished?','Your unsaved words and voice note will be discarded. You can keep writing instead.',[
+      {text:'Keep writing',style:'cancel'},
+      {text:'Discard dream',style:'destructive',onPress:()=>{pendingLeave.current=data.action;setAllowLeave(true);}},
+    ]);
+  });
+  useEffect(()=>{if(allowLeave&&pendingLeave.current){const action=pendingLeave.current;pendingLeave.current=null;navigation.dispatch(action);}},[allowLeave,navigation]);
+  const beginAction=()=>{if(busyRef.current||saving||savedRef.current)return false;busyRef.current=true;setBusy(true);return true;};
+  const endAction=()=>{busyRef.current=false;setBusy(false);};
 
   const attachAudio = (uri: string | null) => {
     audioUriRef.current = uri;
@@ -88,16 +107,10 @@ export default function NewDreamScreen() {
     })();
   }, []);
 
-  const discardAndClose = async () => {
-    try { if (recorderState.isRecording) await recorder.stop(); } catch { /* best-effort cleanup */ }
-    const uri = recorder.uri ?? audioUriRef.current;
-    await deleteTransientAudio(uri);
-    await restorePlaybackMode();
-    attachAudio(null);
-    router.back();
-  };
+  const discardAndClose = () => {if(!busyRef.current&&!saving)router.back();};
 
   const toggleRecording = async () => {
+    if(!beginAction())return;
     try {
       if (!recorderState.isRecording && !canRecordAudio) {
         router.push('/paywall');
@@ -126,14 +139,17 @@ export default function NewDreamScreen() {
       await restorePlaybackMode();
       OracleAlert.alert('Recording unavailable', error instanceof Error ? error.message : 'The recording could not be started.');
     }
+    finally {endAction();}
   };
 
   const save = async () => {
+    if(busyRef.current||saving||savedRef.current)return;
     if (!canCreate) {
       router.push('/paywall');
       return;
     }
 
+    if(!beginAction())return;
     try {
       let finalAudioUri = audioUri;
       if (recorderState.isRecording) {
@@ -152,7 +168,8 @@ export default function NewDreamScreen() {
       savedRef.current = true;
       await restorePlaybackMode();
       if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace(`/dream/${dream.id}`);
+      setAllowLeave(true);
+      setSavedDreamId(dream.id);
     } catch (error) {
       await restorePlaybackMode();
       const message = error instanceof Error ? error.message : 'The dream could not be saved to the local vault.';
@@ -161,6 +178,7 @@ export default function NewDreamScreen() {
 
 Your draft is still here so you can try again.`);
     }
+    finally {endAction();}
   };
 
   return (
@@ -168,9 +186,9 @@ Your draft is still here so you can try again.`);
       <LinearGradient colors={['#141127', '#080A18', '#0F1220']} style={StyleSheet.absoluteFill} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} onPress={() => { void discardAndClose(); }}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} disabled={busy||saving} onPress={discardAndClose}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
           <Text style={styles.headerTitle}>Record Dream</Text>
-          <Pressable accessibilityRole="button" disabled={saving} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={busy||saving||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {!canCreate ? (
@@ -217,7 +235,7 @@ Your draft is still here so you can try again.`);
           <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to reveal a memory cue</Text></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prompts}>
             {promptRows.map((prompt) => (
-              <Pressable key={prompt} accessibilityRole="button" style={styles.prompt} onPress={() => {
+              <Pressable key={prompt} accessibilityRole="button" accessibilityState={{selected:memoryKey===prompt}} style={[styles.prompt,memoryKey===prompt&&{borderColor:colours.violetBright,backgroundColor:'#30254B'}]} onPress={() => {
                 setMemoryKey(current => current === prompt ? null : prompt);
               }}><Text style={styles.promptText}>{prompt}</Text></Pressable>
             ))}
@@ -253,7 +271,7 @@ Your draft is still here so you can try again.`);
             <View style={styles.optionRow}>
               <View style={[styles.optionIcon, { backgroundColor: 'rgba(255,105,200,0.11)' }]}><WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic-outline'} size={23} color={colours.pink} /></View>
               <View style={styles.optionText}><Text style={styles.optionTitle}>{recorderState.isRecording ? `Recording · ${seconds}s` : audioUri ? 'Voice note attached' : canRecordAudio ? 'Private voice note' : 'Pro voice memories'}</Text><Text style={styles.optionBody}>{audioUri ? 'Stored with this dream on your device.' : canRecordAudio ? 'Optional audio memory, kept locally.' : `The free tier includes ${audioLimit} attached voice memories.`}</Text></View>
-              <Pressable accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Stop recording' : canRecordAudio ? 'Record voice note' : 'View Pro voice memories'} style={[styles.recordButton, recorderState.isRecording && styles.recording]} onPress={() => { void toggleRecording(); }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Stop recording' : canRecordAudio ? 'Record voice note' : 'View Pro voice memories'} disabled={busy||saving} style={[styles.recordButton, recorderState.isRecording && styles.recording,(busy||saving)&&{opacity:.5}]} onPress={() => { void toggleRecording(); }}>
                 <WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic'} size={20} color={colours.white} />
               </Pressable>
             </View>
@@ -266,8 +284,8 @@ Your draft is still here so you can try again.`);
             </View>
           </GlassCard>
 
-          {formError ? <Text style={styles.error}>{formError}</Text> : null}
-          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} style={styles.primary} />
+          {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
+          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||Boolean(savedDreamId)} style={styles.primary} />
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
         </ScrollView>
       </KeyboardAvoidingView>
