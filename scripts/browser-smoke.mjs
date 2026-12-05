@@ -194,7 +194,12 @@ try{
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
  if(await sample.isVisible()){const report=await sample.innerText();assert.match(report,/p95 [\d.]+ ms/);assert.match(report,/Draw calls: \d+/);step('Local graphics metrics (CI software renderer): '+report.replace(/\n/g,' | '));}else{await waitText('No frame sample yet. Explore the map before opening diagnostics.').catch(()=>{});step('No sufficient frame sample in CI; device measurements still required');}
  await capture('demo-graphics-diagnostics');await text('Return to map').click();
- await text('Constellations').click();await page.waitForTimeout(1500);await capture('demo-formations');
+ await text('Constellations').click();
+ const mapLabels=page.getByTestId('formation-map-label').filter({visible:true});await mapLabels.first().waitFor({timeout:20000});
+ await capture('demo-formations');
+ const formationLabel=await mapLabels.first().getAttribute('aria-label');await mapLabels.first().click();
+ assert.ok(formationLabel?.startsWith('Focus '));await label('Recentre map').click();
+ step('Projected formation label selects its formation');
  await page.getByText(/Explore formations/).filter({visible:true}).first().click();
  const group=page.getByRole('button',{name:/^Explore .* constellation$/}).filter({visible:true}).first();
  await group.click();await page.waitForTimeout(1200);await capture('demo-formation-focus');

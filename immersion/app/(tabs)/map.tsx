@@ -250,6 +250,7 @@ export default function DreamMapScreen() {
         waves={universe.value.waves}
         drift={universe.value.drift}
         constellationGroups={sceneGroups}
+        onFocusFormation={key=>{if(!sceneGroups?.some(g=>g.key===key))return;setSelectedDream(null);setFocusedConstellation(old=>old===key?null:key);setSecondaryMembers(false);}}
         focusedConstellation={focusedConstellation}
         dreams={sceneDreams}
         connections={visibleConnections}
@@ -285,11 +286,11 @@ export default function DreamMapScreen() {
         </View>
 
       </View>
-      <View testID="map-camera-strip" style={styles.cameraStrip}>
-      {!quiet&&mode!=='timeline'&&visibleDreams.length>0?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
+      {(mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'||TESTER_TOOLS_ENABLED&&!quiet)?<View testID="map-camera-strip" style={styles.cameraStrip}>
+      {!quiet&&mode!=='timeline'&&visibleDreams.length>0&&width>=360&&fontScale<=1.2?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
         {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
       {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>setControlsExpanded(true)} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
-      </View>
+      </View>:null}
       {!quiet?<View testID="map-footer" style={styles.bottomPanel}>
         <ScrollView style={{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
         {!quiet&&selectedDream ? (

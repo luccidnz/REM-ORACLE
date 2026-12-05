@@ -1,10 +1,13 @@
 import {useMemo,useEffect} from 'react';
-import {BufferGeometry,Float32BufferAttribute,LineBasicMaterial,AdditiveBlending,Color,BackSide} from 'three';
+import {BufferGeometry,Float32BufferAttribute,LineBasicMaterial,AdditiveBlending,Color,BackSide,SphereGeometry} from 'three';
+import type {EffectiveMapQuality} from '@/core/map/renderPolicy';
 import {formationColour} from '@/core/map/formationLabels';
 import type {DreamRecord} from '@/core/models';
 // Thin branching scaffolds identify each actual recurring motif independently
 // of the saved relationship graph. One batched draw call across the whole field.
-export function ConstellationThreads({dreams,groups,colour,focused}:{dreams:DreamRecord[];groups:{key:string;ids:string[]}[];colour:string;focused:string|null}){
+export function ConstellationThreads({dreams,groups,colour,focused,quality='high'}:{dreams:DreamRecord[];groups:{key:string;ids:string[]}[];colour:string;focused:string|null;quality?:EffectiveMapQuality}){
+ const sphere=useMemo(()=>new SphereGeometry(1,quality==='high'?24:12,quality==='high'?16:8),[quality]);
+ useEffect(()=>()=>sphere.dispose(),[sphere]);
  const fields=useMemo(()=>{const byId=new Map(dreams.map(d=>[d.id,d.position]));return groups.flatMap(g=>{const points=g.ids.map(id=>byId.get(id)).filter((p):p is DreamRecord['position']=>Boolean(p));if(points.length<2)return [];const centre=points.reduce((a,p)=>({x:a.x+p.x/points.length,y:a.y+p.y/points.length,z:a.z+p.z/points.length}),{x:0,y:0,z:0});const radius=points.reduce((r,p)=>Math.max(r,Math.hypot(p.x-centre.x,p.y-centre.y,p.z-centre.z)),0)+.95;return [{key:g.key,centre,radius,uniforms:{uTint:{value:new Color(formationColour(g.key))},uStrength:{value:focused&&focused!==g.key?.045:.13}}}];});},[dreams,groups,focused]);
  const geometry=useMemo(()=>{
    const byId=new Map(dreams.map(d=>[d.id,d.position]));
@@ -12,7 +15,7 @@ export function ConstellationThreads({dreams,groups,colour,focused}:{dreams:Drea
    const shades:number[]=[];
    const base=new Color(colour);
    for(const group of groups){
-     const hue=base.clone().offsetHSL(((group.key.split('').reduce((n,ch)=>n+ch.charCodeAt(0),0)%9)-4)*.035,.05,0).multiplyScalar(focused?(focused===group.key?1.7:.23):.85);
+     const hue=new Color(formationColour(group.key)).lerp(base,.2).multiplyScalar(focused?(focused===group.key?1.7:.23):.85);
      const points=group.ids.map(id=>byId.get(id)).filter((p):p is DreamRecord['position']=>Boolean(p));
      if(points.length<2)continue;
      // Connect nearby nodes into a spanning tree rather than draw a dense web.
@@ -34,7 +37,7 @@ export function ConstellationThreads({dreams,groups,colour,focused}:{dreams:Drea
  },[dreams,groups,colour,focused]);
  const material=useMemo(()=>new LineBasicMaterial({color:'#FFFFFF',vertexColors:true,transparent:true,opacity:focused?.30:.17,depthWrite:false,blending:AdditiveBlending}),[focused]);
  useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>material.dispose(),[material]);
- return <>{fields.map(f=><mesh key={f.key} position={[f.centre.x,f.centre.y,f.centre.z]} scale={f.radius} renderOrder={-1}><sphereGeometry args={[1,24,16]}/><shaderMaterial uniforms={f.uniforms} vertexShader={fieldVertex} fragmentShader={fieldFragment} side={BackSide} transparent depthWrite={false} blending={AdditiveBlending}/></mesh>)}<lineSegments geometry={geometry} material={material}/></>;
+ return <>{(quality==='battery'?fields.filter(f=>f.key===focused):fields).map(f=><mesh key={f.key} geometry={sphere} position={[f.centre.x,f.centre.y,f.centre.z]} scale={f.radius} renderOrder={-1}><shaderMaterial uniforms={f.uniforms} vertexShader={fieldVertex} fragmentShader={fieldFragment} side={BackSide} transparent depthWrite={false} blending={AdditiveBlending}/></mesh>)}<lineSegments geometry={geometry} material={material}/></>;
 }
 
 const fieldVertex=`varying vec3 vN;varying vec3 vP;void main(){vN=normalMatrix*normal;vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
