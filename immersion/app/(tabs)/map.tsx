@@ -337,7 +337,7 @@ export default function DreamMapScreen() {
                   ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
                   : selectedDream.analysis.summary}</Text>
             </Pressable>
-            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>All echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
             {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
             </View>
             <View style={styles.focusActions}>
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
   emptyHint: { ...typography.caption, textAlign: 'center', color: '#C9C6DA', marginTop: 14 },
   limitNotice: { position: 'absolute', left: 22, right: 22, bottom: 143, minHeight: 38, borderRadius: radius.pill, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: 'rgba(16,9,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)' },
   limitNoticeText: { ...typography.caption, color: colours.textMuted },
-  focusCard: { position: 'absolute', left: 16, right: 16, bottom: 100, minHeight: 132, borderRadius: radius.xl, backgroundColor: 'rgba(8,7,22,0.95)', borderWidth: 1, borderColor: colours.borderStrong, flexDirection: 'row', alignItems: 'center', padding: 15, gap: 13, ...shadows.glow },
+  focusCard: { position: 'absolute', left: 16, right: 16, bottom: 100, minHeight: 132, borderRadius: radius.xl, backgroundColor: 'rgba(8,7,22,0.95)', borderWidth: 1, borderColor: colours.borderStrong, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, ...shadows.glow },
   focusMain: { flex: 1, minWidth: 0 },
   focusMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   focusMood: { ...typography.overline, fontSize: 10 },

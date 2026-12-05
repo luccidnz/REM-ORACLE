@@ -26,3 +26,10 @@ export function zoomDistance(distance:number,kind:'in'|'out',max=28){
  const value=Number.isFinite(distance)?distance:12;
  return Math.max(2.4,Math.min(upper,value*(kind==='in'?.78:1/.78)));
 }
+
+// Narrow portrait viewports need extra distance to frame the full signature.
+export function focusDistanceForViewport(width:number,height:number,base=3.4){
+ const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?width/height:1;
+ const distance=Number.isFinite(base)&&base>0?base:3.4;
+ return Math.max(distance,Math.min(distance*2.15,distance*.76/Math.max(.24,aspect)));
+}

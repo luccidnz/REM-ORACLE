@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View } from 'react-native';
+import { PanResponder, StyleSheet, View,useWindowDimensions } from 'react-native';
 import { Canvas } from '@react-three/fiber/native';
 import { FogExp2 } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
@@ -12,7 +12,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { zoomDistance,type CameraCommand } from '@/core/map/mapExploration';
+import { focusDistanceForViewport,zoomDistance,type CameraCommand } from '@/core/map/mapExploration';
 import { constellationFrame, directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -38,9 +38,9 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-const focusedDistance = 3.4;
-
 export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+  const {width,height}=useWindowDimensions();
+  const focusedDistance=focusDistanceForViewport(width,height);
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
@@ -95,7 +95,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
-  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance]);
 
   useEffect(()=>{
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;

@@ -22,3 +22,11 @@ test('zoom is reciprocal, finite and clamped to safe camera range',()=>{
  assert.equal(zoomDistance(38,'out',38),38);
  assert.ok(Number.isFinite(zoomDistance(NaN,'out')));
 });
+
+test('portrait focus framing expands distance without overzooming desktop or invalid viewports',async()=>{
+ const {focusDistanceForViewport}=await import('../.core-build/src/core/map/mapExploration.js');
+ assert.equal(focusDistanceForViewport(1200,800),3.4);
+ assert.ok(focusDistanceForViewport(412,840)>5);
+ assert.ok(focusDistanceForViewport(100,1000)<=3.4*2.15);
+ assert.equal(focusDistanceForViewport(NaN,0),3.4);
+});
