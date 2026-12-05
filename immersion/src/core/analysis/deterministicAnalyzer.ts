@@ -43,7 +43,7 @@ function countOccurrences(haystack: string, term: string): number {
 // Only suppress straightforward, nearby negation. This is deliberately not a
 // general language model: ambiguous wording remains a cue, never a diagnosis.
 function emotionEvidence(text:string,term:string):number {
-  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\  const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');');
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const matches=text.matchAll(new RegExp('\\b'+escaped+'\\b','gi'));
   let raw=0;
   for(const match of matches){
