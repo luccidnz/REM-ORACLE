@@ -157,12 +157,12 @@ export default function DreamMapScreen() {
   useEffect(() => {
     player.loop = true;
     player.volume = universe.value.volume;
-    void setAudioModeAsync({ playsInSilentMode: true });
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
   }, [player,universe.value.volume]);
 
   useFocusEffect(useCallback(() => {
-    if (soundEnabled && sceneActive && !portalId) player.play();
-    return () => player.pause();
+    try {if (soundEnabled && sceneActive && !portalId) player.play();}catch{/* autoplay can be restricted by the browser */}
+    return () => {try{player.pause();}catch{/* player disposed */}};
   }, [player, soundEnabled,sceneActive,portalId]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {

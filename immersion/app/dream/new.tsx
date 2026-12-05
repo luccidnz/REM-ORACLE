@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router, useNavigation, Stack } from 'expo-router';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import { BackHandler,Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { router,useFocusEffect,useNavigation,Stack } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
   RecordingPresets,
@@ -53,6 +53,8 @@ export default function NewDreamScreen() {
   const contentRef = useRef<TextInput>(null);
   const audioUriRef = useRef<string | null>(null);
   const savedRef = useRef(false);
+  const recordingRef=useRef(false);
+  const leaveRequested=useRef(false);
   const navigation=useNavigation();
   const busyRef=useRef(false);
   const [busy,setBusy]=useState(false);
@@ -79,17 +81,35 @@ export default function NewDreamScreen() {
 
   const promptRows = useMemo(() => PROMPTS, []);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
-  useEffect(()=>navigation.addListener('beforeRemove',event=>{
-    if(allowLeave||(!dirty&&!busy&&!saving))return;
-    event.preventDefault();
-    const {data}=event;
-    if(busyRef.current||saving)return;
+  const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
+    if(busyRef.current||saving||savedRef.current||leaveRequested.current)return;
+    const leave=()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);};
+    if(!dirty&&!recordingRef.current){leave();return;}
     OracleAlert.alert('Leave this dream unfinished?','Your unsaved words and voice note will be discarded. You can keep writing instead.',[
       {text:'Keep writing',style:'cancel'},
-      {text:'Discard dream',style:'destructive',onPress:()=>{pendingLeave.current=data.action;setAllowLeave(true);}},
+      {text:'Discard dream',style:'destructive',onPress:leave},
     ]);
-  }),[navigation,allowLeave,dirty,busy,saving]);
-  useEffect(()=>{if(allowLeave&&pendingLeave.current){const action=pendingLeave.current;pendingLeave.current=null;navigation.dispatch(action);}},[allowLeave,navigation]);
+  },[dirty,saving]);
+  useEffect(()=>navigation.addListener('beforeRemove',event=>{
+    if(allowLeave||(!dirty&&!busy&&!saving&&!recordingRef.current))return;
+    event.preventDefault();confirmLeave(event.data.action);
+  }),[navigation,allowLeave,dirty,busy,saving,confirmLeave]);
+  useFocusEffect(useCallback(()=>{
+    if(Platform.OS!=='android')return undefined;
+    const listener=BackHandler.addEventListener('hardwareBackPress',()=>{if(allowLeave)return false;confirmLeave();return true;});
+    return()=>listener.remove();
+  },[allowLeave,confirmLeave]));
+  useEffect(()=>{
+    if(Platform.OS!=='web'||allowLeave||(!dirty&&!busy&&!saving))return;
+    const guard=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};
+    globalThis.addEventListener('beforeunload',guard);
+    return()=>globalThis.removeEventListener('beforeunload',guard);
+  },[allowLeave,dirty,busy,saving]);
+  useEffect(()=>{
+    if(!allowLeave||savedDreamId)return;
+    if(pendingLeave.current){const action=pendingLeave.current;pendingLeave.current=null;navigation.dispatch(action);}
+    else if(leaveRequested.current){leaveRequested.current=false;if(router.canGoBack())router.back();else router.replace('/(tabs)/map');}
+  },[allowLeave,navigation,savedDreamId]);
   const beginAction=()=>{if(busyRef.current||saving||savedRef.current)return false;busyRef.current=true;setBusy(true);return true;};
   const endAction=()=>{busyRef.current=false;setBusy(false);};
 
@@ -109,17 +129,17 @@ export default function NewDreamScreen() {
     })();
   }, []);
 
-  const discardAndClose = () => {if(!busyRef.current&&!saving)router.back();};
+  const discardAndClose = () => confirmLeave();
 
   const toggleRecording = async () => {
     if(!beginAction())return;
     try {
-      if (!recorderState.isRecording && !canRecordAudio) {
+      if (!recordingRef.current && !recorderState.isRecording && !canRecordAudio) {
         router.push('/paywall');
         return;
       }
-      if (recorderState.isRecording) {
-        await recorder.stop();
+      if (recordingRef.current || recorderState.isRecording) {
+        await recorder.stop();recordingRef.current=false;
         attachAudio(recorder.uri ?? null);
         await restorePlaybackMode();
         return;
@@ -135,8 +155,8 @@ export default function NewDreamScreen() {
       }
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
-      recorder.record();
-      if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      recorder.record();recordingRef.current=true;
+      if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
     } catch (error) {
       await restorePlaybackMode();
       OracleAlert.alert('Recording unavailable', error instanceof Error ? error.message : 'The recording could not be started.');
@@ -154,8 +174,8 @@ export default function NewDreamScreen() {
     if(!beginAction())return;
     try {
       let finalAudioUri = audioUri;
-      if (recorderState.isRecording) {
-        await recorder.stop();
+      if (recordingRef.current || recorderState.isRecording) {
+        await recorder.stop();recordingRef.current=false;
         finalAudioUri = recorder.uri ?? audioUri;
         attachAudio(finalAudioUri);
         await restorePlaybackMode();
@@ -169,7 +189,7 @@ export default function NewDreamScreen() {
       const dream = await createDream(parsed.data);
       savedRef.current = true;
       await restorePlaybackMode();
-      if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);
       setAllowLeave(true);
       setSavedDreamId(dream.id);
     } catch (error) {
