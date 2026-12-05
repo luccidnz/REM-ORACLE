@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, View,useWindowDimensions } from 'react-native';
+import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
 import { Canvas,useFrame } from '@react-three/fiber';
 import {bindFrameProbe} from './FrameProbe';
+import {bindFormationLabelProbe} from './FormationLabelProbe';
+import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
 import { FogExp2 } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
@@ -20,6 +22,7 @@ import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
+const FormationLabelProbe=bindFormationLabelProbe(useFrame);
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
@@ -38,14 +41,18 @@ interface Props {
   themeKey: MapThemeKey;
   onSelectDream: (dream: DreamRecord) => void;
   onClearSelection?: () => void;
+  onFocusFormation?:(key:string)=>void;
   onPerformanceSample?:((m:FrameMetrics)=>void)|undefined;
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus,onPerformanceSample, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
+  const [labels,setLabels]=useState<PlacedLabel[]>([]);
+  const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
+  useEffect(()=>{if(!showLabels)setLabels([]);},[showLabels]);
   const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,1.65).distance;
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
@@ -181,7 +188,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     <View onLayout={e=>{const {width:w,height:h}=e.nativeEvent.layout;if(w>0&&h>0)setSceneSize(old=>old.width===w&&old.height===h?old:{width:w,height:h});}} style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
       <DreamMapErrorBoundary
         resetKey={rendererKey}
-        onError={(error) => onRendererStatus?.('error', error.message)}
+        onError={(error) => {setLabels([]);onRendererStatus?.('error', error.message);}}
         onRetry={retryRenderer}
       >
         <Canvas
@@ -207,14 +214,16 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} />
-          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation}/>:null}
+          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {dreams.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample?<FrameProbe active={active} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
+      {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
     </View>
   );
 }

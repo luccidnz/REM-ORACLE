@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -13,13 +13,16 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
-import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue } from '@/core/map/observatoryEvidence';
+import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue,relationshipLabel,emotionalWindow } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements } from '@/stores/useSettingsStore';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
 
 export default function InsightsScreen() {
+  const {width,fontScale}=useWindowDimensions();
+  const wideNavigation=width>=400&&fontScale<=1;
+  const largeText=fontScale>1.45;
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
   const entitlements = useEntitlements();
@@ -49,9 +52,15 @@ export default function InsightsScreen() {
   useEffect(()=>{if(params.section==='symbols'){setSection('symbols');setMore(8);setMotif(null);setEntryLimit(12);router.setParams({section:undefined});}},[params.section]);
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
+  const [arcDays,setArcDays]=useState<number|null>(null);
+  const [arcListOpen,setArcListOpen]=useState(false);
+  const [chartWidth,setChartWidth]=useState(240);
+  const emotionalDreams=useMemo(()=>emotionalWindow(visibleDreams,arcDays),[visibleDreams,arcDays]);
 
-  const arc=useMemo(()=>chronologicalEvidence(visibleDreams).slice(-14).map(d=>({id:d.id,date:d.dreamDate,mood:d.analysis.dominantMood,intensity:intensityValue(d.analysis.emotionalIntensity),dream:d})),[visibleDreams]);
+  const arc=useMemo(()=>emotionalDreams.slice(-14).map(d=>({id:d.id,date:d.dreamDate,mood:d.analysis.dominantMood,intensity:intensityValue(d.analysis.emotionalIntensity),dream:d})),[emotionalDreams]);
   const selectedArc=arc.find(p=>p.id===arcSelection);
+  const chartPoints=arc.map((point,i)=>({x:arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc.at(-1)!.date):(i+.5)/arc.length,y:point.intensity}));
+  const moodCounts=Object.entries(emotionalDreams.reduce<Record<string,number>>((counts,d)=>{const mood=d.analysis.dominantMood;counts[mood]=(counts[mood]??0)+1;return counts;},{})).sort((a,b)=>b[1]-a[1]);
   const activeMotif=evidence.motifs.find(m=>m.key===motif);
   const motifEntries=useMemo(()=>activeMotif?chronologicalEvidence(visibleDreams,activeMotif.ids):[],[activeMotif,visibleDreams]);
   const [motifKind,setMotifKind]=useState<'all'|'symbol'|'theme'>('all');
@@ -59,12 +68,12 @@ export default function InsightsScreen() {
 
   return (
     <Screen>
-      <VeilHeader title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
-      <View style={styles.sectionNav}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
+      <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
+      <View testID="observatory-navigation" style={[styles.sectionNav,styles.primaryNav,wideNavigation&&{flexWrap:'nowrap'}]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,{flexBasis:wideNavigation?0:largeText?'46%':'30%'},section===tab.key&&styles.navActive]}><Text style={[styles.navText,styles.primaryText,wideNavigation&&{fontSize:11}]}>{tab.label}</Text></Pressable>)}</View>
       {section==='overview'?<>
       <View style={styles.stats}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
-        <StatCard value={insights.recurringSymbols.length} label="Recurring" />
+        <StatCard value={insights.recurringSymbols.length} label="Recurring symbols" />
         <StatCard value={visibleConnections.length} label="Links" />
       </View>
 
@@ -83,7 +92,7 @@ export default function InsightsScreen() {
           <View style={styles.threadRail} accessible={false}>
             <View style={styles.threadKnot} /><View style={styles.threadLine} /><View style={styles.threadEnd} />
           </View>
-          <Text style={styles.messageText}>{insights.oracleMessage}</Text>
+          <Text style={styles.messageText}>{(()=>{const m=evidence.motifs.find(m=>m.kind==='symbol'&&m.ids.size>=2);return m?m.label+' appears in '+m.ids.size+' recorded dreams. Consider what changes around it, rather than assuming it always means the same thing.':insights.oracleMessage;})()}</Text>
         </View>
       </GlassCard>
 
@@ -107,22 +116,28 @@ export default function InsightsScreen() {
       <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
       <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a chart point or a dream below to inspect it. Missing intensity values are not plotted.</Text>
       <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>
+      <View style={styles.sectionNav}>{([{label:'All in view',days:null},{label:'90 days',days:90},{label:'30 days',days:30}] as const).map(r=><Pressable key={r.label} accessibilityRole="button" accessibilityState={{selected:arcDays===r.days}} onPress={()=>{setArcDays(r.days);setArcSelection(null);setArcListOpen(false);}} style={[styles.navChip,arcDays===r.days&&styles.navActive]}><Text style={styles.navText}>{r.label}</Text></Pressable>)}</View>
+      <Text style={styles.explain}>Ranges end on the latest recorded date in your permitted Insights window.</Text>
       <GlassCard><View style={styles.arcPanel}>
-      <Text style={styles.arcKey}>Latest 14 dreams · intensity scale 0–100</Text>
-      <View style={{height:150,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
+      <Text style={styles.arcKey}>Latest {arc.length} of {emotionalDreams.length} {emotionalDreams.length===1?'dream':'dreams'} · intensity 0–100</Text>
+      <View onLayout={e=>setChartWidth(e.nativeEvent.layout.width)} style={{height:150,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
       {[0,50,100].map(v=><View key={v} style={{position:'absolute',bottom:`${v}%`,left:0,right:0,borderTopWidth:1,borderColor:colours.border}}><Text style={[styles.arcDate,{position:'absolute',left:-28,top:-8}]}>{v}</Text></View>)}
-      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;if(x===null||point.intensity===null)return null;return <Pressable key={point.id} accessibilityRole="button" accessibilityLabel={'Inspect '+point.dream.title+' on emotional chart'} accessibilityState={{selected:arcSelection===point.id}} onPress={()=>setArcSelection(point.id)} style={{position:'absolute',left:`${x*100}%`,bottom:`${point.intensity}%`,width:44,height:44,alignItems:'center',justifyContent:'center',transform:[{translateX:-22},{translateY:22}],zIndex:arcSelection===point.id?2:1}}><View style={{width:arcSelection===point.id?15:9,height:arcSelection===point.id?15:9,borderRadius:8,borderWidth:arcSelection===point.id?2:0,borderColor:colours.white,backgroundColor:palette.glow}}/></Pressable>;})}
+      {chartPoints.slice(1).map((point,i)=>{const prev=chartPoints[i]!;if(point.x===null||prev.x===null||point.y===null||prev.y===null)return null;const dx=(point.x-prev.x)*chartWidth,dy=-(point.y-prev.y)*1.5,length=Math.hypot(dx,dy);return <View key={'trace:'+i} pointerEvents="none" style={{position:'absolute',left:(point.x+prev.x)*chartWidth/2-length/2,bottom:(point.y+prev.y)*.75,width:length,height:1.5,backgroundColor:'#9182C6',opacity:.65,transform:[{rotate:Math.atan2(dy,dx)*180/Math.PI+'deg'}]}}/>;})}
+      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;if(x===null||point.intensity===null)return null;return <Pressable key={point.id} accessibilityRole="button" accessibilityLabel={'Inspect '+point.dream.title+' on emotional chart'} accessibilityState={{selected:arcSelection===point.id}} onPress={()=>setArcSelection(point.id)} style={{position:'absolute',left:`${x*100}%`,bottom:`${point.intensity}%`,width:44,height:44,alignItems:'center',justifyContent:'center',transform:[{translateX:-22},{translateY:22}],zIndex:arcSelection===point.id?2:1}}><View style={{width:24,height:24,borderRadius:12,backgroundColor:palette.glow+'24',alignItems:'center',justifyContent:'center'}}><View style={{width:arcSelection===point.id?15:9,height:arcSelection===point.id?15:9,borderRadius:8,borderWidth:arcSelection===point.id?2:0,borderColor:colours.white,backgroundColor:palette.glow}}/></View></Pressable>;})}
       </View><View style={styles.axis}><Text style={styles.arcDate}>{arc[0]?.date??'No entries'}</Text><Text style={styles.arcDate}>{arc.at(-1)?.date??''}</Text></View>
       <View style={styles.sectionNav}>{[...new Set(arc.map(p=>p.mood))].map(m=><Text key={m} style={[styles.rowSub,{color:MOOD_PALETTE[m].glow}]}>● {MOOD_PALETTE[m].label}</Text>)}</View>
+      <Text style={styles.explain}>Lines connect recorded entries only; they do not estimate feelings between dreams.</Text>
       </View></GlassCard>
+      <GlassCard style={{padding:12,marginTop:10}}><Text style={styles.rowTitle}>Mood distribution · {emotionalDreams.length} dreams</Text>{moodCounts.map(([key,count])=>{const mood=MOOD_PALETTE[key as keyof typeof MOOD_PALETTE];return <View key={key} style={{marginTop:8}}><Text style={styles.rowSub}>{mood?.label??key} · {count}</Text><View style={{height:5,borderRadius:4,backgroundColor:'#293047',marginTop:4}}><View style={{height:5,borderRadius:4,width:`${100*count/Math.max(1,emotionalDreams.length)}%`,backgroundColor:mood?.glow??colours.cyan}}/></View></View>;})}</GlassCard>
       {selectedArc?<GlassCard strong style={{padding:12,marginTop:8}}><Text style={styles.rowTitle}>{selectedArc.dream.title}</Text><Text style={styles.rowSub}>{selectedArc.date} · {MOOD_PALETTE[selectedArc.mood].label} · {selectedArc.intensity===null?'Intensity unavailable':selectedArc.intensity+'/100 wording intensity'}</Text><Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${selectedArc.id}`)} style={styles.row}><Text style={styles.countText}>Open selected dream →</Text></Pressable></GlassCard>:null}
-      <GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:arcListOpen}} onPress={()=>setArcListOpen(v=>!v)} style={styles.row}><Text style={styles.rowTitle}>{arcListOpen?'Hide':'Explore'} {arc.length} plotted dreams {arcListOpen?'−':'+'}</Text></Pressable>
+      {arcListOpen?<GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>:null}
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
-      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Symbol–theme associations may be generated by the same interpretation rule.</Text><ResonanceGraph relationships={evidence.relationships} selected={relation} onSelect={key=>{setEntryLimit(12);setRelation(key||null);}} includeRules={includeRules} onRules={()=>{setIncludeRules(v=>!v);setRelation(null);setEntryLimit(12);}}/><GlassCard><View style={styles.deepBlock}>
-        {orderedRelationships.slice(0,more).map(pair=><View key={pair.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>{setEntryLimit(12);setRelation(k=>k===pair.key?null:pair.key);}}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {pair.ruleLinked?'Rule-linked':'Observed co-occurrence'}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
-        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?'The symbol can directly contribute to this theme in the Oracle rules; this is not independent evidence.':'Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}{pair.ids.length>entryLimit?<Pressable accessibilityRole="button" onPress={()=>setEntryLimit(n=>n+12)} style={styles.row}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>:null}</View>)}
+      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Direct symbol–theme and shared theme–theme rule dependencies are checked against detected symbols in each supporting dream. Turning rule links off hides any relationship with a known dependency.</Text><ResonanceGraph relationships={evidence.relationships} selected={relation} onSelect={key=>{setEntryLimit(12);setRelation(key||null);}} includeRules={includeRules} onRules={()=>{setIncludeRules(v=>!v);setRelation(null);setEntryLimit(12);}}/><GlassCard><View style={styles.deepBlock}>
+        {orderedRelationships.slice(0,more).map(pair=><View key={pair.key} testID={pair.ruleLinked?'resonance-rule-row':'resonance-observed-row'}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>{setEntryLimit(12);setRelation(k=>k===pair.key?null:pair.key);}}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {relationshipLabel(pair)}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
+        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?pair.ruleCount+' of '+pair.count+' shared dreams contain a detected source symbol that can produce this relationship under the current Oracle rules. Other cues may also contribute; this does not establish independent evidence.':'No direct or shared symbol-rule dependency detected. Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text>{pair.ruleEvidence.find(e=>e.id===d.id)?<Text style={styles.rowSub}>Rule sources: {pair.ruleEvidence.find(e=>e.id===d.id)!.sources.map(s=>s.label).join(' · ')}</Text>:<Text style={styles.rowSub}>No detected shared source rule</Text>}</View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}{pair.ids.length>entryLimit?<Pressable accessibilityRole="button" onPress={()=>setEntryLimit(n=>n+12)} style={styles.row}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>:null}</View>)}
         {relationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
         {!relationships.length?<Text style={styles.empty}>A relationship needs at least two distinct dreams.</Text>:null}
       </View></GlassCard></>:(
@@ -144,6 +159,7 @@ export default function InsightsScreen() {
 }
 
 const styles = StyleSheet.create({
+  primaryNav:{gap:4},primaryChip:{flexGrow:1,minWidth:0,paddingHorizontal:4,alignItems:'center',paddingVertical:4},primaryText:{textAlign:'center',flexShrink:1},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   historyNotice: { marginTop: 14, minHeight: 76, padding: 15, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)', backgroundColor: 'rgba(255,200,107,0.06)', flexDirection: 'row', alignItems: 'center', gap: 12 },
