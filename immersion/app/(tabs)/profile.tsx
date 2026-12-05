@@ -1,5 +1,5 @@
 import appConfig from '../../app.json';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import type { Ionicons } from '@expo/vector-icons';
@@ -16,6 +16,8 @@ export default function ProfileScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
+  const {width,fontScale}=useWindowDimensions();
+  const stackStats=width<340||fontScale>1.25;
   const dreamerName = displayName.trim() || 'Dreamer';
   const signature= dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
   const lucidCount=dreams.filter(d=>d.isLucid).length;
@@ -40,7 +42,7 @@ export default function ProfileScreen() {
         <Text style={styles.name}>{dreamerName}</Text>
         <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
-      <View style={styles.stats}>
+      <View style={[styles.stats,stackStats&&{flexDirection:'column'}]}>
         <StatCard value={dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
         <StatCard value={`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
         <StatCard value={symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
@@ -65,8 +67,9 @@ export default function ProfileScreen() {
       </GlassCard>
       <GlassCard>
         <MenuRow icon="settings-outline" label="Settings & appearance" onPress={() => router.push('/settings')} />
-        <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first · no account" />
-        <MenuRow icon="cloud-offline-outline" label="Offline engine" detail="Ready" last />
+        <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first dream analysis · no account required" />
+        <MenuRow icon="save-outline" label="Vault & backups" detail={tier==='pro'?'JSON export & restore · voice notes excluded':'Restore from JSON · export requires Pro'} onPress={()=>router.push('/settings')} />
+        <MenuRow icon="cloud-offline-outline" label="Local Oracle engine" detail="Analysis runs on this device; web loading may require a connection" last />
       </GlassCard>
 
       <Text style={styles.section}>REM ORACLE</Text>
@@ -110,6 +113,6 @@ const styles = StyleSheet.create({
   menuRow: { minHeight: 72, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: colours.border },
   menuIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(157,92,255,0.11)', alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { ...typography.bodyStrong, color: colours.text },
+  menuLabel: { ...typography.bodyStrong, color: colours.text,flexShrink:1 },
   menuDetail: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
 });
