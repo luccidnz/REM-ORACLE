@@ -220,7 +220,7 @@ export default function DreamMapScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top','left','right']}>
       <View testID="map-header" style={styles.topPanel}>
       {quiet?<View style={styles.headerActions}><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><Text style={styles.atlasText}>Show map controls</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable></View>:<>
         <View style={styles.header}>
@@ -300,7 +300,7 @@ export default function DreamMapScreen() {
             {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
             </View>
             <View style={styles.focusActions}>
-              <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
+              <Pressable accessibilityRole="button" style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
               <Pressable style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
             </View>
           </View> ) : visibleDreams.length>0?<Text style={styles.hintText}>{mode==='timeline'?'Select a memory along the river':formation?'Viewing '+formation.label+' · select formation to return':'Orbit · pinch to zoom · tap a dream'}</Text>:null}
@@ -343,12 +343,12 @@ const styles = StyleSheet.create({
   diagnosticsError: { ...typography.caption, color: colours.amber, marginTop: 5, lineHeight: 16 },
   atlasRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 18, marginVertical: 7 },
   atlasButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(8,9,24,.86)', borderWidth: 1, borderColor: colours.borderStrong },
-  atlasText: { ...typography.caption, color: colours.text },
+  atlasText: { ...typography.caption, color: colours.text,flexShrink:1 },
   modeScroller: { flexGrow: 0, flexShrink: 0 },
   modeRow: { paddingHorizontal: 18, gap: 7, alignItems: 'center' },
   mode: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,15,0.76)', borderWidth: 1, borderColor: colours.border },
   modeActive: { backgroundColor: '#302248', borderColor: '#8B72AA' },
-  modeText: { ...typography.caption, color: colours.textMuted },
+  modeText: { ...typography.caption, color: colours.textMuted,textAlign:'center' },
   modeTextActive: { color: colours.violetBright },
   windowRow: { alignSelf: 'flex-start', marginLeft: 18, marginTop: 8, flexDirection: 'row', gap: 6, padding: 5, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,15,0.76)', borderWidth: 1, borderColor: colours.border },
   window: { minWidth: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },

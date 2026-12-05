@@ -198,12 +198,17 @@ try{
  await text('Insights').click();await text('Resonance').click();await waitText('Resonance field');
  const relationship=page.getByRole('button',{name:/^Explore relationship /}).filter({visible:true}).first();
  await relationship.click();await capture('demo-resonance');
+ await page.setViewportSize({width:280,height:720});
+ await page.getByTestId('resonance-linear').filter({visible:true}).first().waitFor();
+ await capture('demo-resonance-narrow');
+ await page.setViewportSize({width:412,height:840});
  await text('Rule links on').click();await waitText('Rule links off');
  await text('Emotions').click();await text('Elapsed time').click();await capture('demo-emotions');
  await text('Profile').click();
  await page.getByRole('button',{name:/^Open .* lucid dreams$/}).filter({visible:true}).first().click();
  await waitText('Dream Journal');
- await page.getByRole('button',{name:'Lucid',exact:true}).filter({visible:true}).first().waitFor();
+ const lucidFilter=page.getByRole('button',{name:'Lucid',exact:true}).filter({visible:true}).first();await lucidFilter.waitFor();
+ await page.waitForFunction(()=>[...document.querySelectorAll('[role=button][aria-selected=true]')].some(el=>el.textContent?.trim()==='Lucid'));
  await text('Profile').click();await label('Explore symbols in your permitted Insights window').click();await waitText('Symbol Observatory');
  await text('Profile').click();await text('Settings & appearance').click();
  await text('Tester: Return to Free').click();await dismiss();

@@ -188,8 +188,9 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           camera={{ fov: 54, near: 0.08, far: 260, position: [0, 1, 12] }}
           gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
           onPointerMissed={() => {
-            resetView();
-            onClearSelection?.();
+            // Deselecting may reframe via the selection effect. An empty tap
+            // alone must not override a deliberately positioned camera.
+            if(selectedDreamId)onClearSelection?.();
           }}
           onCreated={({ scene }) => {
             scene.fog = new FogExp2(theme.background, 0.028);
