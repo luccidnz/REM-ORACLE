@@ -11,12 +11,18 @@ export function ConstellationThreads({dreams,groups,colour}:{dreams:DreamRecord[
      const points=group.ids.map(id=>byId.get(id)).filter((p):p is DreamRecord['position']=>Boolean(p));
      if(points.length<2)continue;
      // Connect nearby nodes into a spanning tree rather than draw a dense web.
-     const reached=[points[0]!],pending=points.slice(1);
-     while(pending.length){
-       let best=Infinity,from=0,to=0;
-       reached.forEach((a,i)=>pending.forEach((b,j)=>{const distance=(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;if(distance<best){best=distance;from=i;to=j;}}));
-       const a=reached[from]!,b=pending.splice(to,1)[0]!;
-       vertices.push(a.x,a.y,a.z,b.x,b.y,b.z);reached.push(b);
+     // Incremental Prim: O(n²) rather than rescanning every reached/pending pair.
+     const distance=(a:DreamRecord['position'],b:DreamRecord['position'])=>(a.x-b.x)**2+(a.y-b.y)**2+(a.z-b.z)**2;
+     const used=new Set<number>([0]);
+     const nearest=points.map((b,i)=>i===0?Infinity:distance(points[0]!,b));
+     const parent=points.map(()=>0);
+     while(used.size<points.length){
+       let next=-1,best=Infinity;
+       nearest.forEach((d,i)=>{if(!used.has(i)&&d<best){next=i;best=d;}});
+       if(next<0)break;
+       const a=points[parent[next]!]!,b=points[next]!;
+       vertices.push(a.x,a.y,a.z,b.x,b.y,b.z);used.add(next);
+       points.forEach((candidate,i)=>{if(used.has(i))return;const d=distance(b,candidate);if(d<nearest[i]!){nearest[i]=d;parent[i]=next;}});
      }
    }
    const result=new BufferGeometry();result.setAttribute('position',new Float32BufferAttribute(vertices,3));return result;

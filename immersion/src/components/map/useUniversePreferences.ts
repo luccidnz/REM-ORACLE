@@ -6,15 +6,16 @@ export function useUniversePreferences(){
   const [ready,setReady]=useState(false);
   const [error,setError]=useState(false);
   const current=useRef(value);
+  const mounted=useRef(false);
   const writes=useRef<Promise<void>>(Promise.resolve());
   useEffect(()=>{
-    let alive=true;
+    let alive=true;mounted.current=true;
     void loadUniverse().then(raw=>{if(alive){current.current=parseUniversePreferences(raw);setValue(current.current);}}).catch(()=>{if(alive)setError(true);}).finally(()=>{if(alive)setReady(true);});
-    return()=>{alive=false;};
+    return()=>{alive=false;mounted.current=false;};
   },[]);
   const update=useCallback((patch:Partial<UniversePreferences>)=>{
     const next={...current.current,...patch};current.current=next;setValue(next);
-    writes.current=writes.current.catch(()=>undefined).then(()=>saveUniverse(JSON.stringify(next))).then(()=>{setError(false);}).catch(()=>{setError(true);});
+    writes.current=writes.current.catch(()=>undefined).then(()=>saveUniverse(JSON.stringify(next))).then(()=>{if(mounted.current)setError(false);}).catch(()=>{if(mounted.current)setError(true);});
   },[]);
   return {value,ready,error,update};
 }

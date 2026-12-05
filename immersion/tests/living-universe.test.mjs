@@ -12,6 +12,8 @@ test('motifs count distinct dreams, not mentions; no duplicated or lost constell
  assert.equal(new Set(result.dreams.map(d=>d.id)).size,3);
  assert.equal(result.dreams.length,3);assert.equal(a.position.x,0);
  assert.equal(result.groups.flatMap(g=>g.ids).length,new Set(result.groups.flatMap(g=>g.ids)).size);
+ assert.ok(result.groups.every(g=>['Crescent','Spiral','Branch','Wave','Crown'].includes(g.form)));
+ assert.ok(result.dreams.every(d=>Object.values(d.position).every(Number.isFinite)));
  const reverse=livingConstellations([...ds].reverse());
  for(const d of result.dreams)assert.deepEqual(d.position,reverse.dreams.find(x=>x.id===d.id).position);
  assert.equal(livingConstellations(ds,0).groups.length,0);
@@ -26,6 +28,7 @@ test('archaeology only compares actual shared motifs across distinct dreams',()=
  const compare=compareDreams(a,b);assert.equal(compare.shared.length,2);assert.equal(compare.daysApart,90);
  const data=archaeology([c,b,a]);assert.equal(data.oldest.id,'a');assert.equal(data.pairs[0].daysApart,120);
  assert.ok(data.pairs.every(p=>p.first.id!==p.second.id&&p.shared.length>0));
+ assert.equal(data.earlier.length,2);
  assert.equal(archaeology([a]).pairs.length,0);assert.equal(archaeology([]).oldest,undefined);
 });
 test('discoveries have real evidence and no invented milestones',()=>{

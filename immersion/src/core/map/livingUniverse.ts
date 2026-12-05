@@ -26,15 +26,18 @@ export function recurringMotifs(dreams: readonly DreamLike[]) {
 
 // Greedily assign each dream to one recurring motif; never duplicate or hide a dream.
 // Unassigned dreams remain in the independent outer field.
+export const constellationForms=['Crescent','Spiral','Branch','Wave','Crown'] as const;
+export type ConstellationForm=typeof constellationForms[number];
+export function constellationForm(key:string):ConstellationForm{return constellationForms[hashString(key)%constellationForms.length]!;}
 export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
   const claimed=new Set<string>();
-  const groups: {key:string;label:string;ids:string[]}[]=[];
+  const groups: {key:string;label:string;ids:string[];form:ConstellationForm}[]=[];
   for(const m of recurringMotifs(dreams)) {
     if(groups.length>=Math.max(0,Math.min(8,maxGroups))) break;
     const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
     if(ids.length<2) continue;
     ids.forEach(id=>claimed.add(id));
-    groups.push({key:m.key,label:m.label,ids});
+    groups.push({key:m.key,label:m.label,ids,form:constellationForm(m.key)});
   }
   groups.sort((a,b)=>a.key.localeCompare(b.key));
   const positions=new Map<string,DreamLike['position']>();
@@ -43,10 +46,25 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
     const centreAngle=2*Math.PI*i/Math.max(1,groups.length);
     const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.70;
     const phase=(hashString(g.key)%360)*Math.PI/180;
+    // Give each motif a deterministic silhouette, with additional depth layers for large groups.
+    const perLayer=12;
     g.ids.forEach((id,j)=>{
-      const angle=phase+j*2.399963229728653;
-      const r=.62+.42*Math.sqrt(j);
-      positions.set(id,{x:cx+Math.cos(angle)*r,y:cy+Math.sin(angle)*r,z:((hashString(id)%101)/100-.5)*1.3});
+      const layer=Math.floor(j/perLayer),k=j%perLayer;
+      const count=Math.min(perLayer,g.ids.length-layer*perLayer);
+      const u=count<=1?.5:k/(count-1);
+      let x=0,y=0;
+      const a=u*Math.PI*1.55-.775*Math.PI;
+      switch(g.form){
+        case 'Crescent': x=Math.cos(a)*1.42-.42;y=Math.sin(a)*1.42;break;
+        case 'Spiral': {const r=.3+1.25*u;const t=u*Math.PI*2.3;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+        case 'Branch': x=(k===0?0:(k%2?1:-1))*(.35+u*.95);y=(u-.5)*2.5;break;
+        case 'Wave': x=(u-.5)*2.8;y=.75*Math.sin(u*Math.PI*2);break;
+        case 'Crown': {const t=2*Math.PI*k/Math.max(2,count);const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+      }
+      const scale=1+Math.min(layer,4)*.12;
+      const rotatedX=(x*Math.cos(phase)-y*Math.sin(phase))*scale;
+      const rotatedY=(x*Math.sin(phase)+y*Math.cos(phase))*scale;
+      positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:layer*.8+((hashString(id)%101)/100-.5)*.55});
     });
   });
   dreams.filter(d=>!claimed.has(d.id)).slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((d,i)=>{
@@ -85,14 +103,14 @@ export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
     const key=JSON.stringify([first.id,second.id]);
     candidates.set(key,{first,second,shared:comparison.shared,daysApart:comparison.daysApart});
   }
-  return {oldest,pairs:[...candidates.values()].sort((a,b)=>b.daysApart-a.daysApart||b.shared.length-a.shared.length||a.first.id.localeCompare(b.first.id)).slice(0,12)};
+  return {oldest,earlier:sorted.slice(0,Math.max(1,Math.ceil(sorted.length/2))),pairs:[...candidates.values()].sort((a,b)=>b.daysApart-a.daysApart||b.shared.length-a.shared.length||a.first.id.localeCompare(b.first.id)).slice(0,12)};
 }
 export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const found=recurringMotifs(dreams);
   const items:{key:string;title:string;body:string;ids:string[]}[]=[];
   if(dreams.length) {
     const first=dreams.slice().sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||a.id.localeCompare(b.id))[0]!;
-    items.push({key:'first',title:'First light',body:'Your earliest recorded dream.',ids:[first.id]});
+    items.push({key:'first',title:'First light',body:'The earliest recorded dream in this view.',ids:[first.id]});
   }
   const lucid=dreams.filter(d=>d.isLucid);
   if(lucid.length)items.push({key:'lucid',title:'Awareness within',body:'Dreams you marked as lucid.',ids:lucid.map(d=>d.id)});

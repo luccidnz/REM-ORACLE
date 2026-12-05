@@ -22,6 +22,8 @@ interface Props {
 export function bindDreamOrb(useFrame: typeof frameHook) {
   return function DreamOrb({ dream, selected, reduceMotion, quality, onPress,resonance=0,material='original' }: Props) {
     const root = useRef<Group>(null);
+    const waveAge=useRef(0);
+    useEffect(()=>{waveAge.current=0;},[resonance,selected]);
     const body = useRef<Group>(null);
     const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
     const geometry = useMemo(() => createOrbGeometry(shape, quality), [shape, quality]);
@@ -39,7 +41,9 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uniforms.uTime.value = t;
       uniforms.uFocus.value = selected ? 1 : 0;
       uniforms.uLucid.value = dream.isLucid ? 1 : 0;
-      uniforms.uResonance.value = resonance*(reduceMotion?1:.72+.28*Math.sin(t*2.2+shape.phase));
+      waveAge.current+=Math.min(delta,.1);
+      const arrival=Math.max(0,Math.min(1,(waveAge.current-.35)*2.1));
+      uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
       uniforms.uFinish.value=MATERIALS.indexOf(material);
       uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       root.current.quaternion.copy(camera.quaternion);

@@ -10,6 +10,8 @@ export function ArchaeologyPanel({dreams}:{dreams:DreamRecord[]}){
  const data=useMemo(()=>archaeology(dreams),[dreams]);
  const discoveries=useMemo(()=>organicDiscoveries(dreams),[dreams]);
  const [pairIndex,setPairIndex]=useState(0);
+ const [earlierIndex,setEarlierIndex]=useState(0);
+ const earlier=data.earlier[earlierIndex%Math.max(1,data.earlier.length)];
  const [expanded,setExpanded]=useState<string|null>(null);
  const pair=data.pairs[pairIndex%Math.max(1,data.pairs.length)];
  const comparison=pair?compareDreams(pair.first,pair.second):null;
@@ -18,8 +20,8 @@ export function ArchaeologyPanel({dreams}:{dreams:DreamRecord[]}){
  const row=(d:DreamRecord)=><Pressable key={d.id} accessibilityRole="button" onPress={()=>open(d.id)} style={styles.row}><MoodSeal dreamId={d.id} size={42}/><View style={{flex:1}}><Text style={styles.label} numberOfLines={2}>{d.title}</Text><Text style={styles.sub}>{d.dreamDate} · {d.analysis.dominantMood}</Text></View><Text style={styles.arrow}>→</Text></Pressable>;
  return <View>
  <Text style={styles.heading}>Dream Archaeology</Text>
- <GlassCard strong style={{padding:16}}><Text style={styles.label}>Unearth an earlier memory</Text><Text style={styles.sub}>Revisit what you recorded before and trace recurring motifs through time.</Text>
- {data.oldest?row(data.oldest):<Text style={styles.sub}>Record a dream to begin your archive.</Text>}
+ <GlassCard strong style={{padding:16}}><Text style={styles.label}>Unearth an earlier memory</Text><Text style={styles.sub}>Revisit older entries in your current insights window and trace recurring motifs through time.</Text>
+ {earlier?<>{row(earlier)}{data.earlier.length>1?<Pressable accessibilityRole="button" onPress={()=>setEarlierIndex(i=>(i+1)%data.earlier.length)} style={styles.button}><Text style={styles.arrow}>Another earlier memory · {earlierIndex%data.earlier.length+1}/{data.earlier.length}</Text></Pressable>:null}</>:<Text style={styles.sub}>Record a dream to begin your archive.</Text>}
  {pair&&comparison?<View style={styles.compare}><View style={styles.top}><Text style={styles.label}>Echoes across {Math.round(pair.daysApart)} days</Text><Pressable accessibilityRole="button" disabled={data.pairs.length<2} onPress={()=>setPairIndex(i=>(i+1)%data.pairs.length)} style={[styles.button,data.pairs.length<2&&{opacity:.4}]}><Text style={styles.arrow}>Next {pairIndex%data.pairs.length+1}/{data.pairs.length}</Text></Pressable></View>
  {row(pair.first)}{row(pair.second)}
  <Text style={styles.kicker}>SHARED MOTIFS</Text><Text style={styles.label}>{comparison.shared.map(m=>m.label).join(' · ')||'None'}</Text>

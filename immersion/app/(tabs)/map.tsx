@@ -117,6 +117,7 @@ export default function DreamMapScreen() {
   }, [mode, visibleDreams, visibleConnections.length,constellation]);
 
   const selectedDream = useMemo(() => visibleDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, visibleDreams]);
+  useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);
   const selectedConnectionCount = useMemo(() => selectedDream
     ? visibleConnections.filter((connection) => connection.fromDreamId === selectedDream.id || connection.toDreamId === selectedDream.id).length
     : 0, [selectedDream, visibleConnections]);
@@ -264,7 +265,7 @@ export default function DreamMapScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modeScroller} contentContainerStyle={styles.modeRow}>
           <Pressable accessibilityRole="button" onPress={()=>setStudioOpen(true)} style={styles.atlasButton}><WebSafeIcon name="settings-outline" size={16} color={colours.violetBright}/><Text style={styles.atlasText}>Universe Studio</Text></Pressable>
-          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} onPress={()=>{const d=visibleDreams.find(d=>g.ids.includes(d.id));if(d)selectDream(d);}} style={styles.atlasButton}><Text style={styles.atlasText}>{g.label} · {g.ids.length}</Text></Pressable>)}
+          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} onPress={()=>{const d=visibleDreams.find(d=>g.ids.includes(d.id));if(d)selectDream(d);}} style={styles.atlasButton}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length}</Text></Pressable>)}
         </ScrollView>
         {mode === 'timeline' ? (
           <View style={styles.windowRow}>
@@ -321,7 +322,7 @@ export default function DreamMapScreen() {
             </Pressable>
             <View style={styles.focusActions}>
               <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
-              <Pressable style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Open dream"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
+              <Pressable style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
             </View>
           </View>
         ) : visibleDreams.length > 0 && rendererStatus !== 'error' ? (
@@ -332,7 +333,7 @@ export default function DreamMapScreen() {
         ) : null}
       </SafeAreaView>
       {studioOpen?<UniverseStudio value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
-      {portalId&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
+      {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
       {atlasOpen ? <DreamAtlasPicker dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </View>
   );

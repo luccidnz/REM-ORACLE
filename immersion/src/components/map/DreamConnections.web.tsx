@@ -70,15 +70,18 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
 
 function EnergyPulse({ connection, index, dreamMap, fallbackColour,sourceId }: { connection: DreamConnection; index: number; dreamMap: Map<string, DreamRecord>; fallbackColour: string;sourceId:string|null }) {
   const ref = useRef<Mesh>(null);
+  const waveAge=useRef(0);
+  useEffect(()=>{waveAge.current=0;},[sourceId]);
   const a = dreamMap.get(connection.fromDreamId)!;
   const b = dreamMap.get(connection.toDreamId)!;
   const start = useMemo(() => new Vector3(a.position.x, a.position.y, a.position.z), [a]);
   const end = useMemo(() => new Vector3(b.position.x, b.position.y, b.position.z), [b]);
   const length = start.distanceTo(end);
   const pulseColour = connection.reasons.length ? connectionColourForReasons(connection.reasons) : fallbackColour;
-  useFrame((state) => {
+  useFrame((state,delta) => {
     if (!ref.current) return;
-    const progress = (state.clock.elapsedTime * (sourceId?.length ? .36 : 0.08 + connection.score * 0.14) + index * 0.127) % 1;
+    waveAge.current+=Math.min(delta,.1);
+    const progress=sourceId?(waveAge.current*(.68+connection.score*.18))%1:(state.clock.elapsedTime*(.08+connection.score*.14)+index*.127)%1;
     const t=sourceId===connection.toDreamId?1-progress:progress;
     ref.current.position.lerpVectors(start, end, t);
     ref.current.position.y += threadLift(length, t);
