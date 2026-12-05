@@ -155,7 +155,7 @@ export default function SettingsScreen() {
 
       <SectionLabel style={styles.section}>Ritual & Motion</SectionLabel>
       <GlassCard>
-        <SettingSwitch icon="volume-high-outline" title="Ambient sound" body="Play gentle non-tonal soundscapes. Choose a sound or volume in Universe Studio." value={settings.soundEnabled} onChange={(value) => safeUpdate('soundEnabled', value)} />
+        <SettingSwitch icon="volume-high-outline" title="Ambient sound" body="Play gentle natural or low musical soundscapes. Choose a sound or volume in Universe Studio." value={settings.soundEnabled} onChange={(value) => safeUpdate('soundEnabled', value)} />
         <SettingSwitch icon="phone-portrait-outline" title="Haptic feedback" body="Subtle tactile response for meaningful actions." value={settings.hapticsEnabled} onChange={(value) => safeUpdate('hapticsEnabled', value)} />
         <SettingSwitch icon="accessibility-outline" title="Reduce motion" body="Keep the nine-second opening still and minimise drifting, pulsing and camera easing." value={settings.reduceMotion} onChange={(value) => safeUpdate('reduceMotion', value)} last />
       </GlassCard>

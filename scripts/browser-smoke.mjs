@@ -163,6 +163,12 @@ try{
  await waitText('Dream Archaeology');
  assert.ok(await text('Organic Discoveries').isVisible());
  step('Vault survives browser reload');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.goto(base,{waitUntil:'domcontentloaded'});
+ await label('REM ORACLE by Tohunga-Tech').waitFor({state:'visible',timeout:30000});
+ const normalBootSeen=Date.now();await waitText('Dream Map');
+ const normalElapsed=Date.now()-normalBootSeen;assert.ok(normalElapsed>=8700&&normalElapsed<20000,'Nine-second regular splash: '+normalElapsed+'ms');
+ step('Nine-second regular splash measured '+normalElapsed+'ms');
  await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/insights.png',fullPage:true});
  assert.deepEqual(errors,[],'uncaught browser exceptions');
  step('All smoke checks passed');

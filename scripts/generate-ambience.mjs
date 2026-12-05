@@ -24,7 +24,7 @@ function forest(){
  let state=2887;const random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
  const events=[];let t=.2;while(t<seconds){events.push([t,.07+random()*.19,.14+random()*.32,random()*1.6-.8]);t+=.13+random()*.65;}
  const dl=new Float32Array(N),dr=new Float32Array(N);
- for(const [s,d,g,pan] of events){const count=Math.round(d*rate);for(let k=0;k<count;k++){const i=(Math.round(s*rate)+k)%N;const x=k/count,e=Math.sin(Math.PI*Math.min(1,x*4))**2*Math.exp(-3*x);const smooth=x<.25?e:Math.exp(-3*x)*Math.min(1,(1-x)*7);const v=drops[i]*smooth*g;dl[i]+=v*(.65-.35*pan);dr[i]+=v*(.65+.35*pan);}}
+ for(const [s,d,g,pan] of events){const count=Math.round(d*rate);for(let k=0;k<count;k++){const i=(Math.round(s*rate)+k)%N;const x=k/count,attack=Math.min(1,x/.16),release=Math.min(1,(1-x)/.24);const smooth=(.5-.5*Math.cos(Math.PI*attack))*(.5-.5*Math.cos(Math.PI*release))*Math.exp(-3*x);const v=drops[i]*smooth*g;dl[i]+=v*(.65-.35*pan);dr[i]+=v*(.65+.35*pan);}}
  for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds,gust=.28+.24*Math.sin(p*2+1.3)+.11*Math.sin(p*5);const bed=.17*wind[i]+gust*.23*leaves[i];l[i]=bed+.11*other[i]+dl[i];r[i]=bed-.11*other[i]+dr[i];}
  return [l,r];
 }
