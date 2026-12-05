@@ -87,7 +87,7 @@ export function directResonance(edges:readonly EdgeLike[], selected:string|null)
   const scores=new Map<string,number>();
   if(!selected)return scores;
   for(const e of edges){
-    const other=e.fromDreamId===selected?e.toDreamId:e.toDreamId===selected?e.fromDreamId:null;
+    const other: string | null = e.fromDreamId===selected?e.toDreamId:e.toDreamId===selected?e.fromDreamId:null;
     if(!other||other===selected||!Number.isFinite(e.score))continue;
     scores.set(other,Math.max(scores.get(other)??0,Math.max(0,Math.min(1,e.score))));
   }
