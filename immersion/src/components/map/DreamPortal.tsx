@@ -28,7 +28,7 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
   </View></Modal>;
 }
 const styles=StyleSheet.create({
- root:{...StyleSheet.absoluteFillObject,zIndex:100,justifyContent:'center',alignItems:'center',backgroundColor:'transparent'},
+ root:{position:'absolute',top:0,right:0,bottom:0,left:0,zIndex:100,justifyContent:'center',alignItems:'center',backgroundColor:'transparent'},
  portal:{width:180,height:180,borderRadius:90,borderWidth:1,alignItems:'center',justifyContent:'center'},
  inner:{width:148,height:148,borderRadius:74,borderWidth:1,alignItems:'center',justifyContent:'center'},
  copy:{position:'absolute',bottom:'16%',left:24,right:24,alignItems:'center'},kicker:{...typography.overline,color:colours.textMuted},
