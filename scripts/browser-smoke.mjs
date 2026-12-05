@@ -215,8 +215,11 @@ try{
  const lucidFilter=page.getByRole('button',{name:'Lucid',exact:true}).filter({visible:true}).first();await lucidFilter.waitFor();
  await page.getByLabel('3 results',{exact:true}).filter({visible:true}).first().waitFor();
  await waitText('Constellation Behind the Door');
- assert.equal(await page.getByText('Train Through the Sleeping City',{exact:true}).filter({visible:true}).count(),0,'non-lucid dream excluded');
- assert.equal(await page.getByTestId('journal-dream-row').filter({visible:true}).count(),3,'exact three lucid rows');
+ const lucidRows=page.getByTestId('journal-dream-row').filter({visible:true});
+ assert.equal(await lucidRows.count(),3,'exact three lucid rows');
+ const lucidTitles=['Constellation Behind the Door','Bass Temple Under the Mountain','The Black Dog at the Moon Gate'];
+ for(const title of lucidTitles)assert.equal(await lucidRows.getByText(title,{exact:true}).count(),1,'expected lucid entry: '+title);
+ assert.equal(await lucidRows.getByText('Train Through the Sleeping City',{exact:true}).count(),0,'non-lucid dream excluded from Journal rows');
  step('Profile lucid shortcut filters actual journal entries');
  await text('Profile').click();await label('Explore symbols in your permitted Insights window').click();await waitText('Symbol Observatory');
  await text('Profile').click();await text('Settings & appearance').click();
