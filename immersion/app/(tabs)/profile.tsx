@@ -6,6 +6,7 @@ import type { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { MoodSeal } from '@/components/ui/MoodSeal';
 import { StatCard } from '@/components/ui/StatCard';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -17,7 +18,7 @@ export default function ProfileScreen() {
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
   const dreamerName = displayName.trim() || 'Dreamer';
-  const initial = (Array.from(dreamerName)[0] ?? 'D').toUpperCase();
+  const signature= dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
   const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
 
   return (
@@ -30,19 +31,19 @@ export default function ProfileScreen() {
           <View style={styles.rule} />
           <View style={styles.aura}>
             <LinearGradient colors={['#45415E', '#282440', '#121223']} style={styles.avatar}>
-              <Text style={styles.avatarText}>{initial}</Text>
+              {signature?<MoodSeal dreamId={signature.id} size={42}/>:<WebSafeIcon name="moon-outline" size={28} color={colours.violetBright}/> }
             </LinearGradient>
             <View style={styles.satellite} />
           </View>
           <View style={styles.rule} />
         </View>
         <Text style={styles.name}>{dreamerName}</Text>
-        <Text style={styles.private}>Private vault · {tier === 'pro' ? 'Pro constellation' : 'Free constellation'}</Text>
+        <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
       <View style={styles.stats}>
         <StatCard value={dreams.length} label="Dreams" />
         <StatCard value={`${Math.round(insights.lucidRate * 100)}%`} label="Lucid" />
-        <StatCard value={symbolCount} label="Symbols" />
+        <StatCard value={symbolCount} label="Unique symbols" />
       </View>
 
       {tier === 'free' ? (
@@ -87,9 +88,9 @@ function MenuRow({ icon, label, detail, onPress, last }: { icon: keyof typeof Io
 }
 
 const styles = StyleSheet.create({
-  chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 22, marginTop: 12 },
+  chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, marginTop: 12 },
   chamberArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
-  brandBannerImage: { width: '100%', maxWidth: 318, height: 100 },
+  brandBannerImage: { width: '100%', maxWidth: 318, height: 76 },
   horizon: { width: '100%', maxWidth: 360, flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
   rule: { flex: 1, height: 1, backgroundColor: '#494257' },
   aura: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: '#797086', alignItems: 'center', justifyContent: 'center' },

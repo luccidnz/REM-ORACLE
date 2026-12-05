@@ -140,7 +140,6 @@ export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
   return {oldest,earlier:sorted.slice(0,Math.max(1,Math.ceil(sorted.length/2))),pairs:[...candidates.values()].sort((a,b)=>b.daysApart-a.daysApart||b.shared.length-a.shared.length||a.first.id.localeCompare(b.first.id)).slice(0,12)};
 }
 export function organicDiscoveries(dreams:readonly DreamLike[]) {
-  const found=recurringMotifs(dreams);
   const items:{key:string;title:string;body:string;ids:string[]}[]=[];
   if(dreams.length) {
     const first=dreams.slice().sort(chronology)[0]!;
@@ -148,7 +147,8 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   }
   const lucid=dreams.filter(d=>d.isLucid);
   if(lucid.length)items.push({key:'lucid',title:'Awareness within',body:'Dreams you marked as lucid.',ids:lucid.map(d=>d.id)});
-  for(const g of found.slice(0,6))items.push({key:g.key,title:g.label+' returns',body:'A recorded motif across '+g.ids.size+' distinct dreams.',ids:[...g.ids]});
+  const returning=motifTimelines(dreams).flatMap(t=>t.entries.slice(1).map((d,i)=>({t,d,previous:t.entries[i]!,gap:compareDreams(t.entries[i]!,d).daysApart}))).filter(x=>Number.isFinite(x.gap)&&x.gap>=30).sort((a,b)=>b.gap-a.gap||a.t.key.localeCompare(b.t.key));
+  const used=new Set<string>();for(const r of returning){if(used.has(r.t.key)||used.size>=2)continue;used.add(r.t.key);items.push({key:'return:'+r.t.key,title:'Return of '+r.t.label,body:'This motif reappeared after '+Math.round(r.gap)+' days between matching entries.',ids:[r.previous.id,r.d.id]});}
   const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
   if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
   return items;

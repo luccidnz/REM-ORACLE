@@ -156,14 +156,15 @@ try{
  await capture('journal');
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');
  await text('Insights').click();
- await waitText('Dream Archaeology');await waitText('Organic Discoveries');
- await waitText('Motif Timelines');
+ await waitText('Organic Discoveries');
+ await text('Archaeology').click();await waitText('Dream Archaeology');
+ await text('Symbols').click();await waitText('Motif Timelines');
  await label('Trace Water').click();
  await waitText('TRACE · WATER');
  await capture('motif-timeline');
  step('Journal search and insights');
  await page.reload({waitUntil:'domcontentloaded'});
- await waitText('Dream Archaeology');
+ await waitText('Organic Discoveries');
  assert.ok(await text('Organic Discoveries').isVisible());
  step('Vault survives browser reload');
  await page.emulateMedia({reducedMotion:'no-preference'});

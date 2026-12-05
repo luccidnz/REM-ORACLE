@@ -10,7 +10,8 @@ import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
 import { SectionLabel } from '@/components/ui/Typography';
-import { buildDeepPatterns, buildInsights } from '@/core/insights/insightEngine';
+import { buildInsights } from '@/core/insights/insightEngine';
+import { observatoryEvidence,elapsedPosition } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements } from '@/stores/useSettingsStore';
@@ -32,16 +33,21 @@ export default function InsightsScreen() {
     [connections, visibleIds],
   );
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
-  const deepPatterns = useMemo(() => deepUnlocked ? buildDeepPatterns(dreams) : [], [deepUnlocked, dreams]);
+  const evidence=useMemo(()=>observatoryEvidence(visibleDreams),[visibleDreams]);
+  const [section,setSection]=useState<'overview'|'symbols'|'emotion'|'archive'|'resonance'>('overview');
+  const [motif,setMotif]=useState<string|null>(null);
+  const [relation,setRelation]=useState<string|null>(null);
+  const [more,setMore]=useState(8);
+  const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
+  const [arcSelection,setArcSelection]=useState<string|null>(null);
 
-  const [openSymbol, setOpenSymbol] = useState<string | null>(null);
-  const [symbolLimit,setSymbolLimit]=useState(8);
-  const symbolEntries=useMemo(()=>openSymbol?visibleDreams.filter(d=>d.analysis.symbols.some(s=>s.canonical===openSymbol)).sort((a,b)=>b.dreamDate.localeCompare(a.dreamDate)||b.createdAt.localeCompare(a.createdAt)):[],[openSymbol,visibleDreams]);
   const arc = insights.emotionalArc.slice(-14);
 
   return (
     <Screen>
       <VeilHeader title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
+      <View style={styles.sectionNav}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);}} style={[styles.navChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
+      {section==='overview'?<>
       <View style={styles.stats}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
         <StatCard value={insights.recurringSymbols.length} label="Recurring" />
@@ -67,76 +73,42 @@ export default function InsightsScreen() {
         </View>
       </GlassCard>
 
-      <ArchaeologyPanel dreams={visibleDreams}/>
-      <SectionLabel style={styles.section}>Recurring Symbols</SectionLabel>
-      <GlassCard>
-        <View style={styles.listBlock}>
-          {insights.recurringSymbols.length ? insights.recurringSymbols.slice(0, 10).map((symbol, index) => (
-            <View key={symbol.symbol} style={index > 0 && styles.divider}>
-              <Pressable accessibilityRole="button" accessibilityState={{expanded:openSymbol===symbol.symbol}} onPress={()=>{setSymbolLimit(8);setOpenSymbol(openSymbol===symbol.symbol?null:symbol.symbol);}} style={styles.row}>
-                <View style={styles.symbolMarker} /><View style={styles.rowText}><Text style={styles.rowTitle}>{symbol.label}</Text><Text style={styles.rowSub}>Across {symbol.count} dreams · tap to explore</Text></View>
-                <View style={styles.count}><Text style={styles.countText}>×{symbol.count} {openSymbol===symbol.symbol?'−':'+'}</Text></View>
-              </Pressable>
-              {openSymbol===symbol.symbol ? symbolEntries.slice(0,symbolLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright}/></Pressable>) : null}
-              {openSymbol===symbol.symbol&&symbolEntries.length>symbolLimit?<Pressable accessibilityRole="button" onPress={()=>setSymbolLimit(n=>n+8)} style={styles.symbolDream}><Text style={styles.rowTitle}>Reveal more · {symbolEntries.length-symbolLimit} remaining</Text></Pressable>:null}
-            </View>
-          )) : <Text style={styles.empty}>When a symbol returns in a second dream, its count and most recent appearance will show here.</Text>}
-        </View>
-      </GlassCard>
 
-      <SectionLabel style={styles.section}>Dominant Themes</SectionLabel>
-      <GlassCard>
-        <View style={styles.listBlock}>
-          {insights.dominantThemes.length ? insights.dominantThemes.map((theme, index) => (
-            <View key={theme.key} style={[styles.themeRow, index > 0 && styles.divider]}>
-              <Text style={styles.themeName}>{theme.label}</Text>
-              <View style={styles.themeTrack}><View style={[styles.themeWeight, { width: `${Math.round(theme.score * 100)}%` }]} /></View>
-            </View>
-          )) : <Text style={styles.empty}>Themes appear here when the oracle finds a motif in your words.</Text>}
-        </View>
-      </GlassCard>
-
-      <SectionLabel style={styles.section}>Emotional Arc</SectionLabel>
-      <GlassCard>
-        {arc.length ? (
-          <View style={styles.arcPanel}>
-            <Text style={styles.arcKey}>Emotional intensity · oldest to newest</Text>
-            <View style={styles.arc}>
-              {arc.map((point, index) => {
-                const palette = MOOD_PALETTE[point.mood];
-                return (
-                  <View key={`${point.date}-${index}`} style={styles.arcColumn} accessible
-                    accessibilityLabel={`${point.date}, ${palette.label}, intensity ${Math.round(point.intensity * 100)} percent`}>
-                    <LinearGradient colors={[palette.glow, palette.primary + '49']} style={[styles.arcBar, { height: 6 + point.intensity * 92 }]} />
-                  </View>
-                );
-              })}
-            </View>
-            <View style={styles.axis}>
-              <Text style={styles.arcDate}>{arc[0]?.date}</Text>
-              {arc.length > 1 && <Text style={styles.arcDate}>{arc[arc.length - 1]?.date}</Text>}
-            </View>
-          </View>
-        ) : <View style={styles.listBlock}><Text style={styles.empty}>Each dream adds a point in time. Its colour follows the mood, and its height follows emotional intensity.</Text></View>}
-      </GlassCard>
-
-      <SectionLabel style={styles.section}>Deep Resonance Matrix</SectionLabel>
-      {deepUnlocked ? (
-        <GlassCard strong>
-          <View style={styles.deepBlock}>
-            {deepPatterns.length ? deepPatterns.map((pattern, index) => (
-              <View key={pattern.key} style={[styles.deepRow, index > 0 && styles.divider]}>
-                <View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan} /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.deepTitle}>{pattern.label}</Text>
-                  <Text style={styles.deepBody}>{pattern.description}</Text>
-                  <Text style={styles.deepMeta}>{pattern.count} recurrences · {Math.round(pattern.confidence * 100)}% pattern confidence</Text>
-                </View>
-              </View>
-            )) : <Text style={styles.empty}>Deep patterns need at least two dreams sharing the same symbolic relationship.</Text>}
-          </View>
-        </GlassCard>
-      ) : (
+      <ArchaeologyPanel dreams={visibleDreams} section="discoveries"/>
+      </>:null}
+      {section==='symbols'?<>
+        <SectionLabel style={styles.section}>Symbol Observatory</SectionLabel>
+        <Text style={styles.explain}>Occurrences count distinct dreams in this insight window, not mentions. Themes are local interpretation cues.</Text>
+        <GlassCard><View style={styles.listBlock}>
+        {evidence.motifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>setMotif(k=>k===m.key?null:m.key)}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
+        {motif===m.key?visibleDreams.filter(d=>m.ids.has(d.id)).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}{m.kind==='symbol'?' · '+(d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', '):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>):null}</View>)}
+        {evidence.motifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
+        {!evidence.motifs.length?<Text style={styles.empty}>No recognised motifs in this window yet.</Text>:null}
+        </View></GlassCard><ArchaeologyPanel dreams={visibleDreams} section="motifs"/>
+      </>:null}
+      {section==='archive'?<ArchaeologyPanel dreams={visibleDreams} section="archive"/>:null}
+      {section==='emotion'?<>
+      <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
+      <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a dream below to inspect it.</Text>
+      <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>
+      <GlassCard><View style={styles.arcPanel}>
+      <Text style={styles.arcKey}>Latest 14 dreams · intensity scale 0–100</Text>
+      <View style={{height:120,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
+      {[0,50,100].map(v=><View key={v} style={{position:'absolute',bottom:`${v}%`,left:0,right:0,borderTopWidth:1,borderColor:colours.border}}><Text style={[styles.arcDate,{position:'absolute',left:-28,top:-8}]}>{v}</Text></View>)}
+      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;return x===null?null:<View key={index} accessibilityLabel={`${point.date}, ${palette.label}`} style={{position:'absolute',left:`${x*100}%`,bottom:`${Math.max(0,Math.min(1,point.intensity))*100}%`,width:9,height:9,borderRadius:5,backgroundColor:palette.glow,transform:[{translateX:-4},{translateY:4}]}}/>;})}
+      </View><View style={styles.axis}><Text style={styles.arcDate}>{arc[0]?.date??'No entries'}</Text><Text style={styles.arcDate}>{arc.at(-1)?.date??''}</Text></View>
+      <View style={styles.sectionNav}>{[...new Set(arc.map(p=>p.mood))].map(m=><Text key={m} style={[styles.rowSub,{color:MOOD_PALETTE[m].glow}]}>● {MOOD_PALETTE[m].label}</Text>)}</View>
+      </View></GlassCard>
+      <GlassCard><View style={styles.listBlock}>{visibleDreams.slice().sort((a,b)=>b.dreamDate.localeCompare(a.dreamDate)||b.createdAt.localeCompare(a.createdAt)).slice(0,14).map(d=><View key={d.id}><Pressable accessibilityRole="button" onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {Math.round(d.analysis.emotionalIntensity*100)}/100</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>
+      </>:null}
+      {section==='resonance'?<>
+      <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
+      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Symbol–theme associations may be generated by the same interpretation rule.</Text><GlassCard><View style={styles.deepBlock}>
+        {evidence.relationships.slice(0,more).map(pair=><View key={pair.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>setRelation(k=>k===pair.key?null:pair.key)}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {pair.ruleLinked?'Rule-linked':'Observed co-occurrence'}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
+        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?'The symbol can directly contribute to this theme in the Oracle rules; this is not independent evidence.':'Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</View>:null}</View>)}
+        {evidence.relationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
+        {!evidence.relationships.length?<Text style={styles.empty}>A relationship needs at least two distinct dreams.</Text>:null}
+      </View></GlassCard></>:(
         <Pressable onPress={() => router.push('/paywall')}>
           <GlassCard strong style={styles.lockedCard}>
             <LinearGradient colors={['#34283A', '#1E192B', '#151523']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -148,12 +120,14 @@ export default function InsightsScreen() {
           </GlassCard>
         </Pressable>
       )}
+      </>:null}
       <Text style={styles.disclaimer}>Patterns are reflective signals, not diagnosis or prediction. Your personal associations remain the highest authority.</Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   historyNotice: { marginTop: 14, minHeight: 76, padding: 15, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)', backgroundColor: 'rgba(255,200,107,0.06)', flexDirection: 'row', alignItems: 'center', gap: 12 },
   historyTitle: { ...typography.bodyStrong, color: colours.text },
