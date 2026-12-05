@@ -32,13 +32,13 @@ export function constellationForm(key:string):ConstellationForm{return constella
 export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
   const claimed=new Set<string>();
   const groupLimit=Number.isFinite(maxGroups)?Math.max(0,Math.min(8,Math.floor(maxGroups))):8;
-  const groups: {key:string;label:string;ids:string[];form:ConstellationForm}[]=[];
+  const groups: {key:string;label:string;ids:string[];allIds:string[];form:ConstellationForm}[]=[];
   for(const m of recurringMotifs(dreams)) {
     if(groups.length>=groupLimit) break;
     const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
     if(ids.length<2) continue;
     ids.forEach(id=>claimed.add(id));
-    groups.push({key:m.key,label:m.label,ids,form:constellationForm(m.key)});
+    groups.push({key:m.key,label:m.label,ids,allIds:[...m.ids].sort(),form:constellationForm(m.key)});
   }
   groups.sort((a,b)=>a.key.localeCompare(b.key));
   const positions=new Map<string,DreamLike['position']>();
@@ -152,4 +152,12 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
   if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
   return items;
+}
+
+// Expand a formation only within the caller's already entitled scene. No duplicate
+// nodes, no reanalysis, no change to stored dream locations.
+export function formationMembers<T extends {id:string}>(dreams:readonly T[],group:{ids:readonly string[];allIds:readonly string[]}|undefined,includeSecondary:boolean){
+ if(!group)return dreams.slice();
+ const permitted=new Set(includeSecondary?group.allIds:group.ids);
+ return [...new Map(dreams.filter(d=>permitted.has(d.id)).map(d=>[d.id,d])).values()];
 }

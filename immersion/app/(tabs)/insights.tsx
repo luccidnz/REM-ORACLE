@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect,useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
-import { router } from 'expo-router';
+import { router,useLocalSearchParams } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
@@ -35,7 +35,7 @@ export default function InsightsScreen() {
     [connections, visibleIds],
   );
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
-  const evidence=useMemo(()=>observatoryEvidence(visibleDreams),[visibleDreams]);
+  const evidence=useMemo(()=>observatoryEvidence(visibleDreams,deepUnlocked),[visibleDreams,deepUnlocked]);
   const [section,setSection]=useState<'overview'|'symbols'|'emotion'|'archive'|'resonance'>('overview');
   const [motif,setMotif]=useState<string|null>(null);
   const [relation,setRelation]=useState<string|null>(null);
@@ -45,6 +45,8 @@ export default function InsightsScreen() {
   const relationships=useMemo(()=>evidence.relationships.filter(r=>includeRules||!r.ruleLinked),[evidence,includeRules]);
   const selectedRelationship=relationships.find(r=>r.key===relation);
   const orderedRelationships=selectedRelationship?[selectedRelationship,...relationships.filter(r=>r.key!==relation)]:relationships;
+  const params=useLocalSearchParams<{section?:string}>();
+  useEffect(()=>{if(params.section==='symbols'){setSection('symbols');setMore(8);setMotif(null);setEntryLimit(12);router.setParams({section:undefined});}},[params.section]);
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
 

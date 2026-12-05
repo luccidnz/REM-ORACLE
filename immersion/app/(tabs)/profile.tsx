@@ -14,11 +14,11 @@ import { colours, radius, spacing, typography } from '@/theme/tokens';
 
 export default function ProfileScreen() {
   const dreams = useDreamStore((state) => state.dreams);
-  const insights = useDreamStore((state) => state.insights);
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
   const dreamerName = displayName.trim() || 'Dreamer';
   const signature= dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
+  const lucidCount=dreams.filter(d=>d.isLucid).length;
   const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
 
   return (
@@ -41,11 +41,12 @@ export default function ProfileScreen() {
         <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
       <View style={styles.stats}>
-        <StatCard value={dreams.length} label="Dreams" />
-        <StatCard value={`${Math.round(insights.lucidRate * 100)}%`} label="Lucid" />
-        <StatCard value={symbolCount} label="Unique symbols" />
+        <StatCard value={dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
+        <StatCard value={`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
+        <StatCard value={symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
       </View>
 
+      <Text style={styles.statNote}>Whole local vault · symbol exploration follows your Insights access.</Text>
       {tier === 'free' ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/paywall')} style={styles.proPress}>
           <LinearGradient colors={['#392B39', '#221B2D', '#171522']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.proCard}>
@@ -100,6 +101,7 @@ const styles = StyleSheet.create({
   name: { ...typography.h1, color: colours.text, textAlign: 'center' },
   private: { ...typography.caption, color: colours.textMuted, marginTop: 4, textAlign: 'center' },
   stats: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  statNote:{...typography.caption,color:colours.textMuted,marginTop:6,textAlign:'center'},
   proPress: { marginTop: 18 },
   proCard: { borderWidth: 1, borderColor: '#69543D', borderRadius: radius.lg, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   proTitle: { ...typography.h3, color: colours.white },

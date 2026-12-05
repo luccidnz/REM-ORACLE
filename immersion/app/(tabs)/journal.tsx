@@ -28,10 +28,11 @@ export default function JournalScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const hydrate = useDreamStore((state) => state.hydrate);
   const [query, setQuery] = useState('');
-  const params=useLocalSearchParams<{query?:string}>();
+  const params=useLocalSearchParams<{query?:string;filter?:string}>();
   const [filter, setFilter] = useState<JournalFilter>('all');
   const [order,setOrder]=useState<JournalOrder>('kept');
   useEffect(()=>{if(typeof params.query==='string'&&/^(?:symbolid|themeid):[a-z0-9_-]+$/i.test(params.query)){setQuery(params.query);setFilter('all');router.setParams({query:undefined});}},[params.query]);
+  useEffect(()=>{const next=params.filter;if(next==='all'||next==='lucid'||next==='favourites'||next==='pinned'){setFilter(next);setQuery('');router.setParams({filter:undefined});}},[params.filter]);
   const lastRediscovery=useRef<string|null>(null);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 

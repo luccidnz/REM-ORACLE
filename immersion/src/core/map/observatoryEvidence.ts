@@ -1,7 +1,7 @@
 import {SYMBOL_RULES} from '../analysis/lexicons.js';
 type Entry={id:string;dreamDate:string;createdAt?:string;analysis:{symbols:readonly {canonical:string;label:string;evidence?:readonly string[]}[];themes:readonly {key:string;label:string}[]}};
 type Motif={key:string;label:string;kind:'symbol'|'theme';canonical:string;ids:Set<string>};
-export function observatoryEvidence(dreams:readonly Entry[]){
+export function observatoryEvidence(dreams:readonly Entry[],includeRelationships=true){
  const distinct=[...new Map(dreams.map(d=>[d.id,d])).values()];
  const catalog=new Map<string,Motif>();
  const pairs=new Map<string,{a:string;b:string;ids:Set<string>}>();
@@ -9,7 +9,7 @@ export function observatoryEvidence(dreams:readonly Entry[]){
   const items:Omit<Motif,'ids'>[]=[...dream.analysis.symbols.map(s=>({key:'symbol:'+s.canonical,kind:'symbol' as const,canonical:s.canonical,label:s.label})),...dream.analysis.themes.map(t=>({key:'theme:'+t.key,kind:'theme' as const,canonical:t.key,label:t.label}))];
   const keys=[...new Set(items.map(m=>m.key))].sort();
   for(const item of items){const existing=catalog.get(item.key)??{...item,ids:new Set<string>()};existing.ids.add(dream.id);catalog.set(item.key,existing);}
-  for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){
+  if(includeRelationships)for(let i=0;i<keys.length;i++)for(let j=i+1;j<keys.length;j++){
    const a=keys[i]!,b=keys[j]!,key=JSON.stringify([a,b]),pair=pairs.get(key)??{a,b,ids:new Set<string>()};pair.ids.add(dream.id);pairs.set(key,pair);
   }
  }

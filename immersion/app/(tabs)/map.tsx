@@ -15,7 +15,7 @@ import { ambienceGain,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
 import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
-import { directResonance,livingConstellations } from '@/core/map/livingUniverse';
+import { directResonance,livingConstellations,formationMembers } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
@@ -65,7 +65,7 @@ export default function DreamMapScreen() {
   const [mode, setMode] = useState<MapViewMode>('universe');
   const {focus,studio}=useLocalSearchParams<{focus?:string;studio?:string}>();
   const [windowDays, setWindowDays] = useState<number | null>(null);
-  useEffect(()=>{if(typeof focus==='string'){setMode('universe');setWindowDays(null);setSelectedDream(focus);router.setParams({focus:undefined});}},[focus,setSelectedDream]);
+  useEffect(()=>{if(typeof focus==='string'){setMode('universe');setWindowDays(null);setFocusedConstellation(null);setSecondaryMembers(false);setQuiet(false);setSelectedDream(focus);router.setParams({focus:undefined});}},[focus,setSelectedDream]);
   const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
   const [rendererDetail, setRendererDetail] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -82,6 +82,7 @@ export default function DreamMapScreen() {
   const [studioOpen,setStudioOpen]=useState(false);
   useEffect(()=>{if(studio==='open'){setStudioOpen(true);router.setParams({studio:undefined});}},[studio]);
   const [focusedConstellation,setFocusedConstellation]=useState<string|null>(null);
+  const [secondaryMembers,setSecondaryMembers]=useState(false);
   const [portalId,setPortalId]=useState<string|null>(null);
   const universe=useUniversePreferences();
   const [sceneActive, setSceneActive] = useState(true);
@@ -116,11 +117,13 @@ export default function DreamMapScreen() {
   const constellation = useMemo(()=>mode==='constellations'?livingConstellations(eligibleDreams,typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)?constellationLimit:8):null,[eligibleDreams,mode,constellationLimit]);
   const visibleDreams=useMemo(()=>constellation?.dreams??projectDreamsForView(eligibleDreams,mode),[constellation,eligibleDreams,mode]);
   const formation=constellation?.groups.find(g=>g.key===focusedConstellation);
-  const formationIds=useMemo(()=>formation?new Set(formation.ids):null,[formation]);
-  const sceneDreams=useMemo(()=>formationIds?visibleDreams.filter(d=>formationIds.has(d.id)):visibleDreams,[formationIds,visibleDreams]);
+  const sceneDreams=useMemo(()=>formationMembers(visibleDreams,formation,secondaryMembers),[formation,secondaryMembers,visibleDreams]);
+  const sceneGroups=useMemo(()=>formation&&secondaryMembers?[{...formation,ids:formation.allIds}]:constellation?.groups,[formation,secondaryMembers,constellation]);
+  useEffect(()=>{if(focusedConstellation&&!formation){setFocusedConstellation(null);setSecondaryMembers(false);}},[focusedConstellation,formation]);
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, sceneDreams.length), [mapQuality, sceneDreams.length]);
 
   const visibleIds = useMemo(() => new Set(sceneDreams.map((dream) => dream.id)), [sceneDreams]);
+  useEffect(()=>{if(selectedDreamId&&!visibleIds.has(selectedDreamId)&&sceneDreams.length>0)setSelectedDream(null);},[selectedDreamId,visibleIds,sceneDreams.length,setSelectedDream]);
   const visibleConnections = useMemo(
     () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
@@ -198,6 +201,7 @@ export default function DreamMapScreen() {
     if(next===mode)return;
     setSelectedDream(null);
     setFocusedConstellation(null);
+    setSecondaryMembers(false);
     setTrail([]);
     setMode(next);
     if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
@@ -228,7 +232,7 @@ export default function DreamMapScreen() {
         </View>
         <View style={styles.modeTabs}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
         {mode==='timeline'?<View style={styles.contextRow}><Text style={styles.contextText}>From today</Text>{WINDOWS.map(entry=><Pressable key={entry.label} accessibilityRole="button" accessibilityState={{selected:windowDays===entry.value}} onPress={()=>setWindowDays(entry.value)} style={[styles.window,windowDays===entry.value&&styles.windowActive]}><Text style={[styles.windowText,windowDays===entry.value&&styles.windowTextActive]}>{entry.label}</Text></Pressable>)}</View>:null}
-        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?formation.label+' · '+sceneDreams.length+' dreams':'Explore formations · '+(constellation?.groups.length??0)}</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
+        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?formation.label+' · '+sceneDreams.length+' dreams'+(secondaryMembers?' · overlapping':''):'Explore formations · '+(constellation?.groups.length??0)}</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
       </>}
       </View>
       <View testID="map-scene-row" style={styles.sceneRow}>
@@ -239,7 +243,7 @@ export default function DreamMapScreen() {
         material={universe.value.material}
         waves={universe.value.waves}
         drift={universe.value.drift}
-        constellationGroups={constellation?.groups}
+        constellationGroups={sceneGroups}
         focusedConstellation={focusedConstellation}
         dreams={sceneDreams}
         connections={visibleConnections}
@@ -248,7 +252,7 @@ export default function DreamMapScreen() {
         quality={mapQuality}
         themeKey={mapTheme}
         onSelectDream={selectDream}
-        onClearSelection={() => {setFocusedConstellation(null);setSelectedDream(null);}}
+        onClearSelection={() => setSelectedDream(null)}
         onRendererStatus={updateRendererStatus}
       />:null}
           {visibleDreams.length === 0 && rendererStatus !== 'error' ? (
@@ -272,7 +276,7 @@ export default function DreamMapScreen() {
           </ScrollView>
         ) : null}
         </View>
-        {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
+        {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
       </View>
       {!quiet?<View testID="map-footer" style={styles.bottomPanel}>
         <ScrollView style={{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
@@ -308,7 +312,8 @@ export default function DreamMapScreen() {
       </View>:null}
       <Modal visible={controlsExpanded} transparent animationType="fade" onRequestClose={()=>setControlsExpanded(false)}>
         <View style={styles.sheetBackdrop}><View style={styles.sheet}><Text style={styles.title}>Formations &amp; controls</Text><ScrollView style={{maxHeight:height*.55}}>
-          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} accessibilityState={{selected:focusedConstellation===g.key}} onPress={()=>{setSelectedDream(null);setFocusedConstellation(previous=>previous===g.key?null:g.key);setControlsExpanded(false);}} style={[styles.atlasButton,focusedConstellation===g.key&&styles.modeActive,{marginTop:8}]}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length} dreams</Text></Pressable>)}
+          {formation?<><Pressable accessibilityRole="button" onPress={()=>{setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);setControlsExpanded(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>All formations</Text></Pressable>{formation.allIds.length>formation.ids.length?<Pressable accessibilityRole="switch" accessibilityState={{checked:secondaryMembers}} onPress={()=>{setSelectedDream(null);setSecondaryMembers(v=>!v);setControlsExpanded(false);}} style={[styles.atlasButton,{marginTop:8}]}><Text style={styles.atlasText}>{secondaryMembers?'Show primary members only':'Include overlapping motif dreams'}</Text></Pressable>:null}<Text style={styles.hintText}>Primary placements remain stable in this view. Overlapping membership uses the same dreams, not copies.</Text></>:null}
+          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} accessibilityState={{selected:focusedConstellation===g.key}} onPress={()=>{setSelectedDream(null);setFocusedConstellation(previous=>previous===g.key?null:g.key);setSecondaryMembers(false);setControlsExpanded(false);}} style={[styles.atlasButton,focusedConstellation===g.key&&styles.modeActive,{marginTop:8}]}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length} primary{g.allIds.length>g.ids.length?' + '+(g.allIds.length-g.ids.length)+' overlapping':''}</Text></Pressable>)}
           {typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)&&dreams.length>visibleDreams.length?<Pressable onPress={()=>{setControlsExpanded(false);router.push('/paywall');}} style={styles.atlasButton}><Text style={styles.atlasText}>Explore Pro formations</Text></Pressable>:null}
           {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>setDiagnosticsOpen(v=>!v)} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {sceneDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}</Text>:null}</>:null}
         </ScrollView><Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(false)} style={[styles.atlasButton,{marginTop:12}]}><Text style={styles.atlasText}>Return to map</Text></Pressable></View></View>
