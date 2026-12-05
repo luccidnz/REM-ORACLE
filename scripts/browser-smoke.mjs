@@ -34,8 +34,10 @@ const capture=async(name)=>{await mkdir('browser-smoke',{recursive:true});await 
 try{
  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({viewport:{width:412,height:840},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ await context.addInitScript(()=>{const media=new Set();const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){media.add(this);return play.call(this);};window.__oracleMedia=media;});
  page=await context.newPage();page.setDefaultTimeout(20000);
  page.on('pageerror',e=>errors.push(String(e)));
+ page.on('console',msg=>{if(msg.type()==='error'&&/THREE\.WebGLProgram|Shader Error|WebGL.*(?:INVALID_OPERATION|CONTEXT_LOST)/i.test(msg.text()))errors.push(msg.text());});
  await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByText('Skip',{exact:true}).or(page.getByText('Dream Map',{exact:true})).filter({visible:true}).first().waitFor({state:'visible',timeout:45000});
  if(await text('Skip').isVisible())await text('Skip').click();
@@ -90,6 +92,7 @@ try{
  await label('Locate dream on map').click();
  await waitText('Dream Map');
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await capture('map');
  await text('Quiet view').click();
  await label('Zoom in').click();
@@ -120,7 +123,10 @@ try{
  const playSound=label('Play soundscape'),muteSound=label('Mute soundscape');
  if(await muteSound.isVisible())await muteSound.click();
  await playSound.click();await muteSound.waitFor();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume<=.22&&/mist.?forest/i.test(a.currentSrc||a.src)));
  await muteSound.click();await playSound.waitFor();
+ await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
+ step('Actual soundscape plays at bounded gain and mutes');
  await capture('studio');
  await text('Return to universe').click();
  step('Search Atlas and change material');

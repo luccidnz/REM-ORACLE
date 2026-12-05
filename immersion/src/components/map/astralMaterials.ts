@@ -47,7 +47,7 @@ export const orbFragment = `
       glint = pow(max(0.0,textureSignal),5.0)*.35;
     } else if (uFamily < 1.5) {
       // Helix: braided conductive fibres with opposing channels.
-      float braid = sin(t*57.0+w*14.0+uPhase)*sin(t*57.0-w*14.0-uPhase);
+      float braid = sin(t*24.0+w*12.0+uPhase)*sin(t*31.0-w*10.0-uPhase);
       textureSignal = .5+.5*braid;
       accentMix = .22+.28*smoothstep(-.4,.4,sin(t*16.0+w*7.0));
       glint = pow(max(0.0,textureSignal),8.0)*.64;
@@ -91,8 +91,8 @@ export const orbFragment = `
     float window = sin(t*3.14159);
     float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
-    colour += uRim*edge*(.19+.32*face)*familyRim;
-    colour += filament*seam*(.21+.35*window*pulse+.38*uFocus)*familyRim;
+    colour += mix(uBody,uRim,.58)*edge*(.12+.23*face)*familyRim;
+    colour += filament*seam*(.13+.22*window*pulse+.28*uFocus)*familyRim;
     if(uFamily<.5){
       // Interference: an airy surface with irregular translucent-looking bands.
       float interference=.5+.5*sin(t*12.0-w*7.0+uPhase);
@@ -101,7 +101,7 @@ export const orbFragment = `
     }else if(uFamily<1.5){
       // Conductive filaments in an almost black braided substrate.
       float filigree=pow(textureSignal,4.0);
-      colour=colour*.68+mix(uBody,uRim,.46)*filigree*.36;
+      colour=colour*.47+mix(uBody,uRim,.35)*filigree*.23;
     }else if(uFamily<2.5){
       // Dense cloudy opal: satin interior, veins rather than polished foil.
       float strata=.5+.5*sin(t*16.0+w*4.0+2.0*sin(t*8.0+vSheet));

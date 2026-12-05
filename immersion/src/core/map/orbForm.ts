@@ -45,12 +45,19 @@ export function sampleOrbStrip(a: OrbAppearance, index: number, t: number, acros
   const tangent = (k: 0 | 1) => u*u*(p1[k]-p0[k]) + 2*u*t*(p2[k]-p1[k]) + t*t*(p3[k]-p2[k]);
   const dx = tangent(0), dy = tangent(1);
   const length = Math.hypot(dx, dy) || 1;
-  const envelope = Math.pow(Math.max(0, Math.sin(Math.PI*t)), .74);
-  const turn = .55*Math.sin(t*4.5 + index*1.7 + a.phase);
-  const pleat = Math.sin(t*14 + index + a.phase) * .045 * envelope;
-  const span = across * width * envelope * a.spread;
+  const taper=Math.max(0,Math.sin(Math.PI*t));
+  const profile={veil:{power:.53,turn:.82,fold:.075,ridge:.72},helix:{power:.81,turn:.96,fold:.028,ridge:1.18},calyx:{power:.42,turn:.29,fold:.018,ridge:1.62},rift:{power:.61,turn:.34,fold:.064,ridge:1.12},drift:{power:1.04,turn:.68,fold:.055,ridge:.60}}[a.family];
+  const envelope=Math.pow(taper,profile.power);
+  // Distinct cross-sections with stable ID, family and tapered endpoints.
+  const turn=profile.turn*Math.sin(t*4.5+index*1.7+a.phase);
+  const jagged=a.family==='rift'?(2/Math.PI)*Math.asin(Math.sin(t*19+index+a.phase)):Math.sin(t*14+index+a.phase);
+  const pleat=jagged*profile.fold*envelope;
+  const widthMod=a.family==='calyx'?.88+.24*Math.sin(t*Math.PI):a.family==='drift'?1+.16*Math.sin(t*9+a.phase):a.family==='rift'?1+.15*jagged:1;
+  const span=across*width*envelope*a.spread*widthMod;
   const x = coordinate(0) - dy / length * (span*Math.cos(turn) + pleat);
   const y = coordinate(1) + dx / length * (span*Math.cos(turn) + pleat);
-  const ridge = width * envelope * (1 - Math.abs(across)) * .92;
-  return [x*a.spread, y*a.stretch, coordinate(2) + span*Math.sin(turn) + ridge];
+  const section=1-Math.abs(across);
+  const ridge=width*envelope*Math.pow(section,a.family==='calyx'?.55:a.family==='veil'?1.5:1)*profile.ridge;
+  const foldedDepth=a.family==='veil'?.035*envelope*Math.sin(across*Math.PI*2+t*6):a.family==='rift'?.045*envelope*jagged*across:0;
+  return [x*a.spread,y*a.stretch,coordinate(2)+span*Math.sin(turn)+ridge+foldedDepth];
 }

@@ -4,6 +4,7 @@ import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 const recallGap = /\b(?:can(?:no|')t|could(?: no|n')t|don(?:'t|t)|do not|barely|hardly) (?:really |actually |quite )?(?:recall|remember)\b|\b(?:details? (?:are|were) (?:gone|hazy)|only (?:a |the )?feeling (?:remains|remained))\b/i;
 const waking = /\b(?:wok(?:e|en)(?: up)?|on waking|as I awoke|waking up|when I awoke)\b/i;
 const impression = /\b(?:weird|odd|eerie|unsettling|unsettled|disturbing|disturbed|fucked up|strange|peaceful|relieved|curious|happy|sad|uneasy|calm)\b/i;
+const agencyCue=/\bI\s+(?:chose to|decided to|tried to|wanted to|could not|couldn't|was unable to|refused to|managed to)\s+([^.!?;,]{2,100})/i;
 const actions = /\b(?:grabbed|grabbing|fought|stabbed|stabbing|ran|escaped|crossed|opened|found|fell|followed|turned|became|vanished|reached|realised|realized|noticed|climbed|jumped|heard|floated|landed)\b/i;
 const embodied = /\b(?:(?:moving|reaching|kicking|swinging|motion|movement|gesture|doing it) in (?:real life|reality)|physically (?:moving|reaching|kicking|swinging)|physical (?:action|motion)|my (?:own )?(?:arm|arms|hand|hands|leg|legs|body) (?:was |were )?(?:still )?(?:moving|moved|reaching|kicking|swinging))\b/i;
 
@@ -98,6 +99,12 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       reflection.push(`You explicitly describe feeling ${quote(shift.from)} and later in your account ${quote(shift.to)}. Rather than assigning the whole dream one feeling, consider whether the scenes connect those feelings.`);
       prompts.push(`Do you recall what connects feeling ${quote(shift.from)} and ${quote(shift.to)}?`);
     }
+    const agency=text.match(agencyCue);
+    if(agency&&agency[1]){
+      const phrase=quote(agency[0],12);
+      reflection.push(`Your account includes ${phrase}, which gives you a specific moment to revisit through the lens of choice or limitation. Was that how it felt in the dream?`);
+      prompts.push(`What options seemed available to you in the moment you describe as ${phrase}?`);
+    }
     const main = symbols[0];
     if (main) {
       const match = evidenceName(main);
@@ -118,7 +125,7 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
         else reflection.push(`Set ${quote(secondTerm)} beside it.`+(secondTheme?` Does ${(THEME_LABELS[secondTheme]??secondTheme).toLowerCase()} fit that image for you?`:' What do you associate with it?'));
       }
       prompts.push(`What stands out to you now about ${quote(match)}?`);
-    } else if (!moved && !draft.isLucid) {
+    } else if (!moved && !draft.isLucid && !agency) {
       reflection.push(`Start with the moment you described as ${quote(strongest)}. Which detail would you keep if the rest faded?`);
     }
     if (!prompts.length) prompts.push('Which detail would you want to remember tomorrow?');

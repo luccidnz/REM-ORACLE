@@ -1,4 +1,4 @@
-import { matchesDreamQuery, type DreamSearchable } from './dreamSearch.js';
+import { compileDreamQuery, type DreamSearchable } from './dreamSearch.js';
 export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited';
 
 type AtlasDream = DreamSearchable & {
@@ -19,13 +19,14 @@ export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId:
 }
 
 export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>,visited:ReadonlySet<string>=new Set()): T[] {
-  return dreams.filter(d => {
+  const matches=compileDreamQuery(query);
+  return dreams.filter(d=>{
     if (lens === 'kept' && !d.isPinned && !d.isFavourite) return false;
     if (lens === 'lucid' && !d.isLucid) return false;
     if (lens === 'linked' && !linked.has(d.id)) return false;
     if(lens==='visited'&&!visited.has(d.id))return false;
     if(lens==='unvisited'&&visited.has(d.id))return false;
-    return matchesDreamQuery(d,query);
+    return matches(d);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
     || b.dreamDate.localeCompare(a.dreamDate) || a.id.localeCompare(b.id));

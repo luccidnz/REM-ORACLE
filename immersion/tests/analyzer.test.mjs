@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.2');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.3');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -156,4 +156,9 @@ test('adjacent feeling clauses do not swallow the next first-person cue',async()
  const {explicitFeelingShift}=await import('../.core-build/src/core/analysis/reading.js');
  assert.deepEqual(explicitFeelingShift('I felt calm then I felt afraid'),{from:'calm',to:'afraid'});
  assert.equal(explicitFeelingShift('I felt calm then I felt very calm'),null);
+});
+
+test('agency reflection is anchored to an explicitly described choice or limitation',()=>{
+ const r=analyseDream({...dream,content:'I stood near a bridge. I chose to cross the river. I watched the water.'});assert.match(r.interpretation,/chose to cross the river/);assert.ok(r.reflectionPrompts.some(p=>p.includes('options seemed available')));
+ const n=analyseDream({...dream,content:'She chose to cross the river. I stood beside a tree.'});assert.doesNotMatch(n.interpretation,/specific moment to revisit through the lens of choice/);
 });

@@ -3,8 +3,10 @@ export type DreamSearchable={id:string;title:string;content:string;dreamDate:str
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
 const validDate=(value:string)=>datePattern.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
-export function matchesDreamQuery(dream:DreamSearchable,query:string){
+export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean{
  const words=normalize(query.trim()).match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ if(!words.length)return ()=>true;
+ return dream=>{
  const a=dream.analysis;
  const symbolWords=a.symbols.flatMap(s=>[s.label,s.canonical??'',...(s.evidence??[])]);
  const themeWords=a.themes.flatMap(t=>[t.label,t.key??'']);
@@ -31,4 +33,6 @@ export function matchesDreamQuery(dream:DreamSearchable,query:string){
   const word=(excluded?raw.slice(1):raw).replace(/"/g,'');
   return word?excluded?!match(word):match(word):true;
  });
+ };
 }
+export function matchesDreamQuery(dream:DreamSearchable,query:string){return compileDreamQuery(query)(dream);}
