@@ -94,7 +94,7 @@ export function NebulaDome({ reduceMotion = false, theme, nebulaOctaves, widthSe
     uniforms.uTime.value = reduceMotion ? 0 : state.clock.elapsedTime;
   });
   return (
-    <mesh scale={42}>
+    <mesh scale={120}>
       <sphereGeometry args={[1, widthSegments, heightSegments]} />
       <shaderMaterial vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms} side={BackSide} depthWrite={false} />
     </mesh>

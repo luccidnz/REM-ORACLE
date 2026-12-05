@@ -102,6 +102,9 @@ try{
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  await capture('map');
+ const region=async(id)=>{const b=await page.getByTestId(id).boundingBox();assert.ok(b,id+' bounds');return b;};
+ for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.x+s.width<=r.x+1,'rail overlaps scene');assert.ok(s.y+s.height<=f.y+1,'footer overlaps scene');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
+ await page.setViewportSize({width:412,height:840});
  await text('Quiet view').click();
  await label('Zoom in').click();
  await label('Zoom out').click();

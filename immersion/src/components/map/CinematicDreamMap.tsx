@@ -12,8 +12,8 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { focusDistanceForViewport,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
-import { constellationFrame, directResonance } from '@/core/map/livingUniverse';
+import { fitDreamBounds,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
@@ -39,8 +39,10 @@ interface Props {
 }
 
 export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
-  const {width,height}=useWindowDimensions();
-  const focusedDistance=focusDistanceForViewport(width,height);
+  const window=useWindowDimensions();
+  const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
+  const {width,height}=sceneSize;
+  const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,1.65).distance;
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
@@ -73,15 +75,14 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     onRendererStatus?.('waiting');
   }, [onRendererStatus, rendererKey]);
 
-  const onlyOrb = dreams.length === 1 ? dreams[0]?.position : undefined;
-  const overviewDistance=useMemo(()=>constellationGroups?Math.min(38,dreams.reduce((max,d)=>Math.max(max,Math.abs(d.position.x)*3.3+3,Math.abs(d.position.y)*2.5+3,Math.abs(d.position.z)*1.5+3),12)):12,[constellationGroups,dreams]);
-  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?constellationFrame(dreams,g.ids):null;},[dreams,constellationGroups,focusedConstellation]);
+  const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
+  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
-    control.current.target = onlyOrb ? [onlyOrb.x, onlyOrb.y, onlyOrb.z] : [0, 0, 0];
-    control.current.distance = onlyOrb ? 7 : overviewDistance;
+    control.current.target = overview.target;
+    control.current.distance = overview.distance;
     control.current.autoDrift = drift && !reduceMotion;
-  }, [clearAutoResume, onlyOrb,drift,reduceMotion,overviewDistance]);
+  }, [clearAutoResume,overview,drift,reduceMotion]);
 
   useEffect(() => {
     if (!selectedDreamId) {
@@ -102,9 +103,9 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     handledCommand.current=cameraCommand.sequence;clearAutoResume();
     if(cameraCommand.kind==='reset'){control.current.yaw=.25;control.current.pitch=.12;resetView();return;}
     if(cameraCommand.kind==='left'||cameraCommand.kind==='right')control.current.yaw=orbitYaw(control.current.yaw,cameraCommand.kind);
-    else control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,constellationGroups?38:28);
+    else control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,Math.max(48,overview.distance*1.15));
     control.current.autoDrift=false;scheduleAutoResume();
-  },[cameraCommand,clearAutoResume,resetView,scheduleAutoResume,constellationGroups]);
+  },[cameraCommand,clearAutoResume,resetView,scheduleAutoResume,overview.distance]);
 
   const panResponder = useMemo(
     () => PanResponder.create({
@@ -127,7 +128,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           const distance = Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY);
           if (pinchDistance.current) {
             const ratio = pinchDistance.current / Math.max(1, distance);
-            control.current.distance = Math.max(2.4, Math.min(constellationGroups?38:28, control.current.distance * ratio));
+            control.current.distance = Math.max(2.4, Math.min(Math.max(48,overview.distance*1.15), control.current.distance * ratio));
           }
           pinchDistance.current = distance;
           return;
@@ -150,7 +151,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
         scheduleAutoResume(650);
       },
     }),
-    [clearAutoResume, scheduleAutoResume,constellationGroups],
+    [clearAutoResume, scheduleAutoResume,overview.distance],
   );
 
   const focusDream = (dream: DreamRecord) => {
@@ -167,7 +168,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   };
 
   return (
-    <View style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
+    <View onLayout={e=>{const {width:w,height:h}=e.nativeEvent.layout;if(w>0&&h>0)setSceneSize(old=>old.width===w&&old.height===h?old:{width:w,height:h});}} style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
       <DreamMapErrorBoundary
         resetKey={rendererKey}
         onError={(error) => onRendererStatus?.('error', error.message)}
@@ -177,7 +178,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           frameloop={active ? 'always' : 'never'}
           key={rendererKey}
           style={styles.fill}
-          camera={{ fov: 54, near: 0.08, far: 110, position: [0, 1, 12] }}
+          camera={{ fov: 54, near: 0.08, far: 260, position: [0, 1, 12] }}
           gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
           onPointerMissed={() => {
             resetView();
