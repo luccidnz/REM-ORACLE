@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router, useNavigation } from 'expo-router';
-import { usePreventRemove } from '@react-navigation/native';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
   RecordingPresets,
