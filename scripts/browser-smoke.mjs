@@ -60,6 +60,9 @@ try{
  await page.reload({waitUntil:'domcontentloaded'});
  await waitText('Recovered unfinished dream');
  assert.equal(await label('Dream title').inputValue(),'Recovered smoke memory');
+ await text('Keep draft for later').click();await waitText('Dream Map');
+ await label('Record a dream').click();await waitText('Recovered unfinished dream');
+ assert.equal(await label('Dream title').inputValue(),'Recovered smoke memory');
  await label('Dream title').fill('Browser smoke ocean');
  await label('Dream memory').fill('I walked beside the ocean and crossed a bridge over deep water. I felt peaceful as I watched the waves.');
  await text('Save').click();

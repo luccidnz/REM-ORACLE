@@ -91,6 +91,14 @@ export default function DreamMapScreen() {
   const player = useAudioPlayer(AUDIO_SOURCES[universe.value.soundscape]);
   const soundBusyRef=useRef(false);
   const [soundBusy,setSoundBusy]=useState(false);
+  const fadeTimer=useRef<ReturnType<typeof setInterval>|null>(null);
+  const desiredGain=useRef(ambienceGain(universe.value.volume));desiredGain.current=ambienceGain(universe.value.volume);
+  const stopFade=useCallback(()=>{if(fadeTimer.current!==null){clearInterval(fadeTimer.current);fadeTimer.current=null;}},[]);
+  const startAmbience=useCallback(()=>{
+    stopFade();player.loop=true;player.volume=0;player.play();
+    let step=0;fadeTimer.current=setInterval(()=>{try{step++;player.volume=desiredGain.current*Math.min(1,step/12);if(step>=12)stopFade();}catch{stopFade();}},55);
+  },[player,stopFade]);
+  const pauseAmbience=useCallback(()=>{stopFade();try{player.pause();}catch{/* player disposed */}},[player,stopFade]);
 
   const nodeLimit = entitlements.limits['map.nodes'];
   const constellationLimit = entitlements.limits['map.constellationFocus'];
@@ -161,14 +169,14 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    player.volume = ambienceGain(universe.value.volume);
+    if(fadeTimer.current===null)player.volume = ambienceGain(universe.value.volume);
     void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
   }, [player,universe.value.volume]);
 
   useFocusEffect(useCallback(() => {
-    try {if (universe.ready && soundEnabled && sceneActive && !portalId) player.play();}catch{/* autoplay can be restricted by the browser */}
-    return () => {try{player.pause();}catch{/* player disposed */}};
-  }, [player, soundEnabled,sceneActive,portalId,universe.ready]));
+    try {if (universe.ready && soundEnabled && sceneActive && !portalId) startAmbience();}catch{/* autoplay can be restricted by the browser */}
+    return pauseAmbience;
+  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);
@@ -194,10 +202,10 @@ export default function DreamMapScreen() {
     soundBusyRef.current=true;setSoundBusy(true);
     const next = !soundEnabled;
     try {
-      if(next&&sceneActive&&!portalId){player.volume=ambienceGain(universe.value.volume);player.play();}else player.pause();
+      if(next&&sceneActive&&!portalId)startAmbience();else pauseAmbience();
       await updateSetting('soundEnabled', next);
       if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
-    } catch(error) {try{if(soundEnabled&&sceneActive&&!portalId)player.play();else player.pause();}catch{}OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
+    } catch(error) {try{if(soundEnabled&&sceneActive&&!portalId)startAmbience();else pauseAmbience();}catch{}OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
     finally{soundBusyRef.current=false;setSoundBusy(false);}
   };
 

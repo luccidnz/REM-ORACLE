@@ -149,6 +149,17 @@ export default function NewDreamScreen() {
   }, []);
 
   const discardAndClose = () => confirmLeave();
+  const keepForLater=async()=>{
+    if(audioUriRef.current||recordingRef.current||recorderState.isRecording)return;
+    if(!beginAction())return;
+    const draft={title,content,dreamDate,isLucid};
+    try{
+      discardingRef.current=true;
+      await saveDraft(encodeRecoverableDraft(draft));
+      leaveRequested.current=true;setAllowLeave(true);
+    }catch{discardingRef.current=false;setDraftStorageError(true);OracleAlert.alert('Draft not saved','Device recovery storage is unavailable. Your text is still here.');}
+    finally{endAction();}
+  };
 
   const toggleRecording = async () => {
     if(!beginAction())return;
@@ -335,6 +346,7 @@ Your draft is still here so you can try again.`);
 
           {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
           <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||Boolean(savedDreamId)} style={styles.primary} />
+          {hasRecoverableDraft({title,content,dreamDate,isLucid},todayIso())&&!audioUri&&!recorderState.isRecording?<Pressable accessibilityRole="button" disabled={busy||saving||!draftReady} onPress={()=>void keepForLater()} style={{minHeight:48,marginTop:10,borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,alignItems:'center',justifyContent:'center',backgroundColor:'#211A35'}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Keep draft for later</Text></Pressable>:null}
           <Text style={styles.boundary}>Unfinished text is kept locally for recovery until saved or discarded. Voice notes are not recovered.</Text>
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
         </ScrollView>

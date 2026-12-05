@@ -27,3 +27,9 @@ This checklist distinguishes compiled/tested code from visual and native-device 
 
 ## Boundaries
 The app's interpretation is reflective, not diagnostic or predictive. The graph's resonance score is a local similarity metric. Local data is not sent to an external analysis service. Existing tier boundaries and stable dream identifiers are preserved. Full native device visual and accessibility acceptance requires real-device testing and must be recorded separately.
+
+## Sound Sanctuary and draft continuity acceptance
+- Source assembly regenerates three deterministic 36-second stereo PCM WAV assets from scripts/generate-ambience.mjs, with peak, seam, adjacent-sample and derivative-energy limits. No remote samples or persistent pitched oscillators.
+- Local spectral audit of this generator: 95% energy below 530 Hz (Tidal Veil), 718 Hz (Mist Forest), 281 Hz (Astral Current); each below 0.15% energy above 2 kHz. These measurements are not a claim of tinnitus relief or subjective comfort.
+- Verify each selection persists, plays at the bounded gain, fades in gently, mutes immediately, and pauses on blur/background and portal entry. Test physical Android speakers and headphones at low volume. Never force sound on or describe it as medical treatment.
+- Verify unfinished text is restored after reload, can be deliberately kept for later, and is cleared after successful save or explicit discard. Voice notes are not part of recovery. Keep-for-later is unavailable while a voice recording is attached or active.

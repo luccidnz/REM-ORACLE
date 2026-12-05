@@ -33,7 +33,7 @@ function generate(p){
   maxStep=Math.max(maxStep,step);diffEnergy+=dl*dl+dr*dr;if(i===N-1)jump=step;
  }
  const spectralProxy=Math.sqrt(diffEnergy/energy);
- if(peak*gain>.681||jump>Math.max(.04,maxStep)||spectralProxy>.18)throw Error('Audio QA failed: '+p.name+' '+jump+' '+spectralProxy);
+ if(peak*gain>.681||jump>.025||maxStep>.09||spectralProxy>.18)throw Error('Audio QA failed: '+p.name+' '+jump+' '+spectralProxy);
  console.log(p.name+': peak '+(peak*gain).toFixed(3)+', RMS '+(Math.sqrt(energy/(2*N))*gain).toFixed(3)+', loop step '+jump.toFixed(5)+', maximum adjacent step '+maxStep.toFixed(5)+', derivative/RMS '+spectralProxy.toFixed(4)+', duration '+seconds+'s');
  return b;
 }
