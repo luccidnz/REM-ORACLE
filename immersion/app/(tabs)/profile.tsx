@@ -56,6 +56,10 @@ export default function ProfileScreen() {
       ) : null}
 
       <Text style={styles.section}>YOUR ORACLE</Text>
+      <GlassCard style={{marginBottom:12}}>
+        <MenuRow icon="planet-outline" label="Explore your dream universe" detail={`${dreams.filter(d=>d.isFavourite || d.isPinned).length} saved for revisiting`} onPress={() => router.push('/(tabs)/map')} />
+        <MenuRow icon="albums-outline" label="Return to the journal" detail="Search, pin and rediscover" onPress={() => router.push('/(tabs)/journal')} last />
+      </GlassCard>
       <GlassCard>
         <MenuRow icon="settings-outline" label="Settings & appearance" onPress={() => router.push('/settings')} />
         <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first · no account" />

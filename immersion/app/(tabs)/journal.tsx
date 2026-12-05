@@ -10,15 +10,17 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
+import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
 import { colours, radius, shadows, typography } from '@/theme/tokens';
 
-type JournalFilter = 'all' | 'lucid' | 'favourites';
+type JournalFilter = 'all' | 'lucid' | 'favourites' | 'pinned';
 const FILTERS: Array<{ key: JournalFilter; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { key: 'all', label: 'All', icon: 'albums-outline' },
   { key: 'lucid', label: 'Lucid', icon: 'eye-outline' },
   { key: 'favourites', label: 'Favourites', icon: 'star-outline' },
+  { key: 'pinned', label: 'Pinned', icon: 'pin-outline' },
 ];
 
 export default function JournalScreen() {
@@ -34,6 +36,7 @@ export default function JournalScreen() {
       .filter((dream) => {
         if (filter === 'lucid' && !dream.isLucid) return false;
         if (filter === 'favourites' && !dream.isFavourite) return false;
+        if (filter === 'pinned' && !dream.isPinned) return false;
         if (!needle) return true;
         const searchable = [
           dream.title,
@@ -89,6 +92,7 @@ export default function JournalScreen() {
       </View>
 
       <FlatList
+        ListHeaderComponent={visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams, null); if (dream) router.push(`/dream/${dream.id}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}

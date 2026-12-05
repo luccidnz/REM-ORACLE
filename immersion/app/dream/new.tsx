@@ -37,6 +37,9 @@ const PROMPTS = [
   'What changed suddenly?',
   'How did your body feel?',
   'What colour or sound remains?',
+  'Was there a doorway or a change of place?',
+  'What detail felt impossible?',
+  'What was the last moment before waking?',
 ];
 
 export default function NewDreamScreen() {
@@ -46,6 +49,7 @@ export default function NewDreamScreen() {
   const [isLucid, setIsLucid] = useState(false);
   const [audioUri, setAudioUri] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [memoryKey, setMemoryKey] = useState<string | null>(null);
   const contentRef = useRef<TextInput>(null);
   const audioUriRef = useRef<string | null>(null);
   const savedRef = useRef(false);
@@ -210,18 +214,18 @@ Your draft is still here so you can try again.`);
 
           </View>
 
-          <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to add a prompt</Text></View>
+          <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to reveal a memory cue</Text></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.prompts}>
             {promptRows.map((prompt) => (
               <Pressable key={prompt} accessibilityRole="button" style={styles.prompt} onPress={() => {
-                setContent((current) => `${current}${current.trim() ? '\n\n' : ''}${prompt}\n`);
-                setTimeout(() => contentRef.current?.focus(), 40);
+                setMemoryKey(current => current === prompt ? null : prompt);
               }}><Text style={styles.promptText}>{prompt}</Text></Pressable>
             ))}
           </ScrollView>
 
           <GlassCard style={styles.contentCard} strong>
             <Text style={styles.contentLabel}>Dream memory</Text>
+            {memoryKey ? <Pressable accessibilityRole="button" onPress={() => contentRef.current?.focus()} style={{padding:12,marginHorizontal:12,marginTop:8,borderRadius:12,backgroundColor:'#24213A'}}><Text style={{...typography.caption,color:colours.violetBright}}>MEMORY CUE · {memoryKey}</Text><Text style={{...typography.caption,color:colours.textMuted,marginTop:4}}>Tap to write in your own words. This cue is not saved or analysed.</Text></Pressable> : null}
             <TextInput
               accessibilityLabel="Dream memory"
               ref={contentRef}

@@ -24,22 +24,66 @@ export const orbFragment = `
   uniform float uPhase;
   uniform float uLucid;
   uniform float uFocus;
+  uniform float uFamily;
+  uniform float uKept;
   void main() {
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
     vec3 n = normalize(vN + vec3(0.0,0.0,.001));
     if (n.z < 0.0) n = -n;
     float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
-    float ribs = .5 + .5*cos(t*68.0 + 6.5*abs(w) + 1.5*sin(t*7.0+uPhase));
-    float light = .24 + .55*face + .22*ribs*face;
-    vec3 colour = mix(uBody, uAccent, .32*smoothstep(.36,.98,t) + .12*mod(vSheet,2.0)) * light;
+
+    // Each family is a different material, not a different tint of the same object.
+    float grain = .5+.5*sin(t*91.0 + w*29.0 + 2.0*sin(w*13.0+t*19.0+uPhase));
+    float textureSignal;
+    float accentMix;
+    float glint;
+    if (uFamily < .5) {
+      // Veil: soft overlapping interference folds.
+      textureSignal = .5+.5*cos(t*31.0 + w*8.0 + 3.2*sin(t*11.0+w*5.0+uPhase));
+      accentMix = .32+.24*sin(t*8.0+w*3.0);
+      glint = pow(max(0.0,textureSignal),5.0)*.35;
+    } else if (uFamily < 1.5) {
+      // Helix: braided conductive fibres with opposing channels.
+      float braid = sin(t*57.0+w*14.0+uPhase)*sin(t*57.0-w*14.0-uPhase);
+      textureSignal = .5+.5*braid;
+      accentMix = .22+.28*smoothstep(-.4,.4,sin(t*16.0+w*7.0));
+      glint = pow(max(0.0,textureSignal),8.0)*.64;
+    } else if (uFamily < 2.5) {
+      // Calyx: branching mineral veins and deep opalescent folds.
+      float vein = abs(sin(w*10.0 + t*19.0 + 2.5*sin(t*16.0+vSheet)));
+      textureSignal = .22+.78*(1.0-smoothstep(.04,.35,vein));
+      accentMix = .18+.46*smoothstep(.18,.8,abs(w));
+      glint = textureSignal*.42;
+    } else if (uFamily < 3.5) {
+      // Rift: fractured, uneven obsidian plates divided by light.
+      vec2 cell = floor(vec2(t*21.0+w*2.1, w*7.0+t*3.0));
+      float plate = fract(sin(dot(cell,vec2(127.1,311.7))+uPhase)*43758.5453);
+      float fault = abs(sin(w*7.0+t*26.0+2.0*sin(t*9.0+uPhase)));
+      textureSignal = .12+.75*plate;
+      accentMix = .08+.24*plate;
+      glint = (1.0-smoothstep(.025,.22,fault))*.72;
+    } else {
+      // Drift: flowing ink eddies, not parallel ribs.
+      float flow = sin(t*25.0+w*12.0+3.5*sin(w*4.0-t*10.0+uPhase));
+      textureSignal = .5+.5*flow;
+      accentMix = .30+.31*sin(t*10.0-w*5.0+uPhase);
+      glint = pow(max(0.0,textureSignal),3.0)*.36;
+    }
+    float light = .20 + .55*face + .28*textureSignal*face + .06*grain;
+    vec3 colour = mix(uBody, uAccent, clamp(accentMix+.08*mod(vSheet,2.0),0.0,.8)) * light;
+    colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face);
     float edge = smoothstep(.74,1.0,abs(w));
     float seam = 1.0-smoothstep(.015,.19,abs(w));
     float window = sin(t*3.14159);
     float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
     colour += uRim*edge*(.27+.38*face);
-    colour += filament*seam*(.48+.70*window*pulse+.3*uFocus);
+    colour += filament*seam*(.34+.50*window*pulse+.38*uFocus);
+    // Saved favourites and pins gain fine, warm edge markings, independent of colour.
+    float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
+    colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
+    colour += uRim*uFocus*(.12+.17*edge);
     gl_FragColor = vec4(colour,1.0);
     #include <colorspace_fragment>
   }

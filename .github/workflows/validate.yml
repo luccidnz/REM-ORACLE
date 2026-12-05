@@ -1,0 +1,29 @@
+name: REM ORACLE validation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Assemble Expo source
+        run: bash scripts/prepare-source.sh
+      - name: Install dependencies
+        working-directory: REM-ORACLE
+        run: npm install --no-audit --no-fund
+      - name: Core tests
+        working-directory: REM-ORACLE
+        run: npm run core:test
+      - name: Type check
+        working-directory: REM-ORACLE
+        run: npm run typecheck
+      - name: Hosted tester build
+        run: bash cloudflare-build.sh
