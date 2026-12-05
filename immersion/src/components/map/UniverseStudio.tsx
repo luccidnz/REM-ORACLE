@@ -2,7 +2,7 @@ import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {LinearGradient} from 'expo-linear-gradient';
 import {MAP_THEMES,type MapThemeKey} from './theme';
-import {MATERIALS,VOLUMES,type UniversePreferences} from '@/core/map/universePreferences';
+import {DEFAULT_UNIVERSE,MATERIALS,VOLUMES,type UniversePreferences} from '@/core/map/universePreferences';
 import {colours,typography} from '@/theme/tokens';
 const materialLabels={original:'Natural',crystal:'Crystal',ethereal:'Ethereal',ember:'Ember'};
 export function UniverseStudio({value,ready,error,theme,allowPremium,onTheme,onUpdate,onClose}:{value:UniversePreferences;ready:boolean;error:boolean;theme:MapThemeKey;allowPremium:boolean;onTheme:(key:MapThemeKey)=>void;onUpdate:(patch:Partial<UniversePreferences>)=>void;onClose:()=>void}){
@@ -13,6 +13,7 @@ export function UniverseStudio({value,ready,error,theme,allowPremium,onTheme,onU
  <Text style={styles.section}>Sculpture material</Text><Text style={styles.sub}>The finish changes; the shape and identifying colours stay recognisable.</Text><View style={styles.wrap}>{MATERIALS.map(m=><Pressable key={m} disabled={!ready} accessibilityRole="button" accessibilityState={{selected:value.material===m}} onPress={()=>onUpdate({material:m})} style={[styles.button,value.material===m&&styles.selected]}><Text style={styles.label}>{materialLabels[m]}</Text></Pressable>)}</View>
  <Text style={styles.section}>Ambience volume</Text><View style={styles.wrap}>{VOLUMES.map((v,i)=><Pressable key={v} disabled={!ready} accessibilityRole="button" accessibilityState={{selected:value.volume===v}} onPress={()=>onUpdate({volume:v})} style={[styles.button,value.volume===v&&styles.selected]}><Text style={styles.label}>{['Soft','Balanced','Deep'][i]}</Text></Pressable>)}</View><Text style={styles.sub}>Use the map sound control to play or mute ambience.</Text>
  <Text style={styles.section}>Movement &amp; connections</Text><View style={styles.wrap}>{(['waves','drift'] as const).map(k=><Pressable key={k} disabled={!ready} accessibilityRole="switch" accessibilityState={{checked:value[k]}} onPress={()=>onUpdate({[k]:!value[k]})} style={[styles.button,value[k]&&styles.selected]}><Text style={styles.label}>{k==='waves'?'Resonance waves':'Auto drift'} · {value[k]?'On':'Off'}</Text></Pressable>)}</View><Text style={styles.sub}>Reduced-motion settings always take precedence.</Text>
+ <Pressable accessibilityRole="button" disabled={!ready} onPress={()=>onUpdate({...DEFAULT_UNIVERSE})} style={[styles.button,{marginTop:14,alignItems:'center'}]}><Text style={styles.label}>Restore natural material &amp; movement</Text></Pressable>
  {error?<Text style={[styles.sub,{color:colours.amber,marginTop:12}]}>Device preference storage unavailable. Changes still work for this session.</Text>:null}
  </ScrollView><Pressable accessibilityRole="button" onPress={onClose} style={[styles.button,styles.selected,{marginTop:12,alignItems:'center'}]}><Text style={styles.label}>Return to universe</Text></Pressable>
  </View></SafeAreaView></Modal>;

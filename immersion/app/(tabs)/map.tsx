@@ -53,7 +53,7 @@ export default function DreamMapScreen() {
   const updateSetting = useSettingsStore((state) => state.update);
   const entitlements = useEntitlements();
   const [mode, setMode] = useState<MapViewMode>('universe');
-  const {focus}=useLocalSearchParams<{focus?:string}>();
+  const {focus,studio}=useLocalSearchParams<{focus?:string;studio?:string}>();
   const [windowDays, setWindowDays] = useState<number | null>(null);
   useEffect(()=>{if(typeof focus==='string'){setMode('universe');setWindowDays(null);setSelectedDream(focus);router.setParams({focus:undefined});}},[focus,setSelectedDream]);
   const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
@@ -61,6 +61,7 @@ export default function DreamMapScreen() {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [studioOpen,setStudioOpen]=useState(false);
+  useEffect(()=>{if(studio==='open'){setStudioOpen(true);router.setParams({studio:undefined});}},[studio]);
   const [focusedConstellation,setFocusedConstellation]=useState<string|null>(null);
   const [portalId,setPortalId]=useState<string|null>(null);
   const universe=useUniversePreferences();

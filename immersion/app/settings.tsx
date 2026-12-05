@@ -1,4 +1,5 @@
 import appConfig from '../app.json';
+import {useRef,useState} from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -21,6 +22,9 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 
 export default function SettingsScreen() {
   const settings = useSettingsStore();
+  const [vaultBusy,setVaultBusy]=useState(false);
+  const vaultLock=useRef(false);
+  const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{vaultLock.current=false;setVaultBusy(false);}};
   const dreams = useDreamStore((state) => state.dreams);
   const hydrateDreams = useDreamStore((state) => state.hydrate);
   const clearVault = useDreamStore((state) => state.clearVault);
@@ -42,13 +46,14 @@ export default function SettingsScreen() {
       return;
     }
     try {
-      await BackupService.exportDreams(dreams);
+      await runVaultAction(()=>BackupService.exportDreams(dreams).then(()=>undefined));
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
     }
   };
 
   const importBackup = () => {
+    if(vaultLock.current)return;
     OracleAlert.alert(
       'Replace the current vault?',
       'Importing a backup replaces every dream currently stored on this device. Voice recordings are not contained in JSON backups.',
@@ -57,7 +62,7 @@ export default function SettingsScreen() {
         {
           text: 'Choose backup',
           onPress: () => {
-            void (async () => {
+            void runVaultAction(async () => {
               try {
                 const count = await BackupService.pickAndImport();
                 if (count === null) return;
@@ -66,7 +71,7 @@ export default function SettingsScreen() {
               } catch (error) {
                 OracleAlert.alert('Import failed', error instanceof Error ? error.message : 'The selected file is not a valid REM ORACLE backup.');
               }
-            })();
+            });
           },
         },
       ],
@@ -74,26 +79,28 @@ export default function SettingsScreen() {
   };
 
   const confirmClear = () => {
+    if(vaultLock.current)return;
     OracleAlert.alert('Erase the entire dream vault?', 'Every dream, connection, analysis, and attached voice note on this device will be permanently deleted.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Erase everything',
         style: 'destructive',
         onPress: () => {
-          void (async () => {
+          void runVaultAction(async () => {
             try {
               await clearVault();
               OracleAlert.alert('Vault erased', 'The local dream vault has been cleared.');
             } catch (error) {
               OracleAlert.alert('Erase failed', error instanceof Error ? error.message : 'The local vault could not be erased.');
             }
-          })();
+          });
         },
       },
     ]);
   };
 
   const seedDemoUniverse = () => {
+    if(vaultLock.current)return;
     OracleAlert.alert(
       'Seed demo universe?',
       'This tester action replaces the current vault with the 12 fictional REM ORACLE demo dreams.',
@@ -102,7 +109,7 @@ export default function SettingsScreen() {
         {
           text: 'Seed demo universe',
           onPress: () => {
-            void (async () => {
+            void runVaultAction(async () => {
               try {
                 const demo = require('../demo/rem-oracle-demo-universe.json');
                 const count = await BackupService.importJson(JSON.stringify(demo));
@@ -111,7 +118,7 @@ export default function SettingsScreen() {
               } catch (error) {
                 OracleAlert.alert('Demo seed failed', error instanceof Error ? error.message : 'The bundled demo universe could not be loaded.');
               }
-            })();
+            });
           },
         },
       ],
@@ -190,6 +197,7 @@ export default function SettingsScreen() {
         })}
       </View>
 
+      <OracleButton label="Open Universe Studio" secondary onPress={()=>router.push({pathname:'/(tabs)/map',params:{studio:'open'}})} style={{marginTop:12}}/>
       <SectionLabel style={styles.section}>Vault & Portability</SectionLabel>
       <GlassCard>
         <View style={styles.infoRow}>
@@ -197,8 +205,9 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Local-first vault</Text><Text style={styles.rowBody}>Dreams, analysis, map positions, and settings stay in the app database on this device.</Text></View>
         </View>
         <View style={styles.backupActions}>
-          <OracleButton label={settings.tier === 'pro' ? 'Export JSON backup (audio excluded)' : 'Unlock Pro backup export'} onPress={() => { void exportBackup(); }} secondary />
-          <OracleButton label="Import & rebuild from backup" onPress={importBackup} secondary />
+          <OracleButton label={settings.tier === 'pro' ? 'Export JSON backup (audio excluded)' : 'Unlock Pro backup export'} onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
+          <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy} secondary />
+          {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
           <Text style={styles.backupNote}>Backups contain dream text, local analysis, map positions, and metadata. Device-bound voice recordings are intentionally excluded.</Text>
         </View>
       </GlassCard>
@@ -209,7 +218,7 @@ export default function SettingsScreen() {
           <GlassCard strong>
             <View style={styles.testerWrap}>
               <Text style={styles.testerBody}>Only available in development/internal tester builds. These controls are not a real subscription flow.</Text>
-              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} secondary />
+              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} disabled={vaultBusy} secondary />
               <OracleButton label="Tester: Unlock Pro" onPress={() => { void setTesterTier('pro'); }} secondary />
               <OracleButton label="Tester: Return to Free" onPress={() => { void setTesterTier('free'); }} secondary />
             </View>
@@ -223,7 +232,7 @@ export default function SettingsScreen() {
       </GlassCard>
 
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
-      <Pressable style={styles.dangerButton} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
+      <Pressable style={styles.dangerButton} disabled={vaultBusy} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
       <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
     </Screen>
