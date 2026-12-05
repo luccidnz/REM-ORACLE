@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {livingConstellations,recurringMotifs,directResonance,compareDreams,archaeology,organicDiscoveries} from '../.core-build/src/core/map/livingUniverse.js';
+import {livingConstellations,recurringMotifs,constellationFrame,directResonance,compareDreams,archaeology,organicDiscoveries} from '../.core-build/src/core/map/livingUniverse.js';
 import {parseUniversePreferences,DEFAULT_UNIVERSE} from '../.core-build/src/core/map/universePreferences.js';
 const make=(id,date,symbols=[],themes=[],isLucid=false)=>({id,title:id,dreamDate:date,isLucid,position:{x:0,y:0,z:0},analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:themes.map(label=>({label})),dominantMood:'calm'}});
 const a=make('a','2025-01-01',['water','water'],['change']);
@@ -18,6 +18,12 @@ test('motifs count distinct dreams, not mentions; no duplicated or lost constell
  for(const d of result.dreams)assert.deepEqual(d.position,reverse.dreams.find(x=>x.id===d.id).position);
  assert.equal(livingConstellations(ds,0).groups.length,0);
  assert.equal(livingConstellations([]).dreams.length,0);
+});
+test('constellation camera frames members without exposing unrelated nodes',()=>{
+ const d=[{...a,position:{x:-2,y:0,z:0}},{...b,position:{x:2,y:0,z:0}},{...c,position:{x:90,y:90,z:90}}];
+ assert.deepEqual(constellationFrame(d,['a','b']).target,[0,0,0]);
+ assert.equal(constellationFrame(d,['a','b']).distance,10);
+ assert.equal(constellationFrame(d,['missing']),null);
 });
 test('resonance is direct, bidirectional, finite and clamped',()=>{
  const scores=directResonance([{fromDreamId:'a',toDreamId:'b',score:.4},{fromDreamId:'c',toDreamId:'a',score:2},{fromDreamId:'a',toDreamId:'a',score:1},{fromDreamId:'b',toDreamId:'d',score:1},{fromDreamId:'a',toDreamId:'e',score:NaN}],'a');

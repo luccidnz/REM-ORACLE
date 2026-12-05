@@ -74,6 +74,15 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
   });
   return {groups,dreams:dreams.map(d=>({...d,position:positions.get(d.id)??d.position}))};
 }
+export function constellationFrame(dreams:readonly DreamLike[],ids:readonly string[]){
+  const permitted=new Set(ids),members=dreams.filter(d=>permitted.has(d.id));
+  if(!members.length)return null;
+  const target:[number,number,number]=[0,0,0];
+  for(const d of members){target[0]+=d.position.x;target[1]+=d.position.y;target[2]+=d.position.z;}
+  target[0]/=members.length;target[1]/=members.length;target[2]/=members.length;
+  const radius=members.reduce((r,d)=>Math.max(r,Math.hypot(d.position.x-target[0],d.position.y-target[1],d.position.z-target[2])),0);
+  return {target,distance:Math.max(6,Math.min(38,radius*3.5+3))};
+}
 export function directResonance(edges:readonly EdgeLike[], selected:string|null) {
   const scores=new Map<string,number>();
   if(!selected)return scores;

@@ -59,6 +59,7 @@ export default function DreamMapScreen() {
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [studioOpen,setStudioOpen]=useState(false);
+  const [focusedConstellation,setFocusedConstellation]=useState<string|null>(null);
   const [portalId,setPortalId]=useState<string|null>(null);
   const universe=useUniversePreferences();
   const [sceneActive, setSceneActive] = useState(true);
@@ -157,6 +158,7 @@ export default function DreamMapScreen() {
   }, [player, soundEnabled]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
+    setFocusedConstellation(null);
     setSelectedDream(dream.id);
     if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
@@ -167,6 +169,7 @@ export default function DreamMapScreen() {
       return;
     }
     setSelectedDream(null);
+    setFocusedConstellation(null);
     setMode(next);
     if (hapticsEnabled) void Haptics.selectionAsync();
   };
@@ -187,6 +190,7 @@ export default function DreamMapScreen() {
         waves={universe.value.waves}
         drift={universe.value.drift}
         constellationGroups={constellation?.groups}
+        focusedConstellation={selectedDreamId?null:focusedConstellation}
         dreams={visibleDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
@@ -194,7 +198,7 @@ export default function DreamMapScreen() {
         quality={mapQuality}
         themeKey={mapTheme}
         onSelectDream={selectDream}
-        onClearSelection={() => setSelectedDream(null)}
+        onClearSelection={() => {setFocusedConstellation(null);setSelectedDream(null);}}
         onRendererStatus={updateRendererStatus}
       />
       <View pointerEvents="none" style={styles.headerShade}>
@@ -265,7 +269,7 @@ export default function DreamMapScreen() {
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modeScroller} contentContainerStyle={styles.modeRow}>
           <Pressable accessibilityRole="button" onPress={()=>setStudioOpen(true)} style={styles.atlasButton}><WebSafeIcon name="settings-outline" size={16} color={colours.violetBright}/><Text style={styles.atlasText}>Universe Studio</Text></Pressable>
-          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} onPress={()=>{const d=visibleDreams.find(d=>g.ids.includes(d.id));if(d)selectDream(d);}} style={styles.atlasButton}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length}</Text></Pressable>)}
+          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} accessibilityState={{selected:focusedConstellation===g.key&&!selectedDreamId}} onPress={()=>{setSelectedDream(null);setFocusedConstellation(previous=>previous===g.key?null:g.key);}} style={[styles.atlasButton,focusedConstellation===g.key&&!selectedDreamId&&styles.modeActive]}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length}</Text></Pressable>)}
         </ScrollView>
         {mode === 'timeline' ? (
           <View style={styles.windowRow}>
@@ -328,7 +332,7 @@ export default function DreamMapScreen() {
         ) : visibleDreams.length > 0 && rendererStatus !== 'error' ? (
           <View style={styles.hint} pointerEvents="none">
             <WebSafeIcon name="finger-print-outline" size={16} color={colours.textMuted} />
-            <Text style={styles.hintText}>Drag to orbit · pinch to travel · tap an orb to focus</Text>
+            <Text style={styles.hintText}>{focusedConstellation&&!selectedDreamId?'Tap a dream in this formation, or its label to return.':'Drag to orbit · pinch to travel · tap an orb to focus'}</Text>
           </View>
         ) : null}
       </SafeAreaView>
