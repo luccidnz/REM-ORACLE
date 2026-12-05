@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {livingConstellations,recurringMotifs,constellationFrame,directResonance,compareDreams,archaeology,organicDiscoveries,motifTimelines,describeDreamSpan} from '../.core-build/src/core/map/livingUniverse.js';
+import {parseUniversePreferences,DEFAULT_UNIVERSE} from '../.core-build/src/core/map/universePreferences.js';
+const make=(id,date,symbols=[],themes=[],isLucid=false)=>({id,title:id,dreamDate:date,isLucid,position:{x:0,y:0,z:0},analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:themes.map(label=>({label})),dominantMood:'calm'}});
+const a=make('a','2025-01-01',['water','water'],['change']);
+const b=make('b','2025-04-01',['water'],['change'],true);
+const c=make('c','2025-05-01',['door'],['change']);
+test('motifs count distinct dreams, not mentions; no duplicated or lost constellation nodes',()=>{
+ const ds=[a,b,c];const result=livingConstellations(ds);
+ assert.equal(recurringMotifs(ds).find(g=>g.key==='symbol:water').ids.size,2);
+ assert.equal(new Set(result.dreams.map(d=>d.id)).size,3);
+ assert.equal(result.dreams.length,3);assert.equal(a.position.x,0);
+ assert.equal(result.groups.flatMap(g=>g.ids).length,new Set(result.groups.flatMap(g=>g.ids)).size);
+ assert.ok(result.groups.every(g=>['Crescent','Spiral','Branch','Wave','Crown'].includes(g.form)));
+ assert.ok(result.dreams.every(d=>Object.values(d.position).every(Number.isFinite)));
+ const reverse=livingConstellations([...ds].reverse());
+ for(const d of result.dreams)assert.deepEqual(d.position,reverse.dreams.find(x=>x.id===d.id).position);
+ assert.equal(livingConstellations(ds,0).groups.length,0);
+ assert.equal(livingConstellations([]).dreams.length,0);
+});
+test('constellation camera frames members without exposing unrelated nodes',()=>{
+ const d=[{...a,position:{x:-2,y:0,z:0}},{...b,position:{x:2,y:0,z:0}},{...c,position:{x:90,y:90,z:90}}];
+ assert.deepEqual(constellationFrame(d,['a','b']).target,[0,0,0]);
+ assert.equal(constellationFrame(d,['a','b']).distance,10);
+ assert.equal(constellationFrame(d,['missing']),null);
+});
+test('resonance is direct, bidirectional, finite and clamped',()=>{
+ const scores=directResonance([{fromDreamId:'a',toDreamId:'b',score:.4},{fromDreamId:'c',toDreamId:'a',score:2},{fromDreamId:'a',toDreamId:'a',score:1},{fromDreamId:'b',toDreamId:'d',score:1},{fromDreamId:'a',toDreamId:'e',score:NaN}],'a');
+ assert.deepEqual([...scores],[['b',.4],['c',1]]);
+ assert.equal(directResonance([],null).size,0);
+});
+test('archaeology only compares actual shared motifs across distinct dreams',()=>{
+ const compare=compareDreams(a,b);assert.equal(compare.shared.length,2);assert.equal(compare.daysApart,90);
+ const data=archaeology([c,b,a]);assert.equal(data.oldest.id,'a');assert.equal(data.pairs[0].daysApart,120);
+ assert.ok(data.pairs.every(p=>p.first.id!==p.second.id&&p.shared.length>0));
+ assert.equal(data.earlier.length,2);
+ assert.equal(archaeology([a]).pairs.length,0);assert.equal(archaeology([]).oldest,undefined);
+});
+test('discoveries have real evidence and no invented milestones',()=>{
+ assert.equal(organicDiscoveries([]).length,0);
+ const found=organicDiscoveries([a,b,c]);assert.ok(found.some(x=>x.key==='lucid'));assert.ok(found.some(x=>x.key==='long'));
+ assert.ok(found.every(x=>x.ids.every(id=>['a','b','c'].includes(id))));
+});
+test('preferences tolerate invalid or old storage without losing safe defaults',()=>{
+ assert.deepEqual(parseUniversePreferences('{'),DEFAULT_UNIVERSE);
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'bad',volume:100,waves:false,drift:'bad'})),{...DEFAULT_UNIVERSE,waves:false});
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false,soundscape:'tidal-veil'});
+});
+
+test('large vaults remain bounded, deterministic and retain every dream',()=>{
+ const ds=Array.from({length:1000},(_,i)=>make('large-'+i,'2025-01-01',i<700?['water']:[]));
+ const result=livingConstellations(ds);
+ assert.equal(result.dreams.length,1000);assert.equal(new Set(result.dreams.map(d=>d.id)).size,1000);
+ assert.equal(result.groups[0].ids.length,700);
+ for(const d of result.dreams){assert.ok(Math.abs(d.position.x)<=12);assert.ok(Math.abs(d.position.y)<=12);assert.ok(Math.abs(d.position.z)<=5);}
+ const reverse=livingConstellations([...ds].reverse());const byId=new Map(reverse.dreams.map(d=>[d.id,d.position]));
+ for(const d of result.dreams)assert.deepEqual(d.position,byId.get(d.id));
+ assert.ok(constellationFrame(result.dreams,result.groups[0].ids).distance<=38);
+ assert.equal(livingConstellations(ds,0).groups.length,0);
+});
+
+test('same-day archaeology uses recording order and avoids arbitrary ID order',()=>{
+ const first={...a,id:'z',dreamDate:'2025-02-01',createdAt:'2025-02-01T01:00:00Z'};
+ const second={...b,id:'a',dreamDate:'2025-02-01',createdAt:'2025-02-01T02:00:00Z'};
+ const archive=archaeology([second,first]);assert.equal(archive.oldest.id,'z');assert.equal(archive.pairs[0].first.id,'z');assert.equal(archive.pairs[0].daysApart,0);
+});
+
+test('motif timelines respect the supplied window, deduplicate and order entries',()=>{
+ const timelines=motifTimelines([c,b,a]);
+ const water=timelines.find(t=>t.key==='symbol:water');
+ assert.deepEqual(water.entries.map(d=>d.id),['a','b']);assert.equal(water.daysApart,90);
+ assert.deepEqual(water.moods,['calm']);
+ assert.ok(!motifTimelines([b,c]).some(t=>t.key==='symbol:water'));
+ assert.deepEqual(motifTimelines([a]),[]);
+ assert.equal(describeDreamSpan(0),'Same dream date');
+ assert.equal(describeDreamSpan(1),'1 day apart');
+ assert.equal(describeDreamSpan(null),'Dates unavailable');
+});
+
+test('old studio preferences migrate to the default soundscape; invalid choices and gain are bounded',async()=>{const {ambienceGain}=await import('../.core-build/src/core/map/universePreferences.js');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'bad'})).soundscape,'tidal-veil');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'mist-forest'})).soundscape,'mist-forest');assert.equal(ambienceGain(100),.22);assert.equal(ambienceGain(NaN),0);assert.ok(ambienceGain(.06)<ambienceGain(.28));});

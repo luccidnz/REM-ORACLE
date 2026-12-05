@@ -13,7 +13,7 @@ import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
 import { readNarrative } from './reading.js';
 
-export const ENGINE_VERSION = 'local-oracle-1.2.0';
+export const ENGINE_VERSION = 'local-oracle-1.2.3';
 
 const STOP_WORDS = new Set([
   'the', 'and', 'that', 'with', 'from', 'this', 'then', 'was', 'were', 'have', 'had', 'into', 'like', 'just',
@@ -40,14 +40,26 @@ function countOccurrences(haystack: string, term: string): number {
   return matches?.length ?? 0;
 }
 
+// Only suppress straightforward, nearby negation. This is deliberately not a
+// general language model: ambiguous wording remains a cue, never a diagnosis.
+function emotionEvidence(text:string,term:string):number {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matches=text.matchAll(new RegExp('\\b'+escaped+'\\b','gi'));
+  let raw=0;
+  for(const match of matches){
+    const prefix=text.slice(Math.max(0,(match.index??0)-90),match.index??0).split(/[.!?;,:]|\b(?:but|however|yet|although)\b/i).pop()??'';
+    const negated=/\b(?:not|never|no|without|(?:was|were|is|are|did|do|does|could|would|should|had|have|has)n['’]t)(?:\s+(?:feel|felt|feeling|be|been|being|really|very|quite|particularly|any|longer|actually|at all|even)){0,5}\s*$/i.test(prefix);
+    if(negated)continue;
+    const direct=/\b(?:i\s+(?:felt|feel|was|am|became|grew)|feeling|felt)\s+(?:(?:really|very|so|quite|deeply|extremely|rather|completely|surprisingly)\s+){0,3}$/i.test(prefix);
+    raw+=(term.includes(' ')?1.4:1)*(direct?2:1);
+  }
+  return raw;
+}
 function scoreEmotions(text: string): EmotionScore[] {
-  const normalised = text.toLowerCase();
+  const normalised = text.toLowerCase().replace(/[’]/g,"'");
   const scores = Object.entries(EMOTION_LEXICON).map(([key, terms]) => {
     let raw = 0;
-    for (const term of terms) {
-      const count = countOccurrences(normalised, term);
-      raw += count * (term.includes(' ') ? 1.4 : 1);
-    }
+    for (const term of terms) raw += emotionEvidence(normalised,term);
     return { key: key as EmotionKey, raw };
   });
 
@@ -134,8 +146,8 @@ function dominantMood(emotions: EmotionScore[], themes: DreamTheme[]): DreamMood
   if (score('fear') + score('anger') > 1.15) return 'chaos';
   if (score('grief') > 0.55) return 'grief';
   if (score('power') > 0.62 || theme('agency') > 0.72) return 'power';
-  if (score('calm') + score('love') > 1.0) return 'calm';
-  if (score('awe') + score('joy') > 1.0) return 'luminous';
+  if (score('calm') + score('love') > 1.0 || (score('calm') >= .55 && score('calm') >= score('fear') + score('anger'))) return 'calm';
+  if (score('awe') + score('joy') > 1.0 || Math.max(score('awe'),score('joy')) >= .55) return 'luminous';
   if (theme('shadow') > 0.5 || score('fear') > 0.48) return 'shadow';
   return 'mystery';
 }

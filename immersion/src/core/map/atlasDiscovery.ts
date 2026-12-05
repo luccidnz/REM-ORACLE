@@ -1,6 +1,7 @@
-export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked';
+import { compileDreamQuery, type DreamSearchable } from './dreamSearch.js';
+export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited';
 
-type AtlasDream = {
+type AtlasDream = DreamSearchable & {
   id: string; title: string; content: string; dreamDate: string;
   isPinned: boolean; isFavourite: boolean; isLucid: boolean;
   analysis: { summary: string; symbols: readonly {label: string}[]; themes: readonly {label: string}[] };
@@ -12,18 +13,20 @@ export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId:
   if (!selectedId) return result;
   for (const edge of connections) {
     const other: string | null = edge.fromDreamId === selectedId ? edge.toDreamId : edge.toDreamId === selectedId ? edge.fromDreamId : null;
-    if (other && other !== selectedId) result.set(other, Math.max(result.get(other) ?? 0, edge.score));
+    if (other && other !== selectedId && Number.isFinite(edge.score)) result.set(other, Math.max(result.get(other) ?? 0, Math.max(0,Math.min(1,edge.score))));
   }
   return result;
 }
 
-export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>): T[] {
-  const needle = query.trim().toLowerCase();
-  return dreams.filter(d => {
+export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>,visited:ReadonlySet<string>=new Set()): T[] {
+  const matches=compileDreamQuery(query);
+  return dreams.filter(d=>{
     if (lens === 'kept' && !d.isPinned && !d.isFavourite) return false;
     if (lens === 'lucid' && !d.isLucid) return false;
     if (lens === 'linked' && !linked.has(d.id)) return false;
-    return !needle || [d.title, d.content, d.analysis.summary, ...d.analysis.symbols.map(s => s.label), ...d.analysis.themes.map(t => t.label)].join(' ').toLowerCase().includes(needle);
+    if(lens==='visited'&&!visited.has(d.id))return false;
+    if(lens==='unvisited'&&visited.has(d.id))return false;
+    return matches(d);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
     || b.dreamDate.localeCompare(a.dreamDate) || a.id.localeCompare(b.id));

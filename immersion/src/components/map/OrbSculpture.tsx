@@ -5,11 +5,15 @@ import type { DreamRecord } from '@/core/models';
 import { orbAppearance, orbFamilies } from '@/core/map/orbAppearance';
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
+import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { orbVertex, orbFragment } from './astralMaterials';
 
 interface Props {
   dream: DreamRecord;
   selected: boolean;
+  resonance?: number;
+  resonanceSource?: string|null;
+  material?: UniverseMaterial;
   reduceMotion: boolean;
   quality: EffectiveMapQuality;
   onPress: (dream: DreamRecord) => void;
@@ -17,8 +21,10 @@ interface Props {
 
 // Both Fiber hosts run the same sculpture; only the renderer-bound hook differs.
 export function bindDreamOrb(useFrame: typeof frameHook) {
-  return function DreamOrb({ dream, selected, reduceMotion, quality, onPress }: Props) {
+  return function DreamOrb({ dream, selected, reduceMotion, quality, onPress,resonance=0,resonanceSource=null,material='original' }: Props) {
     const root = useRef<Group>(null);
+    const waveAge=useRef(0);
+    useEffect(()=>{waveAge.current=0;},[resonance,selected,resonanceSource]);
     const body = useRef<Group>(null);
     const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
     const geometry = useMemo(() => createOrbGeometry(shape, quality), [shape, quality]);
@@ -27,7 +33,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
       uAccent: { value: new Color(shape.accent) }, uPhase: { value: shape.phase },
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
-      uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 },
+      uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
     }), [shape]);
     const baseScale = 0.43 + dream.analysis.emotionalIntensity * 0.14 + (dream.isLucid ? 0.035 : 0);
     useFrame(({ camera, clock }, delta) => {
@@ -36,10 +42,14 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uniforms.uTime.value = t;
       uniforms.uFocus.value = selected ? 1 : 0;
       uniforms.uLucid.value = dream.isLucid ? 1 : 0;
+      waveAge.current+=Math.min(delta,.1);
+      const arrival=Math.max(0,Math.min(1,(waveAge.current-.90)*2.1));
+      uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
+      uniforms.uFinish.value=MATERIALS.indexOf(material);
       uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       root.current.quaternion.copy(camera.quaternion);
       root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
-      const scale = baseScale * (selected ? 1.22 : 1);
+      const scale = baseScale * (selected ? 1.22 : 1+resonance*.10);
       const easing = reduceMotion ? 1 : 1 - Math.exp(-delta * 8);
       root.current.scale.setScalar(root.current.scale.x + (scale - root.current.scale.x) * easing);
       body.current.rotation.set(

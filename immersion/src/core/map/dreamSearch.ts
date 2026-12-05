@@ -1,0 +1,38 @@
+import {orbAppearance} from './orbAppearance.js';
+export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
+const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const datePattern=/^\d{4}-\d{2}-\d{2}$/;
+const validDate=(value:string)=>datePattern.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
+export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean{
+ const words=normalize(query.trim()).match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ if(!words.length)return ()=>true;
+ return dream=>{
+ const a=dream.analysis;
+ const symbolWords=a.symbols.flatMap(s=>[s.label,s.canonical??'',...(s.evidence??[])]);
+ const themeWords=a.themes.flatMap(t=>[t.label,t.key??'']);
+ const fields=[dream.title,dream.content,dream.dreamDate,a.summary,...symbolWords,...themeWords,...(a.emotions??[]).map(e=>e.key),a.dominantMood??''].map(normalize);
+ const match=(word:string)=>{
+  const colon=word.indexOf(':');
+  if(colon>0){
+   const key=word.slice(0,colon),value=word.slice(colon+1);
+   if(!value)return false;
+   if(key==='mood')return normalize(a.dominantMood??'')===value||(a.emotions??[]).some(e=>normalize(e.key)===value);
+   if(key==='form')return orbAppearance(dream.id).family===value;
+   if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
+   if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
+   if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
+   if(key==='theme')return themeWords.some(t=>normalize(t).includes(value));
+   if(key==='before')return validDate(value)&&dream.dreamDate<value;
+   if(key==='after')return validDate(value)&&dream.dreamDate>value;
+   if(key==='date')return /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)&&dream.dreamDate.startsWith(value);
+  }
+  return fields.some(field=>field.includes(word));
+ };
+ return words.every(raw=>{
+  const excluded=raw.startsWith('-')&&raw.length>1;
+  const word=(excluded?raw.slice(1):raw).replace(/"/g,'');
+  return word?excluded?!match(word):match(word):true;
+ });
+ };
+}
+export function matchesDreamQuery(dream:DreamSearchable,query:string){return compileDreamQuery(query)(dream);}

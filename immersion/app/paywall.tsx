@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef,useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -14,7 +14,7 @@ import { OracleAlert } from '@/services/ui/OracleAlert';
 
 const features = [
   ['planet-outline', 'An unlimited journal', 'Keep recording beyond the free vault’s 18 dreams.'],
-  ['git-network-outline', 'Deeper pattern linking', 'Trace returning symbols and emotions across your full history.'],
+  ['git-network-outline', 'Deeper pattern linking', 'Trace recurring motifs and archaeology comparisons across your full history.'],
   ['time-outline', 'Timeline travel', 'Explore your orbs through different windows of time.'],
   ['sparkles-outline', 'Three more atmospheres', 'Enter Aurora Temple, Black Mirror and Ember Gate.'],
   ['shield-checkmark-outline', 'Portable vault', 'Export a local JSON backup of your dreams and analysis.'],
@@ -24,14 +24,16 @@ const features = [
 export default function PaywallScreen() {
   const [selected, setSelected] = useState<'yearly' | 'monthly'>('yearly');
   const [loading, setLoading] = useState(false);
+  const purchaseLock=useRef(false);
   const update = useSettingsStore((state) => state.update);
 
   const purchase = async () => {
+    if(purchaseLock.current)return;
     if (!TESTER_TOOLS_ENABLED) {
       OracleAlert.alert('Store setup required', 'The interface and entitlement boundary are ready. Live purchase activation requires the final Play Console/App Store product IDs and signed receipt verification before release.');
       return;
     }
-    setLoading(true);
+    purchaseLock.current=true;setLoading(true);
     try {
       const billing = new DevelopmentBillingProvider();
       await billing.initialise();
@@ -41,7 +43,7 @@ export default function PaywallScreen() {
     } catch (error) {
       OracleAlert.alert('Unlock unavailable', error instanceof Error ? error.message : 'Your Pro entitlement could not be saved.');
     } finally {
-      setLoading(false);
+      purchaseLock.current=false;setLoading(false);
     }
   };
 

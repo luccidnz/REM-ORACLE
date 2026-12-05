@@ -26,6 +26,8 @@ export const orbFragment = `
   uniform float uFocus;
   uniform float uFamily;
   uniform float uKept;
+  uniform float uResonance;
+  uniform float uFinish;
   void main() {
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
@@ -45,7 +47,7 @@ export const orbFragment = `
       glint = pow(max(0.0,textureSignal),5.0)*.35;
     } else if (uFamily < 1.5) {
       // Helix: braided conductive fibres with opposing channels.
-      float braid = sin(t*57.0+w*14.0+uPhase)*sin(t*57.0-w*14.0-uPhase);
+      float braid = sin(t*24.0+w*12.0+uPhase)*sin(t*31.0-w*10.0-uPhase);
       textureSignal = .5+.5*braid;
       accentMix = .22+.28*smoothstep(-.4,.4,sin(t*16.0+w*7.0));
       glint = pow(max(0.0,textureSignal),8.0)*.64;
@@ -70,20 +72,59 @@ export const orbFragment = `
       accentMix = .30+.31*sin(t*10.0-w*5.0+uPhase);
       glint = pow(max(0.0,textureSignal),3.0)*.36;
     }
+    // Distinguish material response as well as surface patterns. Calyx is dense
+    // opal, rift is dark mineral, veil is diffuse, helix is conductive, drift is ink.
     float light = .20 + .55*face + .28*textureSignal*face + .06*grain;
+    float familyRim=1.0;
+    if(uFamily<.5){light=.29+.40*face+.19*textureSignal;familyRim=.75;}
+    else if(uFamily<1.5){light=.14+.42*face+.36*textureSignal*face;familyRim=.85;}
+    else if(uFamily<2.5){light=.32+.42*face+.19*textureSignal;familyRim=.56;}
+    else if(uFamily<3.5){light=.07+.30*face+.25*textureSignal;familyRim=.64;}
+    else{light=.18+.46*face+.20*textureSignal;familyRim=.58;}
     vec3 colour = mix(uBody, uAccent, clamp(accentMix+.08*mod(vSheet,2.0),0.0,.8)) * light;
-    colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face);
+    // Family-specific optical behaviour in linear colour space. Keep the
+    // bright ID hue as a recognisable trace, not a universal metallic coating.
+    float glintWeight=uFamily<.5?.34:uFamily<1.5?.62:uFamily<2.5?.26:uFamily<3.5?.46:.18;
+    colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face)*glintWeight;
     float edge = smoothstep(.74,1.0,abs(w));
     float seam = 1.0-smoothstep(.015,.19,abs(w));
     float window = sin(t*3.14159);
     float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
-    colour += uRim*edge*(.27+.38*face);
-    colour += filament*seam*(.34+.50*window*pulse+.38*uFocus);
+    colour += mix(uBody,uRim,.58)*edge*(.12+.23*face)*familyRim;
+    colour += filament*seam*(.13+.22*window*pulse+.28*uFocus)*familyRim;
+    if(uFamily<.5){
+      // Interference: an airy surface with irregular translucent-looking bands.
+      float interference=.5+.5*sin(t*12.0-w*7.0+uPhase);
+      float haze=smoothstep(.22,.85,textureSignal);
+      colour=mix(colour*.58,colour+mix(uAccent,uRim,interference)*.20,haze);
+    }else if(uFamily<1.5){
+      // Conductive filaments in an almost black braided substrate.
+      float filigree=pow(textureSignal,4.0);
+      colour=colour*.47+mix(uBody,uRim,.35)*filigree*.23;
+    }else if(uFamily<2.5){
+      // Dense cloudy opal: satin interior, veins rather than polished foil.
+      float strata=.5+.5*sin(t*16.0+w*4.0+2.0*sin(t*8.0+vSheet));
+      colour=mix(colour*.66,uBody*.50+uAccent*.11,strata*.55)+uAccent*textureSignal*.07;
+    }else if(uFamily<3.5){
+      // Broken dark stone with fine discontinuous luminous faults.
+      colour=colour*.65+mix(uBody,uRim,.38)*glint*.24;
+    }else{
+      // Ink drift: flowing dark pools and isolated suspended pigment.
+      float pool=smoothstep(.27,.78,textureSignal);
+      float pigment=pow(max(0.0,.5+.5*sin(t*38.0-w*9.0+2.0*sin(t*12.0+w*6.0))),7.0);
+      vec3 ink=mix(uBody*.045,uBody*.48+uAccent*.11,pool);
+      colour=mix(colour,ink,.78*(1.0-edge))+uRim*pigment*.095*(1.0-edge);
+    }
     // Saved favourites and pins gain fine, warm edge markings, independent of colour.
     float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
-    colour += uRim*uFocus*(.12+.17*edge);
+    colour += uRim*uFocus*(.045+.15*edge);
+    // Finish changes light response, never the stable ID-derived palette.
+    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),9.0)*(.08+.19*glint);
+    else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
+    else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
+    colour += uRim*uResonance*(.22+.25*edge+.14*seam);
     gl_FragColor = vec4(colour,1.0);
     #include <colorspace_fragment>
   }

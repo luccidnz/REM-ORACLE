@@ -1,0 +1,155 @@
+import { hashString } from '../../utils/hash.js';
+
+type Motif = { key: string; label: string };
+type DreamLike = {
+  id: string; title: string; dreamDate: string; createdAt?:string; isLucid: boolean;
+  position: {x:number;y:number;z:number};
+  analysis: {symbols: readonly {canonical:string;label:string}[]; themes: readonly {label:string}[]; dominantMood:string};
+};
+type EdgeLike = {fromDreamId:string;toDreamId:string;score:number};
+
+export function motifs(dream: DreamLike): Motif[] {
+  const values = [
+    ...dream.analysis.symbols.map(s=>({key:'symbol:'+s.canonical,label:s.label})),
+    ...dream.analysis.themes.map(t=>({key:'theme:'+t.label.trim().toLowerCase(),label:t.label})),
+  ].filter(m=>m.label.trim());
+  return [...new Map(values.map(m=>[m.key,m])).values()];
+}
+export function recurringMotifs(dreams: readonly DreamLike[]) {
+  const groups = new Map<string,{key:string;label:string;ids:Set<string>}>();
+  for(const d of dreams) for(const m of motifs(d)) {
+    const group = groups.get(m.key) ?? {...m,ids:new Set<string>()};
+    group.ids.add(d.id); groups.set(m.key,group);
+  }
+  return [...groups.values()].filter(g=>g.ids.size>=2).sort((a,b)=>b.ids.size-a.ids.size||a.key.localeCompare(b.key));
+}
+
+// Greedily assign each dream to one recurring motif; never duplicate or hide a dream.
+// Unassigned dreams remain in the independent outer field.
+export const constellationForms=['Crescent','Spiral','Branch','Wave','Crown'] as const;
+export type ConstellationForm=typeof constellationForms[number];
+export function constellationForm(key:string):ConstellationForm{return constellationForms[hashString(key)%constellationForms.length]!;}
+export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
+  const claimed=new Set<string>();
+  const groupLimit=Number.isFinite(maxGroups)?Math.max(0,Math.min(8,Math.floor(maxGroups))):8;
+  const groups: {key:string;label:string;ids:string[];form:ConstellationForm}[]=[];
+  for(const m of recurringMotifs(dreams)) {
+    if(groups.length>=groupLimit) break;
+    const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
+    if(ids.length<2) continue;
+    ids.forEach(id=>claimed.add(id));
+    groups.push({key:m.key,label:m.label,ids,form:constellationForm(m.key)});
+  }
+  groups.sort((a,b)=>a.key.localeCompare(b.key));
+  const positions=new Map<string,DreamLike['position']>();
+  const orbit=groups.length<=1?0:Math.min(5.8,2.4+groups.length*.48);
+  groups.forEach((g,i)=>{
+    const centreAngle=2*Math.PI*i/Math.max(1,groups.length);
+    const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.70;
+    const phase=(hashString(g.key)%360)*Math.PI/180;
+    // Give each motif a deterministic silhouette, with additional depth layers for large groups.
+    const perLayer=12;
+    const layerCount=Math.ceil(g.ids.length/perLayer);
+    const layerStep=Math.min(.85,9/Math.max(1,layerCount-1));
+    g.ids.forEach((id,j)=>{
+      const layer=Math.floor(j/perLayer),k=j%perLayer;
+      const count=Math.min(perLayer,g.ids.length-layer*perLayer);
+      const u=count<=1?.5:k/(count-1);
+      let x=0,y=0;
+      const a=u*Math.PI*1.55-.775*Math.PI;
+      switch(g.form){
+        case 'Crescent': x=Math.cos(a)*1.42-.42;y=Math.sin(a)*1.42;break;
+        case 'Spiral': {const r=.3+1.25*u;const t=u*Math.PI*2.3;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+        case 'Branch': x=(k===0?0:(k%2?1:-1))*(.35+u*.95);y=(u-.5)*2.5;break;
+        case 'Wave': x=(u-.5)*2.8;y=.75*Math.sin(u*Math.PI*2);break;
+        case 'Crown': {const t=2*Math.PI*k/Math.max(2,count);const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+      }
+      const scale=1+Math.min(layer,4)*.12;
+      const layerAngle=phase+layer*.19;
+      const rotatedX=(x*Math.cos(layerAngle)-y*Math.sin(layerAngle))*scale;
+      const rotatedY=(x*Math.sin(layerAngle)+y*Math.cos(layerAngle))*scale;
+      const depth=(layer-(layerCount-1)/2)*layerStep;
+      positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:depth+((hashString(id)%101)/100-.5)*.55});
+    });
+  });
+  dreams.filter(d=>!claimed.has(d.id)).slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((d,i)=>{
+    const a=i*2.399963229728653;
+    const r=groups.length?7.0+Math.min(3.5,.22*Math.sqrt(i)):Math.min(10,.9+.8*Math.sqrt(i));
+    const depth=(i%11-5)*.48+((hashString(d.id)%101)/100-.5)*.6;
+    positions.set(d.id,{x:Math.cos(a)*r,y:Math.sin(a)*r*.72,z:depth});
+  });
+  return {groups,dreams:dreams.map(d=>({...d,position:positions.get(d.id)??d.position}))};
+}
+export function constellationFrame(dreams:readonly DreamLike[],ids:readonly string[]){
+  const permitted=new Set(ids),members=dreams.filter(d=>permitted.has(d.id));
+  if(!members.length)return null;
+  const target:[number,number,number]=[0,0,0];
+  for(const d of members){target[0]+=d.position.x;target[1]+=d.position.y;target[2]+=d.position.z;}
+  target[0]/=members.length;target[1]/=members.length;target[2]/=members.length;
+  const radius=members.reduce((r,d)=>Math.max(r,Math.hypot(d.position.x-target[0],d.position.y-target[1],d.position.z-target[2])),0);
+  return {target,distance:Math.max(6,Math.min(38,radius*3.5+3))};
+}
+export function directResonance(edges:readonly EdgeLike[], selected:string|null) {
+  const scores=new Map<string,number>();
+  if(!selected)return scores;
+  for(const e of edges){
+    const other: string | null = e.fromDreamId===selected?e.toDreamId:e.toDreamId===selected?e.fromDreamId:null;
+    if(!other||other===selected||!Number.isFinite(e.score))continue;
+    scores.set(other,Math.max(scores.get(other)??0,Math.max(0,Math.min(1,e.score))));
+  }
+  return scores;
+}
+export function compareDreams(a:DreamLike,b:DreamLike) {
+  const am=motifs(a),bm=motifs(b),ak=new Set(am.map(m=>m.key)),bk=new Set(bm.map(m=>m.key));
+  return {shared:am.filter(m=>bk.has(m.key)),onlyA:am.filter(m=>!bk.has(m.key)),onlyB:bm.filter(m=>!ak.has(m.key)),
+    daysApart:Math.abs(Date.parse(a.dreamDate)-Date.parse(b.dreamDate))/86400000};
+}
+export function chronology(a:DreamLike,b:DreamLike){return a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
+// Chronological evidence, not a spiritual or psychological diagnosis. Scope is
+// exactly the supplied insight window, including when membership is restricted.
+export function motifTimelines<T extends DreamLike>(dreams:readonly T[]){
+ const lookup=new Map(dreams.map(d=>[d.id,d]));
+ return recurringMotifs(dreams).map(group=>{
+  const entries=[...group.ids].map(id=>lookup.get(id)).filter((d):d is T=>d!==undefined).sort(chronology);
+  const first=entries[0]!,last=entries[entries.length-1]!;
+  const span=compareDreams(first,last).daysApart;
+  const moods=[...new Set(entries.map(d=>d.analysis.dominantMood))];
+  return {key:group.key,label:group.label,entries,daysApart:Number.isFinite(span)?span:null,moods};
+ });
+}
+export function describeDreamSpan(days:number|null){
+ if(days===null||!Number.isFinite(days))return 'Dates unavailable';
+ if(days===0)return 'Same dream date';
+ return Math.round(days)+' '+(Math.round(days)===1?'day':'days')+' apart';
+}
+export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
+  const sorted=dreams.slice().sort(chronology);
+  const byId=new Map(sorted.map(d=>[d.id,d]));
+  const order=new Map(sorted.map((d,i)=>[d.id,i]));
+  const oldest=sorted[0];
+  const candidates=new Map<string,{first:T;second:T;shared:Motif[];daysApart:number}>();
+  for(const g of recurringMotifs(sorted)){
+    const ids=[...g.ids].sort((a,b)=>(order.get(a)??0)-(order.get(b)??0));
+    const first=byId.get(ids[0]!),second=byId.get(ids[ids.length-1]!);
+    if(!first||!second||first.id===second.id)continue;
+    const comparison=compareDreams(first,second);
+    if(!Number.isFinite(comparison.daysApart))continue;
+    const key=JSON.stringify([first.id,second.id]);
+    candidates.set(key,{first,second,shared:comparison.shared,daysApart:comparison.daysApart});
+  }
+  return {oldest,earlier:sorted.slice(0,Math.max(1,Math.ceil(sorted.length/2))),pairs:[...candidates.values()].sort((a,b)=>b.daysApart-a.daysApart||b.shared.length-a.shared.length||a.first.id.localeCompare(b.first.id)).slice(0,12)};
+}
+export function organicDiscoveries(dreams:readonly DreamLike[]) {
+  const found=recurringMotifs(dreams);
+  const items:{key:string;title:string;body:string;ids:string[]}[]=[];
+  if(dreams.length) {
+    const first=dreams.slice().sort(chronology)[0]!;
+    items.push({key:'first',title:'First light',body:'The earliest recorded dream in this view.',ids:[first.id]});
+  }
+  const lucid=dreams.filter(d=>d.isLucid);
+  if(lucid.length)items.push({key:'lucid',title:'Awareness within',body:'Dreams you marked as lucid.',ids:lucid.map(d=>d.id)});
+  for(const g of found.slice(0,6))items.push({key:g.key,title:g.label+' returns',body:'A recorded motif across '+g.ids.size+' distinct dreams.',ids:[...g.ids]});
+  const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
+  if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
+  return items;
+}

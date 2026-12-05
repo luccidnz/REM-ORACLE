@@ -28,3 +28,13 @@ test('each membrane has tapered ends and a raised centre ridge', async () => {
     }
   }
 });
+
+test('family-specific surfaces remain bounded, finite and deterministic',async()=>{
+ const {sampleOrbStrip,orbStripCount}=await import('../.core-build/src/core/map/orbForm.js');
+ for(let id=0;id<100;id++){
+  const a=orbAppearance('geometry-'+id);
+  for(let j=0;j<orbStripCount(a);j++)for(let i=0;i<=16;i++)for(const w of [-1,-.5,0,.5,1]){
+   const point=sampleOrbStrip(a,j,i/16,w);assert.ok(point.every(Number.isFinite));assert.ok(point.every(x=>Math.abs(x)<3));assert.deepEqual(point,sampleOrbStrip(a,j,i/16,w));
+  }
+ }
+});

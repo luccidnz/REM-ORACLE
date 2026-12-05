@@ -13,7 +13,7 @@ interface ScreenProps extends PropsWithChildren {
 }
 
 export function Screen({ children, scroll = true, header, contentStyle }: ScreenProps) {
-  const theme = useSettingsStore((s) => MAP_THEMES[s.tier === 'pro' ? s.mapTheme : 'oracle']);
+  const theme = useSettingsStore((s) => MAP_THEMES[s.mapTheme] && (s.tier === 'pro' || !MAP_THEMES[s.mapTheme].premium) ? MAP_THEMES[s.mapTheme] : MAP_THEMES.oracle);
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>

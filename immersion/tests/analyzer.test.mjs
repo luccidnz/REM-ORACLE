@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.0');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.3');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -127,4 +127,38 @@ test('a long entry has a bounded summary with only brief quotations', () => {
   const { summary } = analyseDream({ ...dream, content });
   assert.ok(summary.split(/\s+/).length < content.split(/\s+/).length / 2);
   assert.ok([...summary.matchAll(/“([^”]*)”/g)].every(m => m[1].split(/\s+/).length <= 12));
+});
+
+test('explicit peaceful feeling is recognised without requiring repeated words',()=>{
+ const r=analyseDream({...dream,content:'I walked beside the ocean and felt peaceful as I watched the waves.'});
+ assert.equal(r.dominantMood,'calm');assert.ok(r.emotions.some(e=>e.key==='calm'));assert.ok(r.symbols.some(s=>s.canonical==='water'&&s.evidence.includes('waves')));
+});
+test('straightforward negation does not fabricate fear or sadness',()=>{
+ const r=analyseDream({...dream,content:"I was not afraid. I wasn't really scared and I never felt sad. I felt relieved."});
+ assert.ok(!r.emotions.some(e=>e.key==='fear'||e.key==='grief'));assert.ok(r.emotions.some(e=>e.key==='calm'));
+ const contrast=analyseDream({...dream,content:'I was not afraid at first, but then I felt terrified.'});assert.ok(contrast.emotions.some(e=>e.key==='fear'));
+});
+
+test('explicit emotional changes are grounded in the order of first-person descriptions',()=>{
+ const r=analyseDream({...dream,content:'I felt terrified as I crossed a bridge. I reached the riverbank and I felt relieved.'});
+ assert.match(r.interpretation,/terrified[\s\S]*later[\s\S]*relieved/);
+ assert.ok(r.reflectionPrompts.some(p=>p.includes('terrified')&&p.includes('relieved')));
+ const n=analyseDream({...dream,content:'She felt terrified. I felt relieved. I felt not afraid.'});
+ assert.doesNotMatch(n.interpretation,/explicitly describe feeling/);
+});
+test('shared symbol themes are presented as possibilities rather than fixed meaning',()=>{
+ const r=analyseDream({...dream,content:'I crossed a bridge and opened a door.'});
+ assert.match(r.interpretation,/both[\s\S]*bridge[\s\S]*door|both[\s\S]*door[\s\S]*bridge/i);
+ assert.match(r.interpretation,/own associations/);
+});
+
+test('adjacent feeling clauses do not swallow the next first-person cue',async()=>{
+ const {explicitFeelingShift}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.deepEqual(explicitFeelingShift('I felt calm then I felt afraid'),{from:'calm',to:'afraid'});
+ assert.equal(explicitFeelingShift('I felt calm then I felt very calm'),null);
+});
+
+test('agency reflection is anchored to an explicitly described choice or limitation',()=>{
+ const r=analyseDream({...dream,content:'I stood near a bridge. I chose to cross the river. I watched the water.'});assert.match(r.interpretation,/chose to cross the river/);assert.ok(r.reflectionPrompts.some(p=>p.includes('options seemed available')));
+ const n=analyseDream({...dream,content:'She chose to cross the river. I stood beside a tree.'});assert.doesNotMatch(n.interpretation,/specific moment to revisit through the lens of choice/);
 });

@@ -2,10 +2,10 @@ import type { DreamMood, EmotionKey } from '../models.js';
 
 export const EMOTION_LEXICON: Record<EmotionKey, readonly string[]> = {
   awe: ['awe', 'vast', 'immense', 'sacred', 'holy', 'numinous', 'overwhelming', 'majestic', 'radiant'],
-  calm: ['calm', 'peace', 'quiet', 'still', 'gentle', 'safe', 'relief', 'soft', 'serene', 'rest'],
-  fear: ['fear', 'afraid', 'scared', 'frightened', 'terrified', 'anxious', 'terror', 'panic', 'chased', 'threat', 'danger', 'nightmare', 'trapped'],
-  joy: ['joy', 'happy', 'laugh', 'celebrate', 'delight', 'playful', 'excited', 'smile', 'free'],
-  grief: ['grief', 'sad', 'cry', 'loss', 'dead', 'funeral', 'missing', 'gone', 'mourning', 'alone'],
+  calm: ['calm', 'peace', 'peaceful', 'quiet', 'still', 'gentle', 'safe', 'relief', 'relieved', 'relaxed', 'at ease', 'soft', 'serene', 'rest'],
+  fear: ['fear', 'fearful', 'afraid', 'scared', 'frightened', 'terrified', 'anxiety', 'anxious', 'terror', 'panic', 'chased', 'threat', 'danger', 'nightmare', 'trapped'],
+  joy: ['joy', 'joyful', 'happy', 'happiness', 'laugh', 'laughed', 'laughing', 'celebrate', 'delight', 'delighted', 'playful', 'excited', 'smile', 'free'],
+  grief: ['grief', 'sad', 'sadness', 'cry', 'crying', 'cried', 'loss', 'dead', 'funeral', 'missing', 'gone', 'mourning', 'alone'],
   anger: ['anger', 'angry', 'rage', 'furious', 'fight', 'violent', 'betrayal', 'shout', 'attack'],
   confusion: ['confused', 'bewildered', 'disoriented', 'lost', 'maze', 'unclear', 'strange', 'impossible', 'forgot', 'blur', 'uncertain'],
   longing: ['longing', 'yearn', 'searching', 'waiting', 'distance', 'return', 'home', 'miss', 'almost'],
@@ -23,7 +23,7 @@ export interface SymbolRule {
 }
 
 export const SYMBOL_RULES: readonly SymbolRule[] = [
-  { canonical: 'water', label: 'Water', terms: ['water', 'river', 'ocean', 'sea', 'lake', 'rain', 'flood', 'wave'], themes: ['emotion', 'unconscious'] },
+  { canonical: 'water', label: 'Water', terms: ['water', 'river', 'ocean', 'sea', 'lake', 'rain', 'flood', 'wave', 'waves'], themes: ['emotion', 'unconscious'] },
   { canonical: 'bridge', label: 'Bridge', terms: ['bridge', 'crossing', 'walkway'], themes: ['transition', 'threshold'] },
   { canonical: 'door', label: 'Door or Portal', terms: ['door', 'portal', 'gate', 'threshold', 'entrance'], themes: ['threshold', 'choice'] },
   { canonical: 'house', label: 'House', terms: ['house', 'home', 'room', 'hallway', 'basement', 'attic'], themes: ['self', 'memory'] },

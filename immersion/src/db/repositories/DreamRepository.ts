@@ -73,7 +73,7 @@ async function deleteLocalAudio(uri: string | null | undefined): Promise<void> {
   }
 }
 
-async function writeGraph(db: SQLiteDatabase, dreams: DreamRecord[]): Promise<void> {
+async function writeGraph(db: SQLiteDatabase, dreams: DreamRecord[]): Promise<DreamRecord[]> {
   const laidOut = layoutDreams(dreams);
   const updatedDreams = dreams.map((dream) => ({ ...dream, position: laidOut.get(dream.id) ?? dream.position }));
   const connections = buildConnections(updatedDreams, { threshold: 0.22, maxPerNode: 6 });
@@ -99,10 +99,22 @@ async function writeGraph(db: SQLiteDatabase, dreams: DreamRecord[]): Promise<vo
       ],
     );
   }
+  return updatedDreams;
 }
 
-function persistGraph(db: SQLiteDatabase, dreams: DreamRecord[]): Promise<void> {
-  return db.withTransactionAsync(() => writeGraph(db, dreams));
+// Serialize repository operations on the same database. Expo web does not support
+// exclusive transactions, so no other repository operation should join a write.
+const operationTails = new WeakMap<SQLiteDatabase, Promise<void>>();
+function serialOperation<T>(db: SQLiteDatabase, task:()=>Promise<T>):Promise<T>{
+  const before=operationTails.get(db)??Promise.resolve();
+  const run=before.then(task);
+  const tail=run.then(()=>undefined,()=>undefined);
+  operationTails.set(db,tail);
+  void tail.then(()=>{if(operationTails.get(db)===tail)operationTails.delete(db);});
+  return run;
+}
+async function readDreams(db:SQLiteDatabase):Promise<DreamRecord[]>{
+  return (await db.getAllAsync<DreamRow>('SELECT * FROM dreams ORDER BY dream_date DESC, created_at DESC')).map(rowToDream);
 }
 
 // All vault entry points share this promise, including the parallel initial
@@ -141,20 +153,17 @@ async function getReadyDatabase(): Promise<SQLiteDatabase> {
 export const DreamRepository = {
   async list(): Promise<DreamRecord[]> {
     const db = await getReadyDatabase();
-    const rows = await db.getAllAsync<DreamRow>('SELECT * FROM dreams ORDER BY dream_date DESC, created_at DESC');
-    return rows.map(rowToDream);
+    return serialOperation(db,()=>readDreams(db));
   },
 
   async get(id: string): Promise<DreamRecord | null> {
     const db = await getReadyDatabase();
-    const row = await db.getFirstAsync<DreamRow>('SELECT * FROM dreams WHERE id = ?', [id]);
-    return row ? rowToDream(row) : null;
+    return serialOperation(db,async()=>{const row = await db.getFirstAsync<DreamRow>('SELECT * FROM dreams WHERE id = ?', [id]);return row ? rowToDream(row) : null;});
   },
 
   async listConnections(): Promise<DreamConnection[]> {
     const db = await getReadyDatabase();
-    const rows = await db.getAllAsync<ConnectionRow>('SELECT * FROM dream_connections ORDER BY score DESC');
-    return rows.map(rowToConnection);
+    return serialOperation(db,async()=>{const rows = await db.getAllAsync<ConnectionRow>('SELECT * FROM dream_connections ORDER BY score DESC');return rows.map(rowToConnection);});
   },
 
   async create(draft: DreamDraft): Promise<DreamRecord> {
@@ -177,6 +186,9 @@ export const DreamRepository = {
       isFavourite: false,
     };
 
+    return serialOperation(db,async()=>{
+    let saved=dream;
+    await db.withTransactionAsync(async()=>{
     await db.runAsync(
       `INSERT INTO dreams(
         id, title, content, dream_date, created_at, updated_at, is_lucid, audio_uri,
@@ -198,28 +210,42 @@ export const DreamRepository = {
         dream.clusterId,
       ],
     );
-    const dreams = await this.list();
-    await persistGraph(db, dreams);
-    return (await this.get(id)) ?? dream;
+    const laidOut=await writeGraph(db,await readDreams(db));
+    saved=laidOut.find(item=>item.id===id)??dream;
+    });
+    return saved;
+    });
   },
 
   async updateFlags(id: string, patch: { isPinned?: boolean; isFavourite?: boolean }): Promise<void> {
     const db = await getReadyDatabase();
-    if (patch.isPinned !== undefined) await db.runAsync('UPDATE dreams SET is_pinned = ?, updated_at = ? WHERE id = ?', [patch.isPinned ? 1 : 0, new Date().toISOString(), id]);
-    if (patch.isFavourite !== undefined) await db.runAsync('UPDATE dreams SET is_favourite = ?, updated_at = ? WHERE id = ?', [patch.isFavourite ? 1 : 0, new Date().toISOString(), id]);
+    if(patch.isPinned===undefined&&patch.isFavourite===undefined)return;
+    await serialOperation(db,async()=>{
+      await db.runAsync('UPDATE dreams SET is_pinned=COALESCE(?,is_pinned), is_favourite=COALESCE(?,is_favourite), updated_at=? WHERE id=?',[patch.isPinned===undefined?null:Number(patch.isPinned),patch.isFavourite===undefined?null:Number(patch.isFavourite),new Date().toISOString(),id]);
+    });
   },
 
   async remove(id: string): Promise<void> {
     const db = await getReadyDatabase();
-    const existing = await this.get(id);
-    await db.runAsync('DELETE FROM dreams WHERE id = ?', [id]);
-    await persistGraph(db, await this.list());
-    await deleteLocalAudio(existing?.audioUri);
+    await serialOperation(db,async()=>{
+      const row=await db.getFirstAsync<DreamRow>('SELECT * FROM dreams WHERE id = ?',[id]);
+      if(!row)return;
+      let retained=false;
+      await db.withTransactionAsync(async()=>{
+        await db.runAsync('DELETE FROM dream_connections WHERE from_dream_id=? OR to_dream_id=?',[id,id]);
+        await db.runAsync('DELETE FROM dreams WHERE id = ?', [id]);
+        const remaining=await readDreams(db);
+        retained=Boolean(row.audio_uri&&remaining.some(d=>d.audioUri===row.audio_uri));
+        await writeGraph(db,remaining);
+      });
+      if(!retained)await deleteLocalAudio(row.audio_uri);
+    });
   },
 
   async replaceAll(records: DreamRecord[]): Promise<void> {
     const db = await getReadyDatabase();
-    const existing = await this.list();
+    await serialOperation(db,async()=>{
+    const existing = await readDreams(db);
     const dreams = records.map(refreshSavedReading);
     await db.withTransactionAsync(async () => {
       await db.runAsync('DELETE FROM dream_connections');
@@ -242,5 +268,6 @@ export const DreamRepository = {
     });
     const retainedAudio = new Set(dreams.map((dream) => dream.audioUri).filter((uri): uri is string => Boolean(uri)));
     await Promise.all(existing.filter((dream) => dream.audioUri && !retainedAudio.has(dream.audioUri)).map((dream) => deleteLocalAudio(dream.audioUri)));
+    });
   },
 };
