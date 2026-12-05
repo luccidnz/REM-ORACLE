@@ -12,6 +12,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { DreamPortal } from '@/components/map/DreamPortal';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
+import { appendTrail, previousTrailDream, unseenNeighbour } from '@/core/map/explorationTrail';
 import { selectMapDreams,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance,livingConstellations } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
@@ -64,6 +65,7 @@ export default function DreamMapScreen() {
   const [atlasConnected,setAtlasConnected]=useState(false);
   const [controlsExpanded,setControlsExpanded]=useState(false);
   const [quiet,setQuiet]=useState(false);
+  const [trail,setTrail]=useState<string[]>([]);
   const [cameraCommand,setCameraCommand]=useState<CameraCommand|null>(null);
   const command=(kind:CameraCommand['kind'])=>setCameraCommand(previous=>({kind,sequence:(previous?.sequence??0)+1}));
   const {height}=useWindowDimensions();
@@ -116,6 +118,11 @@ export default function DreamMapScreen() {
   const selectedDream = useMemo(() => visibleDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, visibleDreams]);
   useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);
   const selectedNeighbours=useMemo(()=>{const scores=directResonance(visibleConnections,selectedDreamId);return visibleDreams.filter(d=>scores.has(d.id)).sort((a,b)=>(scores.get(b.id)??0)-(scores.get(a.id)??0)||a.id.localeCompare(b.id));},[visibleConnections,selectedDreamId,visibleDreams]);
+  const dreamLookup=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
+  const previousDream=previousTrailDream(trail,selectedDreamId,visibleIds);
+  const nextEcho=unseenNeighbour(selectedNeighbours,trail,selectedDreamId);
+  useEffect(()=>{if(selectedDreamId&&visibleIds.has(selectedDreamId))setTrail(old=>appendTrail(old,selectedDreamId));},[selectedDreamId,visibleIds]);
+  useEffect(()=>setTrail(old=>old.filter(id=>dreamLookup.has(id))),[dreamLookup]);
   const selectedConnectionCount = useMemo(() => selectedDream
     ? visibleConnections.filter((connection) => connection.fromDreamId === selectedDream.id || connection.toDreamId === selectedDream.id).length
     : 0, [selectedDream, visibleConnections]);
@@ -168,6 +175,7 @@ export default function DreamMapScreen() {
     }
     setSelectedDream(null);
     setFocusedConstellation(null);
+    setTrail([]);
     setMode(next);
     if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
   };
@@ -329,7 +337,8 @@ export default function DreamMapScreen() {
                   ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
                   : selectedDream.analysis.summary}</Text>
             </Pressable>
-            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>selectDream(selectedNeighbours[0]!)} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow strongest echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>All echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>All echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
             </View>
             <View style={styles.focusActions}>
               <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
@@ -343,9 +352,9 @@ export default function DreamMapScreen() {
           </View>
         ) : null}
       </SafeAreaView>
-      {studioOpen?<UniverseStudio value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
+      {studioOpen?<UniverseStudio previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
-      {atlasOpen ? <DreamAtlasPicker initialLens={atlasConnected?'linked':'all'} dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
+      {atlasOpen ? <DreamAtlasPicker visitedIds={trail} initialLens={atlasConnected?'linked':'all'} dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </View>
   );
 }

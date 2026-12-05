@@ -10,18 +10,19 @@ import { colours, typography } from '@/theme/tokens';
 import { atlasLinkedScores, filterAtlasDreams, rediscoverDream, type AtlasLens as Lens } from '@/core/map/atlasDiscovery';
 const lenses: { key: Lens; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'kept', label: 'Saved' },
-  { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' },
+  { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' }, {key:'visited',label:'This journey'},
 ];
 const familyNames = { veil: 'Interference veil', helix: 'Braided helix', calyx: 'Mineral calyx', rift: 'Fractured rift', drift: 'Ink drift' };
 
-export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose,initialLens='all' }: {
-  dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null; initialLens?:Lens;
+export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose,initialLens='all',visitedIds=[] }: {
+  dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null; initialLens?:Lens;visitedIds?:readonly string[];
   onSelect: (dream: DreamRecord) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
   const [lens, setLens] = useState<Lens>(initialLens);
   const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
-  const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked), [dreams, query, lens, linked]);
+  const visited=useMemo(()=>new Set(visitedIds),[visitedIds]);
+  const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked,visited), [dreams, query, lens, linked,visited]);
   const surprise = () => { const dream = rediscoverDream(results, selectedId); if (dream) onSelect(dream); };
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
@@ -32,6 +33,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
             <Pressable accessibilityRole="button" accessibilityLabel="Close atlas" onPress={onClose} style={styles.close}><WebSafeIcon name="close" size={24} color={colours.text}/></Pressable>
           </View>
           <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
+          <Text style={[styles.sub,{marginTop:6}]}>Search words or try mood:calm, form:veil, before:2026-01-01.</Text>
           <View style={styles.lenses}>
             {lenses.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected:lens===item.key,disabled:item.key==='linked'&&!selectedId}} disabled={item.key==='linked'&&!selectedId} onPress={()=>setLens(item.key)} style={[styles.lens,lens===item.key&&styles.active,item.key==='linked'&&!selectedId&&{opacity:.4}]}><Text style={styles.lensText}>{item.label}</Text></Pressable>)}
           </View>
@@ -42,7 +44,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
             const appearance=orbAppearance(item.id);
             return <Pressable accessibilityRole="button" accessibilityLabel={'Focus '+item.title} onPress={()=>onSelect(item)} style={[styles.row,item.id===selectedId&&styles.active]}>
               <MoodSeal dreamId={item.id} size={50}/>
-              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{familyNames[appearance.family]} · {item.dreamDate}</Text>{lens==='linked'&&<Text style={styles.sub}>{Math.round((linked.get(item.id)??0)*100)}% resonance</Text>}</View>
+              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{familyNames[appearance.family]} · {item.dreamDate}</Text>{lens==='linked'&&<Text style={styles.sub}>{Math.round((linked.get(item.id)??0)*100)}% similarity</Text>}{visited.has(item.id)&&<Text style={styles.sub}>Visited this journey</Text>}</View>
               <WebSafeIcon name="locate-outline" size={22} color={appearance.glow}/>
             </Pressable>;
           }}/>

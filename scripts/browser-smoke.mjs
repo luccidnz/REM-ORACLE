@@ -72,8 +72,12 @@ try{
  await label('Zoom out').click();
  await capture('quiet-map');
  await text('Show map controls').click();
+ await text('Follow echo →').click();
+ await label('Return to previous dream').click();
+ await waitText('Browser smoke river');
+ step('Echo trail forward and return');
  await text('Dream Atlas').click();
- await label('Search map dreams').fill('smoke river');
+ await label('Search map dreams').fill('smoke river mood:calm');
  await label('Focus Browser smoke river').click();
  await text('Universe Studio').click();
  await waitText('Sculpture material');
@@ -87,7 +91,7 @@ try{
  await label('Recentre map').click();
  await text('Journal').click();
  await waitText('Dream Journal');
- await label('Search the dream journal').fill('smoke river');
+ await label('Search the dream journal').fill('smoke river mood:calm');
  await waitText('Browser smoke river');
  await capture('journal');
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');

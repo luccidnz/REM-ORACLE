@@ -59,6 +59,7 @@ export default function JournalScreen() {
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
+      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try mood:calm, form:veil or after:2026-01-01.</Text>:null}
       <View style={styles.filters}>
         {FILTERS.map((entry) => {
           const active = filter === entry.key;
@@ -72,7 +73,7 @@ export default function JournalScreen() {
         {hasFilters ? <Text accessibilityLabel={`${visibleDreams.length} results`} style={styles.resultCount}>{visibleDreams.length}</Text> : null}
       </View>
 
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
       <FlatList
         ListHeaderComponent={visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams,lastRediscovery.current); if (dream){lastRediscovery.current=dream.id;router.push(`/dream/${dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}
         data={visibleDreams}
@@ -121,7 +122,7 @@ const styles = StyleSheet.create({
   searchShell: { marginHorizontal: 20, minHeight: 50, borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, backgroundColor: 'rgba(13,12,29,0.88)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
   searchInput: { ...typography.body, color: colours.text, flex: 1, minHeight: 48 },
   filters: { minHeight: 58, paddingVertical: 6, paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  filter: { minHeight: 38, borderRadius: radius.pill, borderWidth: 1, borderColor: colours.border, backgroundColor: 'rgba(255,255,255,0.018)', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  filter: { minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colours.border, backgroundColor: 'rgba(255,255,255,0.018)', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterActive: { borderColor: colours.borderStrong, backgroundColor: 'rgba(157,92,255,0.13)' },
   filterText: { ...typography.caption, color: colours.textMuted, fontSize: 12 },
   filterTextActive: { color: colours.violetBright },
