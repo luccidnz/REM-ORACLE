@@ -4,7 +4,7 @@ export type PlacedLabel=LabelPoint&{width:number;height:number};
 export function placeFormationLabels(points:readonly LabelPoint[],width:number,height:number){
  const placed:PlacedLabel[]=[];if(width<128||height<100)return placed;
  for(const p of points){if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.x>width||p.y<0||p.y>height)continue;
- const w=Math.min(126,width-12),h=34,x=Math.round(Math.max(6,Math.min(width-w-6,p.x-w/2))/2)*2;
+ const w=Math.min(126,width-12),h=34,x=Math.max(6,Math.min(width-w-6,Math.round((p.x-w/2)/2)*2));
  for(const candidate of [p.y-h-12,p.y+14,p.y-h-52]){const y=Math.round(candidate/2)*2;if(y<4||y+h>height-4)continue;if(placed.some(q=>x<q.x+q.width+4&&x+w+4>q.x&&y<q.y+q.height+4&&y+h+4>q.y))continue;placed.push({...p,x,y,width:w,height:h});break;}
  }return placed;
 }
