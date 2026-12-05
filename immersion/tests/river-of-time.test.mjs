@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {riverOfTime,dreamsSince} from '../.core-build/src/core/map/riverOfTime.js';
+const d=(id,dreamDate,createdAt=id)=>({id,dreamDate,createdAt});
+test('river groups dates, preserves same day recording order and labels real gaps',()=>{const a=d('a','2026-01-01'),b=d('b','2026-01-01'),c=d('c','2026-01-11'),bad=d('bad','2026-02-30');const r=riverOfTime([c,b,bad,a,b]);assert.deepEqual(r.map(g=>[g.date,g.gap,g.dreams.map(d=>d.id)]),[['2026-01-01',null,['a','b']],['2026-01-11',10,['c']],['Unknown date',null,['bad']]]);});
+test('today range excludes future dates and has inclusive calendar boundaries',()=>{const ds=[d('old','2026-11-05'),d('in','2026-11-06'),d('today','2026-12-05'),d('future','2026-12-06')];assert.deepEqual(dreamsSince(ds,30,'2026-12-05').map(x=>x.id),['in','today']);assert.equal(dreamsSince(ds,null,'2026-12-05').length,4);});

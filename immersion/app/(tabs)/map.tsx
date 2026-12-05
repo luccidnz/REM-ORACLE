@@ -20,7 +20,9 @@ import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { formatDreamDate } from '@/utils/date';
-import { filterDreamsByWindow, projectDreamsForView, type MapViewMode } from '@/core/map/views';
+import { dreamsSince } from '@/core/map/riverOfTime';
+import { RiverOfTime } from '@/components/map/RiverOfTime';
+import { projectDreamsForView, type MapViewMode } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, radius, shadows, typography } from '@/theme/tokens';
@@ -106,23 +108,27 @@ export default function DreamMapScreen() {
   const premiumThemesUnlocked = entitlements.limits['themes.premium'] === true;
 
   const eligibleDreams=useMemo(()=>{
-    const inWindow=mode==='timeline'?filterDreamsByWindow(dreams,windowDays):dreams;
+    const now=new Date();const today=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+    const inWindow=mode==='timeline'?dreamsSince(dreams,windowDays,today):dreams;
     return selectMapDreams(inWindow,selectedDreamId,nodeLimit,mode==='constellations'?constellationLimit:undefined);
   },[constellationLimit,dreams,mode,nodeLimit,selectedDreamId,windowDays]);
 
   const constellation = useMemo(()=>mode==='constellations'?livingConstellations(eligibleDreams,typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)?constellationLimit:8):null,[eligibleDreams,mode,constellationLimit]);
   const visibleDreams=useMemo(()=>constellation?.dreams??projectDreamsForView(eligibleDreams,mode),[constellation,eligibleDreams,mode]);
+  const formation=constellation?.groups.find(g=>g.key===focusedConstellation);
+  const formationIds=useMemo(()=>formation?new Set(formation.ids):null,[formation]);
+  const sceneDreams=useMemo(()=>formationIds?visibleDreams.filter(d=>formationIds.has(d.id)):visibleDreams,[formationIds,visibleDreams]);
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, visibleDreams.length), [mapQuality, visibleDreams.length]);
 
-  const visibleIds = useMemo(() => new Set(visibleDreams.map((dream) => dream.id)), [visibleDreams]);
+  const visibleIds = useMemo(() => new Set(sceneDreams.map((dream) => dream.id)), [sceneDreams]);
   const visibleConnections = useMemo(
     () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
   );
   const modeCaption = useMemo(() => {
     if (mode === 'timeline' && visibleDreams.length) {
-      const first = visibleDreams[0]!.dreamDate;
-      const last = visibleDreams[visibleDreams.length - 1]!.dreamDate;
+      const dates=visibleDreams.map(d=>d.dreamDate).sort();
+      const first=dates[0]!,last=dates.at(-1)!;
       return first === last ? first : `${first}  →  ${last}`;
     }
     if (mode === 'constellations' && visibleDreams.length) {
@@ -132,7 +138,7 @@ export default function DreamMapScreen() {
     return `${visibleDreams.length} ${visibleDreams.length === 1 ? 'dream' : 'dreams'} · ${visibleConnections.length} ${visibleConnections.length === 1 ? 'thread' : 'threads'}`;
   }, [mode, visibleDreams, visibleConnections.length,constellation]);
 
-  const selectedDream = useMemo(() => visibleDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, visibleDreams]);
+  const selectedDream = useMemo(() => sceneDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, sceneDreams]);
   useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);
   const selectedNeighbours=useMemo(()=>{const scores=directResonance(visibleConnections,selectedDreamId);return visibleDreams.filter(d=>scores.has(d.id)).sort((a,b)=>(scores.get(b.id)??0)-(scores.get(a.id)??0)||a.id.localeCompare(b.id));},[visibleConnections,selectedDreamId,visibleDreams]);
   const dreamLookup=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
@@ -222,13 +228,13 @@ export default function DreamMapScreen() {
           </View>
         </View>
         <View style={styles.modeTabs}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
-        {mode==='timeline'?<View style={styles.contextRow}><Text style={styles.contextText}>Recorded date range</Text>{WINDOWS.map(entry=><Pressable key={entry.label} accessibilityRole="button" accessibilityState={{selected:windowDays===entry.value}} onPress={()=>setWindowDays(entry.value)} style={[styles.window,windowDays===entry.value&&styles.windowActive]}><Text style={[styles.windowText,windowDays===entry.value&&styles.windowTextActive]}>{entry.label}</Text></Pressable>)}</View>:null}
-        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{constellation?.groups.find(g=>g.key===focusedConstellation)?.label??'Explore formations'} · {constellation?.groups.length??0} groups</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
+        {mode==='timeline'?<View style={styles.contextRow}><Text style={styles.contextText}>From today</Text>{WINDOWS.map(entry=><Pressable key={entry.label} accessibilityRole="button" accessibilityState={{selected:windowDays===entry.value}} onPress={()=>setWindowDays(entry.value)} style={[styles.window,windowDays===entry.value&&styles.windowActive]}><Text style={[styles.windowText,windowDays===entry.value&&styles.windowTextActive]}>{entry.label}</Text></Pressable>)}</View>:null}
+        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?.label??'Explore formations'} · {constellation?.groups.length??0} groups</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
       </>}
       </View>
       <View testID="map-scene-row" style={styles.sceneRow}>
         <View testID="map-scene" style={styles.scene}>
-          <CinematicDreamMap
+          {mode==='timeline'&&visibleDreams.length?<RiverOfTime dreams={visibleDreams} selectedId={selectedDreamId} onSelect={selectDream}/>:visibleDreams.length||rendererStatus==='error'?<CinematicDreamMap
         active={sceneActive && !atlasOpen && !studioOpen && !portalId && !controlsExpanded}
         cameraCommand={cameraCommand}
         material={universe.value.material}
@@ -236,7 +242,7 @@ export default function DreamMapScreen() {
         drift={universe.value.drift}
         constellationGroups={constellation?.groups}
         focusedConstellation={selectedDreamId?null:focusedConstellation}
-        dreams={visibleDreams}
+        dreams={sceneDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
         reduceMotion={reduceMotion}
@@ -245,7 +251,7 @@ export default function DreamMapScreen() {
         onSelectDream={selectDream}
         onClearSelection={() => {setFocusedConstellation(null);setSelectedDream(null);}}
         onRendererStatus={updateRendererStatus}
-      />
+      />:null}
           {visibleDreams.length === 0 && rendererStatus !== 'error' ? (
           <ScrollView style={{flex:1}} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
             <View style={styles.emptyCard}>
@@ -267,7 +273,7 @@ export default function DreamMapScreen() {
           </ScrollView>
         ) : null}
         </View>
-        {visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
+        {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
       </View>
       {!quiet?<View testID="map-footer" style={styles.bottomPanel}>
         <ScrollView style={{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
@@ -294,11 +300,11 @@ export default function DreamMapScreen() {
               <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
               <Pressable style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
             </View>
-          </View> ) : visibleDreams.length>0?<Text style={styles.hintText}>Orbit · pinch to zoom · tap a dream</Text>:null}
+          </View> ) : visibleDreams.length>0?<Text style={styles.hintText}>{mode==='timeline'?'Select a memory along the river':formation?'Viewing '+formation.label+' · select formation to return':'Orbit · pinch to zoom · tap a dream'}</Text>:null}
         </ScrollView>
         <View style={styles.dock}>
-          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(visibleDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
-          <Pressable accessibilityRole="button" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Universe Studio</Text></Pressable>
+          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(sceneDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
+          {TESTER_TOOLS_ENABLED?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.dockButton}><WebSafeIcon name="bug-outline" size={17} color={colours.textMuted}/><Text style={styles.dockText}>Controls</Text></Pressable>:null}<Pressable accessibilityRole="button" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Universe Studio</Text></Pressable>
         </View>
       </View>:null}
       <Modal visible={controlsExpanded} transparent animationType="fade" onRequestClose={()=>setControlsExpanded(false)}>
@@ -310,7 +316,7 @@ export default function DreamMapScreen() {
       </Modal>
       {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
-      {atlasOpen ? <DreamAtlasPicker visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
+      {atlasOpen ? <DreamAtlasPicker visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </SafeAreaView>
   );
 }
