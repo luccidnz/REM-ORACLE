@@ -1,11 +1,12 @@
 import appConfig from '../../app.json';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import type { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { MoodSeal } from '@/components/ui/MoodSeal';
 import { StatCard } from '@/components/ui/StatCard';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
@@ -13,11 +14,13 @@ import { colours, radius, spacing, typography } from '@/theme/tokens';
 
 export default function ProfileScreen() {
   const dreams = useDreamStore((state) => state.dreams);
-  const insights = useDreamStore((state) => state.insights);
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
+  const {width,fontScale}=useWindowDimensions();
+  const stackStats=width<340||fontScale>1.25;
   const dreamerName = displayName.trim() || 'Dreamer';
-  const initial = (Array.from(dreamerName)[0] ?? 'D').toUpperCase();
+  const signature= dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
+  const lucidCount=dreams.filter(d=>d.isLucid).length;
   const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
 
   return (
@@ -30,21 +33,22 @@ export default function ProfileScreen() {
           <View style={styles.rule} />
           <View style={styles.aura}>
             <LinearGradient colors={['#45415E', '#282440', '#121223']} style={styles.avatar}>
-              <Text style={styles.avatarText}>{initial}</Text>
+              {signature?<MoodSeal dreamId={signature.id} size={42}/>:<WebSafeIcon name="moon-outline" size={28} color={colours.violetBright}/> }
             </LinearGradient>
             <View style={styles.satellite} />
           </View>
           <View style={styles.rule} />
         </View>
         <Text style={styles.name}>{dreamerName}</Text>
-        <Text style={styles.private}>Private vault · {tier === 'pro' ? 'Pro constellation' : 'Free constellation'}</Text>
+        <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
-      <View style={styles.stats}>
-        <StatCard value={dreams.length} label="Dreams" />
-        <StatCard value={`${Math.round(insights.lucidRate * 100)}%`} label="Lucid" />
-        <StatCard value={symbolCount} label="Symbols" />
+      <View style={[styles.stats,stackStats&&{flexDirection:'column'}]}>
+        <StatCard value={dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
+        <StatCard value={`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
+        <StatCard value={symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
       </View>
 
+      <Text style={styles.statNote}>Whole local vault · symbol exploration follows your Insights access.</Text>
       {tier === 'free' ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/paywall')} style={styles.proPress}>
           <LinearGradient colors={['#392B39', '#221B2D', '#171522']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.proCard}>
@@ -63,8 +67,9 @@ export default function ProfileScreen() {
       </GlassCard>
       <GlassCard>
         <MenuRow icon="settings-outline" label="Settings & appearance" onPress={() => router.push('/settings')} />
-        <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first · no account" />
-        <MenuRow icon="cloud-offline-outline" label="Offline engine" detail="Ready" last />
+        <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first dream analysis · no account required" />
+        <MenuRow icon="save-outline" label="Vault & backups" detail={tier==='pro'?'JSON export & restore · voice notes excluded':'Restore from JSON · export requires Pro'} onPress={()=>router.push('/settings')} />
+        <MenuRow icon="cloud-offline-outline" label="Local Oracle engine" detail="Analysis runs on this device; web loading may require a connection" last />
       </GlassCard>
 
       <Text style={styles.section}>REM ORACLE</Text>
@@ -87,9 +92,9 @@ function MenuRow({ icon, label, detail, onPress, last }: { icon: keyof typeof Io
 }
 
 const styles = StyleSheet.create({
-  chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 22, marginTop: 12 },
+  chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, marginTop: 12 },
   chamberArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
-  brandBannerImage: { width: '100%', maxWidth: 318, height: 100 },
+  brandBannerImage: { width: '100%', maxWidth: 318, height: 76 },
   horizon: { width: '100%', maxWidth: 360, flexDirection: 'row', alignItems: 'center', marginVertical: 8 },
   rule: { flex: 1, height: 1, backgroundColor: '#494257' },
   aura: { width: 64, height: 64, borderRadius: 32, borderWidth: 1, borderColor: '#797086', alignItems: 'center', justifyContent: 'center' },
@@ -99,6 +104,7 @@ const styles = StyleSheet.create({
   name: { ...typography.h1, color: colours.text, textAlign: 'center' },
   private: { ...typography.caption, color: colours.textMuted, marginTop: 4, textAlign: 'center' },
   stats: { flexDirection: 'row', gap: 6, marginTop: 10 },
+  statNote:{...typography.caption,color:colours.textMuted,marginTop:6,textAlign:'center'},
   proPress: { marginTop: 18 },
   proCard: { borderWidth: 1, borderColor: '#69543D', borderRadius: radius.lg, padding: 20, flexDirection: 'row', alignItems: 'center', gap: 12 },
   proTitle: { ...typography.h3, color: colours.white },
@@ -107,6 +113,6 @@ const styles = StyleSheet.create({
   menuRow: { minHeight: 72, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 },
   menuDivider: { borderBottomWidth: 1, borderBottomColor: colours.border },
   menuIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(157,92,255,0.11)', alignItems: 'center', justifyContent: 'center' },
-  menuLabel: { ...typography.bodyStrong, color: colours.text },
+  menuLabel: { ...typography.bodyStrong, color: colours.text,flexShrink:1 },
   menuDetail: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
 });

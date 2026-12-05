@@ -28,10 +28,11 @@ export default function JournalScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const hydrate = useDreamStore((state) => state.hydrate);
   const [query, setQuery] = useState('');
-  const params=useLocalSearchParams<{query?:string}>();
+  const params=useLocalSearchParams<{query?:string;filter?:string}>();
   const [filter, setFilter] = useState<JournalFilter>('all');
   const [order,setOrder]=useState<JournalOrder>('kept');
   useEffect(()=>{if(typeof params.query==='string'&&/^(?:symbolid|themeid):[a-z0-9_-]+$/i.test(params.query)){setQuery(params.query);setFilter('all');router.setParams({query:undefined});}},[params.query]);
+  useEffect(()=>{const next=params.filter;if(next==='all'||next==='lucid'||next==='favourites'||next==='pinned'){setFilter(next);setQuery('');router.setParams({filter:undefined});}},[params.filter]);
   const lastRediscovery=useRef<string|null>(null);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
@@ -58,7 +59,7 @@ export default function JournalScreen() {
           returnKeyType="search"
           autoCorrect={false}
         />
-        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
+        {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
       {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try mood:calm, form:veil or after:2026-01-01. Clear search to see all dreams.</Text>:null}
@@ -89,7 +90,7 @@ export default function JournalScreen() {
         renderItem={({ item }) => {
           const palette = MOOD_PALETTE[item.analysis.dominantMood];
           return (
-            <Pressable accessibilityRole="button" onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable testID="journal-dream-row" accessibilityRole="button" onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
               <GlassCard style={[styles.card, item.isPinned && styles.pinnedCard]}>
                 <LinearGradient colors={[`${palette.primary}20`, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                 <View style={styles.cardContent}>
@@ -122,19 +123,19 @@ const styles = StyleSheet.create({
   subtitle: { ...typography.body, color: colours.textMuted, marginTop: 2 },
   add: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: '#B59AD7', backgroundColor: '#532A85', alignItems: 'center', justifyContent: 'center', ...shadows.glow },
   searchShell: { marginHorizontal: 20, minHeight: 50, borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, backgroundColor: 'rgba(13,12,29,0.88)', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, gap: 10 },
-  searchInput: { ...typography.body, color: colours.text, flex: 1, minHeight: 48 },
+  searchInput: { ...typography.body, color: colours.text, flex: 1,minWidth:0, minHeight: 48 },
   filters: { minHeight: 58, paddingVertical: 6, paddingHorizontal: 20, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   filter: { minHeight: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colours.border, backgroundColor: 'rgba(255,255,255,0.018)', paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterActive: { borderColor: colours.borderStrong, backgroundColor: 'rgba(157,92,255,0.13)' },
   filterText: { ...typography.caption, color: colours.textMuted, fontSize: 12 },
   filterTextActive: { color: colours.violetBright },
   resultCount: { ...typography.caption, color: colours.textFaint, marginLeft: 'auto' },
-  list: { paddingHorizontal: 20, paddingBottom: 132, gap: 14 },
-  emptyList: { flexGrow: 1, justifyContent: 'center', paddingBottom: 110 },
+  list: { paddingHorizontal: 20, paddingBottom: 24, gap: 14 },
+  emptyList: { flexGrow: 1, justifyContent: 'center', paddingBottom: 24 },
   card: { borderRadius: radius.lg },
   pinnedCard: { borderColor: 'rgba(86,232,255,0.3)' },
   cardContent: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 16 },
-  cardMain: { flex: 1 },
+  cardMain: { flex: 1,minWidth:0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   cardTitle: { ...typography.h3, color: colours.text, flexShrink: 1 },
   date: { ...typography.caption, color: colours.textMuted, marginTop: 3 },

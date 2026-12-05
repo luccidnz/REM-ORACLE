@@ -39,7 +39,7 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  tab: { position: 'absolute', paddingTop: 4, backgroundColor: '#0E101F', borderTopColor: colours.borderStrong, borderTopWidth: 1 },
+  tab: { paddingTop: 4, backgroundColor: '#0E101F', borderTopColor: colours.borderStrong, borderTopWidth: 1 },
   icon: { alignItems: 'center', justifyContent: 'center', width: 44, height: 27, borderRadius: 15 },
   selected: { backgroundColor: '#20303F' },
   label: { ...typography.caption, fontSize: 11, letterSpacing: 0.3 },

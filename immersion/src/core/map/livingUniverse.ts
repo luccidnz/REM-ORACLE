@@ -25,36 +25,42 @@ export function recurringMotifs(dreams: readonly DreamLike[]) {
 }
 
 // Greedily assign each dream to one recurring motif; never duplicate or hide a dream.
+// Stable insertion order uses recording time when available. Group reassignment
+// after a change in motif prevalence remains intentional, not persisted data.
 // Unassigned dreams remain in the independent outer field.
 export const constellationForms=['Crescent','Spiral','Branch','Wave','Crown'] as const;
 export type ConstellationForm=typeof constellationForms[number];
 export function constellationForm(key:string):ConstellationForm{return constellationForms[hashString(key)%constellationForms.length]!;}
+function recordingOrder(a:DreamLike,b:DreamLike){return (a.createdAt||a.dreamDate).localeCompare(b.createdAt||b.dreamDate)||a.id.localeCompare(b.id);}
+const formationSlots=[2,9,5,0,11,3,8,1,10,4,7,6] as const;
+const anchorSlots=[0,4,2,6,1,5,3,7] as const;
 export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
   const claimed=new Set<string>();
+  const byId=new Map(dreams.map(d=>[d.id,d]));
+  const compareIds=(a:string,b:string)=>recordingOrder(byId.get(a)!,byId.get(b)!);
   const groupLimit=Number.isFinite(maxGroups)?Math.max(0,Math.min(8,Math.floor(maxGroups))):8;
-  const groups: {key:string;label:string;ids:string[];form:ConstellationForm}[]=[];
+  const groups: {key:string;label:string;ids:string[];allIds:string[];form:ConstellationForm}[]=[];
   for(const m of recurringMotifs(dreams)) {
     if(groups.length>=groupLimit) break;
-    const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
+    const ids=[...m.ids].filter(id=>!claimed.has(id)).sort(compareIds);
     if(ids.length<2) continue;
     ids.forEach(id=>claimed.add(id));
-    groups.push({key:m.key,label:m.label,ids,form:constellationForm(m.key)});
+    groups.push({key:m.key,label:m.label,ids,allIds:[...m.ids].sort(),form:constellationForm(m.key)});
   }
-  groups.sort((a,b)=>a.key.localeCompare(b.key));
+  groups.sort((a,b)=>compareIds(a.ids[0]!,b.ids[0]!)||a.key.localeCompare(b.key));
   const positions=new Map<string,DreamLike['position']>();
-  const orbit=groups.length<=1?0:Math.min(5.8,2.4+groups.length*.48);
+  const orbit=5.5;
   groups.forEach((g,i)=>{
-    const centreAngle=2*Math.PI*i/Math.max(1,groups.length);
-    const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.70;
+    const centreAngle=2*Math.PI*anchorSlots[i]!/anchorSlots.length;
+    const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.84;
     const phase=(hashString(g.key)%360)*Math.PI/180;
     // Give each motif a deterministic silhouette, with additional depth layers for large groups.
     const perLayer=12;
-    const layerCount=Math.ceil(g.ids.length/perLayer);
-    const layerStep=Math.min(.85,9/Math.max(1,layerCount-1));
+    // Fill a fixed, distributed sequence of slots instead of stretching every
+    // existing member along the curve whenever a dream is added.
     g.ids.forEach((id,j)=>{
-      const layer=Math.floor(j/perLayer),k=j%perLayer;
-      const count=Math.min(perLayer,g.ids.length-layer*perLayer);
-      const u=count<=1?.5:k/(count-1);
+      const layer=Math.floor(j/perLayer),k=formationSlots[j%perLayer]!;
+      const u=k/(perLayer-1);
       let x=0,y=0;
       const a=u*Math.PI*1.55-.775*Math.PI;
       switch(g.form){
@@ -62,17 +68,17 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
         case 'Spiral': {const r=.3+1.25*u;const t=u*Math.PI*2.3;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
         case 'Branch': x=(k===0?0:(k%2?1:-1))*(.35+u*.95);y=(u-.5)*2.5;break;
         case 'Wave': x=(u-.5)*2.8;y=.75*Math.sin(u*Math.PI*2);break;
-        case 'Crown': {const t=2*Math.PI*k/Math.max(2,count);const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+        case 'Crown': {const t=2*Math.PI*k/perLayer;const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
       }
       const scale=1+Math.min(layer,4)*.12;
       const layerAngle=phase+layer*.19;
       const rotatedX=(x*Math.cos(layerAngle)-y*Math.sin(layerAngle))*scale;
       const rotatedY=(x*Math.sin(layerAngle)+y*Math.cos(layerAngle))*scale;
-      const depth=(layer-(layerCount-1)/2)*layerStep;
+      const depth=layer===0?0:((layer*.618033988749895)%1-.5)*8.5;
       positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:depth+((hashString(id)%101)/100-.5)*.55});
     });
   });
-  dreams.filter(d=>!claimed.has(d.id)).slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((d,i)=>{
+  dreams.filter(d=>!claimed.has(d.id)).slice().sort(recordingOrder).forEach((d,i)=>{
     const a=i*2.399963229728653;
     const r=groups.length?7.0+Math.min(3.5,.22*Math.sqrt(i)):Math.min(10,.9+.8*Math.sqrt(i));
     const depth=(i%11-5)*.48+((hashString(d.id)%101)/100-.5)*.6;
@@ -140,7 +146,6 @@ export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
   return {oldest,earlier:sorted.slice(0,Math.max(1,Math.ceil(sorted.length/2))),pairs:[...candidates.values()].sort((a,b)=>b.daysApart-a.daysApart||b.shared.length-a.shared.length||a.first.id.localeCompare(b.first.id)).slice(0,12)};
 }
 export function organicDiscoveries(dreams:readonly DreamLike[]) {
-  const found=recurringMotifs(dreams);
   const items:{key:string;title:string;body:string;ids:string[]}[]=[];
   if(dreams.length) {
     const first=dreams.slice().sort(chronology)[0]!;
@@ -148,8 +153,17 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   }
   const lucid=dreams.filter(d=>d.isLucid);
   if(lucid.length)items.push({key:'lucid',title:'Awareness within',body:'Dreams you marked as lucid.',ids:lucid.map(d=>d.id)});
-  for(const g of found.slice(0,6))items.push({key:g.key,title:g.label+' returns',body:'A recorded motif across '+g.ids.size+' distinct dreams.',ids:[...g.ids]});
+  const returning=motifTimelines(dreams).flatMap(t=>t.entries.slice(1).map((d,i)=>({t,d,previous:t.entries[i]!,gap:compareDreams(t.entries[i]!,d).daysApart}))).filter(x=>Number.isFinite(x.gap)&&x.gap>=30).sort((a,b)=>b.gap-a.gap||a.t.key.localeCompare(b.t.key));
+  const used=new Set<string>();for(const r of returning){if(used.has(r.t.key)||used.size>=2)continue;used.add(r.t.key);items.push({key:'return:'+r.t.key,title:'Return of '+r.t.label,body:'This motif reappeared after '+Math.round(r.gap)+' days between matching entries.',ids:[r.previous.id,r.d.id]});}
   const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
   if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
   return items;
+}
+
+// Expand a formation only within the caller's already entitled scene. No duplicate
+// nodes, no reanalysis, no change to stored dream locations.
+export function formationMembers<T extends {id:string}>(dreams:readonly T[],group:{ids:readonly string[];allIds:readonly string[]}|undefined,includeSecondary:boolean){
+ if(!group)return dreams.slice();
+ const permitted=new Set(includeSecondary?group.allIds:group.ids);
+ return [...new Map(dreams.filter(d=>permitted.has(d.id)).map(d=>[d.id,d])).values()];
 }

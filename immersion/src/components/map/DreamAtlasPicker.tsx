@@ -5,6 +5,7 @@ import type { DreamRecord, DreamConnection } from '@/core/models';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { unvisitedPool } from '@/core/map/explorationTrail';
+import { compareDreams } from '@/core/map/livingUniverse';
 import { orbAppearance } from '@/core/map/orbAppearance';
 import { colours, typography } from '@/theme/tokens';
 
@@ -22,6 +23,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   const [query, setQuery] = useState('');
   const [lens, setLens] = useState<Lens>(initialLens);
   const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
+  const source=useMemo(()=>dreams.find(d=>d.id===selectedId),[dreams,selectedId]);
   const visited=useMemo(()=>new Set(visitedIds),[visitedIds]);
   const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked,visited), [dreams, query, lens, linked,visited]);
   const surprise = () => { const dream = rediscoverDream(lens==='all'||lens==='unvisited'?unvisitedPool(results,visitedIds):results, selectedId); if (dream) onSelect(dream); };
@@ -43,9 +45,10 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
           </Pressable>
           <FlatList data={results} keyExtractor={d=>d.id} keyboardShouldPersistTaps="handled" style={{flex:1}} ListEmptyComponent={<Text style={styles.empty}>No dreams match this lens. Try another search or map view.</Text>} renderItem={({item})=>{
             const appearance=orbAppearance(item.id);
+            const comparison=lens==='linked'&&source?compareDreams(source,item):null;
             return <Pressable accessibilityRole="button" accessibilityLabel={'Focus '+item.title} onPress={()=>onSelect(item)} style={[styles.row,item.id===selectedId&&styles.active]}>
               <MoodSeal dreamId={item.id} size={50}/>
-              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{familyNames[appearance.family]} · {item.dreamDate}</Text>{lens==='linked'&&<Text style={styles.sub}>{Math.round((linked.get(item.id)??0)*100)}% similarity</Text>}{visited.has(item.id)&&<Text style={styles.sub}>Visited this journey</Text>}</View>
+              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{familyNames[appearance.family]} · {item.dreamDate}</Text>{lens==='linked'&&<><Text style={styles.sub}>Similarity score: {Math.round((linked.get(item.id)??0)*100)}/100 · heuristic</Text>{comparison?<Text style={styles.sub}>{comparison.shared.length?'Shared motifs: '+comparison.shared.map(m=>m.label).join(' · '):'No shared recorded motif; other analysis cues may contribute.'}</Text>:null}</>}{visited.has(item.id)&&<Text style={styles.sub}>Visited this journey</Text>}</View>
               <WebSafeIcon name="locate-outline" size={22} color={appearance.glow}/>
             </Pressable>;
           }}/>

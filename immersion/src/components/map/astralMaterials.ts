@@ -1,5 +1,4 @@
-// Single opaque, double-sided membrane material. Seams, riblets and travelling
-// light share one draw call with the body; no texture reads or bloom pass.
+// Family-specific optical response on distinct spatial geometry. One body draw call.
 export const orbVertex = `
   attribute float sheet;
   varying vec2 vUv;
@@ -32,11 +31,11 @@ export const orbFragment = `
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
     vec3 n = normalize(vN + vec3(0.0,0.0,.001));
-    if (n.z < 0.0) n = -n;
+    if (!gl_FrontFacing) n = -n;
     float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
 
     // Each family is a different material, not a different tint of the same object.
-    float grain = .5+.5*sin(t*91.0 + w*29.0 + 2.0*sin(w*13.0+t*19.0+uPhase));
+    float grain = .5+.5*sin(t*17.0 + w*9.0 + 2.0*sin(w*7.0+t*8.0+uPhase));
     float textureSignal;
     float accentMix;
     float glint;
@@ -125,7 +124,14 @@ export const orbFragment = `
     else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
     else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);
-    gl_FragColor = vec4(colour,1.0);
+    float fresnel=pow(1.0-abs(n.z),2.6);
+    float internal=.5+.5*sin(t*19.0+w*7.0+vSheet*2.4-uTime*.42+uPhase);
+    colour += mix(uRim,uAccent,.32)*fresnel*(.10+.16*internal+.17*uFocus);
+    // A soft, non-metallic luminous floor improves small-signature legibility.
+    colour += mix(uBody,uRim,.26)*.13;
+    colour += uRim*fresnel*.065;
+    float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
+    gl_FragColor = vec4(colour,alpha);
     #include <colorspace_fragment>
   }
 `;

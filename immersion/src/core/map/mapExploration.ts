@@ -38,3 +38,29 @@ export function orbitYaw(yaw:number,kind:'left'|'right'){
  const current=Number.isFinite(yaw)?yaw:0;
  return Math.atan2(Math.sin(current+(kind==='left'?.42:-.42)),Math.cos(current+(kind==='left'?.42:-.42)));
 }
+
+type Position={x:number;y:number;z:number};
+export function fitDreamBounds(dreams:readonly {position:Position}[],width:number,height:number,padding=1.35){
+ const valid=dreams.filter(d=>Object.values(d.position).every(Number.isFinite));
+ const target:[number,number,number]=[0,0,0];
+ if(valid.length){for(const [i,k] of (['x','y','z'] as const).entries()){let lo=Infinity,hi=-Infinity;for(const d of valid){lo=Math.min(lo,d.position[k]);hi=Math.max(hi,d.position[k]);}target[i]=(lo+hi)/2;}}
+ const radius=valid.reduce((r,d)=>Math.max(r,Math.hypot(d.position.x-target[0],d.position.y-target[1],d.position.z-target[2])),0)+padding;
+ const aspect=Math.max(.15,width/Math.max(1,height)||1),vertical=54*Math.PI/360,horizontal=Math.atan(Math.tan(vertical)*aspect);
+ return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*1.12)};
+}
+export function scopedConnections<T extends {fromDreamId:string;toDreamId:string;score:number}>(edges:readonly T[],ids:ReadonlySet<string>){
+ const unique=new Map<string,T>();for(const e of edges){if(e.fromDreamId===e.toDreamId||!ids.has(e.fromDreamId)||!ids.has(e.toDreamId)||!Number.isFinite(e.score))continue;const key=JSON.stringify([e.fromDreamId,e.toDreamId].sort());const old=unique.get(key);if(!old||old.score<e.score)unique.set(key,e);}return [...unique.values()];
+}
+
+// Keep an overview signature readable in sparse collections without inflating
+// every hit target in a large scene. Selected scale remains independently bounded.
+export function sculptureScale(intensity:number,lucid:boolean,sceneCount:number){
+ const mood=Math.max(0,Math.min(1,Number.isFinite(intensity)?intensity:0));
+ const count=Number.isFinite(sceneCount)?Math.max(1,sceneCount):50;
+ const sparse=Math.max(0,Math.min(1,(40-count)/28));
+ return .43+.09*sparse+.14*mood+(lucid?.035:0);
+}
+export function threadEmphasis(score:number,selected:boolean,incident:boolean){
+ const strength=Math.max(0,Math.min(1,Number.isFinite(score)?score:0));
+ return (selected?(incident?1.50:.13):.52)*(.65+.35*strength);
+}
