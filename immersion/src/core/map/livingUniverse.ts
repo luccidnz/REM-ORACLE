@@ -154,7 +154,9 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const lucid=dreams.filter(d=>d.isLucid);
   if(lucid.length)items.push({key:'lucid',title:'Awareness within',body:'Dreams you marked as lucid.',ids:lucid.map(d=>d.id)});
   const returning=motifTimelines(dreams).flatMap(t=>t.entries.slice(1).map((d,i)=>({t,d,previous:t.entries[i]!,gap:compareDreams(t.entries[i]!,d).daysApart}))).filter(x=>Number.isFinite(x.gap)&&x.gap>=30).sort((a,b)=>b.gap-a.gap||a.t.key.localeCompare(b.t.key));
-  const used=new Set<string>();for(const r of returning){if(used.has(r.t.key)||used.size>=2)continue;used.add(r.t.key);items.push({key:'return:'+r.t.key,title:'Return of '+r.t.label,body:'This motif reappeared after '+Math.round(r.gap)+' days between matching entries.',ids:[r.previous.id,r.d.id]});}
+  const events=new Map<string,{labels:string[];gap:number;ids:string[]}>();
+  for(const r of returning){const ids=[r.previous.id,r.d.id],key=JSON.stringify(ids);const event=events.get(key)??{labels:[],gap:r.gap,ids};if(!event.labels.includes(r.t.label))event.labels.push(r.t.label);events.set(key,event);}
+  for(const [key,event] of [...events].slice(0,2)){const labels=event.labels.slice(0,3);items.push({key:'return:'+key,title:labels.length===1?'Return of '+labels[0]:'Returning motifs',body:labels.join(' · ')+(event.labels.length>3?' and '+(event.labels.length-3)+' more':'')+' · '+Math.round(event.gap)+' days between matching entries.',ids:event.ids});}
   const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
   if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
   return items;

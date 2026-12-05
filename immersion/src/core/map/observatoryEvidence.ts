@@ -4,6 +4,8 @@ type Motif={key:string;label:string;kind:'symbol'|'theme';canonical:string;ids:S
 export function observatoryEvidence(dreams:readonly Entry[],includeRelationships=true){
  const distinct=[...new Map(dreams.map(d=>[d.id,d])).values()];
  const catalog=new Map<string,Motif>();
+ const symbolsByDream=new Map(distinct.map(d=>[d.id,new Set(d.analysis.symbols.map(s=>s.canonical))]));
+ const rulesBySymbol=new Map(SYMBOL_RULES.map(r=>[r.canonical,r]));
  const pairs=new Map<string,{a:string;b:string;ids:Set<string>}>();
  for(const dream of distinct){
   const items:Omit<Motif,'ids'>[]=[...dream.analysis.symbols.map(s=>({key:'symbol:'+s.canonical,kind:'symbol' as const,canonical:s.canonical,label:s.label})),...dream.analysis.themes.map(t=>({key:'theme:'+t.key,kind:'theme' as const,canonical:t.key,label:t.label}))];
@@ -16,8 +18,23 @@ export function observatoryEvidence(dreams:readonly Entry[],includeRelationships
  const motifs=[...catalog.values()].sort((a,b)=>b.ids.size-a.ids.size||a.key.localeCompare(b.key));
  const relationships=[...pairs.entries()].filter(([,p])=>p.ids.size>=2).map(([key,p])=>{
   const a=catalog.get(p.a)!,b=catalog.get(p.b)!;
-  const ruleLinked=a.kind==='symbol'&&b.kind==='theme'&&Boolean(SYMBOL_RULES.find(r=>r.canonical===a.canonical)?.themes.includes(b.canonical));
-  return {key,a,b,ids:[...p.ids],count:p.ids.size,total:distinct.length,ruleLinked,conditionalA:p.ids.size/a.ids.size,conditionalB:p.ids.size/b.ids.size};
+  // A shared rule is a potential explanation, not proof that it was the only cause.
+  // Inspect detected source symbols in each supporting dream, rather than just
+  // the existence of a rule in the lexicon.
+  const ruleEvidence=[...p.ids].flatMap(id=>{
+   const symbols=symbolsByDream.get(id)!;
+   const sources=[...symbols].filter(symbol=>{
+    const rule=rulesBySymbol.get(symbol);
+    if(!rule)return false;
+    if(a.kind==='symbol'&&b.kind==='theme')return symbol===a.canonical&&rule.themes.includes(b.canonical);
+    if(a.kind==='theme'&&b.kind==='theme')return rule.themes.includes(a.canonical)&&rule.themes.includes(b.canonical);
+    return false;
+   }).map(symbol=>({canonical:symbol,label:rulesBySymbol.get(symbol)!.label}));
+   return sources.length?[{id,sources}]:[];
+  });
+  const ruleLinked=ruleEvidence.length>0;
+  const dependency=ruleLinked?(a.kind==='theme'&&b.kind==='theme'?'shared':'direct'):'none';
+  return {key,a,b,ids:[...p.ids],count:p.ids.size,total:distinct.length,ruleLinked,dependency,ruleEvidence,ruleCount:ruleEvidence.length,conditionalA:p.ids.size/a.ids.size,conditionalB:p.ids.size/b.ids.size};
  }).sort((a,b)=>b.count-a.count||Number(a.ruleLinked)-Number(b.ruleLinked)||a.key.localeCompare(b.key));
  return {total:distinct.length,motifs,relationships};
 }
@@ -32,3 +49,5 @@ export function chronologicalEvidence<T extends {id:string;dreamDate:string;crea
  return [...new Map(dreams.filter(d=>!ids||ids.has(d.id)).map(d=>[d.id,d])).values()].sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id));
 }
 export function intensityValue(value:number){return Number.isFinite(value)&&value>=0&&value<=1?Math.round(value*100):null;}
+
+export function relationshipLabel(pair:{dependency?:string;ruleLinked:boolean}){return pair.dependency==='shared'?'Shared rule dependency':pair.ruleLinked?'Direct rule dependency':'Observed co-occurrence';}
