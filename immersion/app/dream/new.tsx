@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import { router, useNavigation, usePreventRemove } from 'expo-router';
+import { router, useNavigation, Stack } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
   RecordingPresets,
@@ -79,13 +79,16 @@ export default function NewDreamScreen() {
 
   const promptRows = useMemo(() => PROMPTS, []);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
-  usePreventRemove(!allowLeave&&(dirty||busy||saving),({data})=>{
+  useEffect(()=>navigation.addListener('beforeRemove',event=>{
+    if(allowLeave||(!dirty&&!busy&&!saving))return;
+    event.preventDefault();
+    const {data}=event;
     if(busyRef.current||saving)return;
     OracleAlert.alert('Leave this dream unfinished?','Your unsaved words and voice note will be discarded. You can keep writing instead.',[
       {text:'Keep writing',style:'cancel'},
       {text:'Discard dream',style:'destructive',onPress:()=>{pendingLeave.current=data.action;setAllowLeave(true);}},
     ]);
-  });
+  }),[navigation,allowLeave,dirty,busy,saving]);
   useEffect(()=>{if(allowLeave&&pendingLeave.current){const action=pendingLeave.current;pendingLeave.current=null;navigation.dispatch(action);}},[allowLeave,navigation]);
   const beginAction=()=>{if(busyRef.current||saving||savedRef.current)return false;busyRef.current=true;setBusy(true);return true;};
   const endAction=()=>{busyRef.current=false;setBusy(false);};
@@ -182,6 +185,7 @@ Your draft is still here so you can try again.`);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <Stack.Screen options={{gestureEnabled:false}}/>
       <LinearGradient colors={['#141127', '#080A18', '#0F1220']} style={StyleSheet.absoluteFill} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
