@@ -9,6 +9,7 @@ import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map/CinematicDreamMap';
 import { LinearGradient } from 'expo-linear-gradient';
+import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { formatDreamDate } from '@/utils/date';
 import { filterDreamsByWindow, projectDreamsForView, type MapViewMode } from '@/core/map/views';
@@ -51,6 +52,7 @@ export default function DreamMapScreen() {
   const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
   const [rendererDetail, setRendererDetail] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
+  const [atlasOpen, setAtlasOpen] = useState(false);
   const [sceneActive, setSceneActive] = useState(true);
   useFocusEffect(useCallback(() => {
     setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
@@ -168,7 +170,7 @@ export default function DreamMapScreen() {
   return (
     <View style={styles.root}>
       <CinematicDreamMap
-        active={sceneActive}
+        active={sceneActive && !atlasOpen}
         dreams={visibleDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
@@ -230,6 +232,22 @@ export default function DreamMapScreen() {
             );
           })}
         </ScrollView>
+
+        {visibleDreams.length > 0 ? (
+          <View style={styles.atlasRow} pointerEvents="box-none">
+            <Pressable accessibilityRole="button" onPress={() => setAtlasOpen(true)} style={styles.atlasButton}>
+              <WebSafeIcon name="search-outline" size={17} color={colours.cyan} /><Text style={styles.atlasText}>Dream Atlas</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => {
+              const alternatives = visibleDreams.filter(dream => dream.id !== selectedDreamId);
+              const pool = alternatives.length ? alternatives : visibleDreams;
+              const dream = pool[Math.floor(Math.random() * pool.length)];
+              if (dream) selectDream(dream);
+            }} style={styles.atlasButton}>
+              <WebSafeIcon name="sparkles" size={16} color={colours.amber} /><Text style={styles.atlasText}>Rediscover</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         {mode === 'timeline' ? (
           <View style={styles.windowRow}>
@@ -296,6 +314,7 @@ export default function DreamMapScreen() {
           </View>
         ) : null}
       </SafeAreaView>
+      {atlasOpen ? <DreamAtlasPicker dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </View>
   );
 }
@@ -314,6 +333,9 @@ const styles = StyleSheet.create({
   diagnosticsTitle: { ...typography.bodyStrong, color: colours.cyan, marginBottom: 5 },
   diagnosticsText: { ...typography.caption, color: colours.textMuted, lineHeight: 17 },
   diagnosticsError: { ...typography.caption, color: colours.amber, marginTop: 5, lineHeight: 16 },
+  atlasRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 18, marginTop: 7 },
+  atlasButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(8,9,24,.86)', borderWidth: 1, borderColor: colours.borderStrong },
+  atlasText: { ...typography.caption, color: colours.text },
   modeScroller: { flexGrow: 0, flexShrink: 0 },
   modeRow: { paddingHorizontal: 18, gap: 7, alignItems: 'center' },
   mode: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(5,5,15,0.76)', borderWidth: 1, borderColor: colours.border },

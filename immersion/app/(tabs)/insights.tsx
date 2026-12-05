@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -33,6 +33,7 @@ export default function InsightsScreen() {
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
   const deepPatterns = useMemo(() => deepUnlocked ? buildDeepPatterns(dreams) : [], [deepUnlocked, dreams]);
 
+  const [openSymbol, setOpenSymbol] = useState<string | null>(null);
   const arc = insights.emotionalArc.slice(-14);
 
   return (
@@ -67,9 +68,12 @@ export default function InsightsScreen() {
       <GlassCard>
         <View style={styles.listBlock}>
           {insights.recurringSymbols.length ? insights.recurringSymbols.slice(0, 10).map((symbol, index) => (
-            <View key={symbol.symbol} style={[styles.row, index > 0 && styles.divider]}>
-              <View style={styles.symbolMarker} /><View style={styles.rowText}><Text style={styles.rowTitle}>{symbol.label}</Text><Text style={styles.rowSub}>Across {symbol.count} dreams · last seen {symbol.lastSeen}</Text></View>
-              <View style={styles.count}><Text style={styles.countText}>×{symbol.count}</Text></View>
+            <View key={symbol.symbol} style={index > 0 && styles.divider}>
+              <Pressable accessibilityRole="button" accessibilityState={{expanded:openSymbol===symbol.symbol}} onPress={()=>setOpenSymbol(openSymbol===symbol.symbol?null:symbol.symbol)} style={styles.row}>
+                <View style={styles.symbolMarker} /><View style={styles.rowText}><Text style={styles.rowTitle}>{symbol.label}</Text><Text style={styles.rowSub}>Across {symbol.count} dreams · tap to explore</Text></View>
+                <View style={styles.count}><Text style={styles.countText}>×{symbol.count} {openSymbol===symbol.symbol?'−':'+'}</Text></View>
+              </Pressable>
+              {openSymbol===symbol.symbol ? visibleDreams.filter(d=>d.analysis.symbols.some(s=>s.canonical===symbol.symbol)).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright}/></Pressable>) : null}
             </View>
           )) : <Text style={styles.empty}>When a symbol returns in a second dream, its count and most recent appearance will show here.</Text>}
         </View>
@@ -166,6 +170,7 @@ const styles = StyleSheet.create({
   threadKnot: { width: 10, height: 10, borderWidth: 1, borderColor: colours.mint, transform: [{ rotate: '45deg' }] },
   threadEnd: { width: 4, height: 4, borderRadius: 2, backgroundColor: colours.mint },
   threadLine: { flex: 1, width: 1, minHeight: 18, backgroundColor: '#518180' },
+  symbolDream: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 13, minHeight: 52, borderRadius: 12, backgroundColor: '#201A32', marginBottom: 7 },
   symbolMarker: { width: 6, height: 6, marginRight: 13, backgroundColor: colours.violetBright, transform: [{ rotate: '45deg' }] },
   themeRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 14 },
   themeName: { flex: 1, ...typography.bodyStrong, color: colours.text },
