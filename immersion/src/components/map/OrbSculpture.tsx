@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
 import { Color, DoubleSide, Group } from 'three';
 import type { DreamRecord } from '@/core/models';
+import { sculptureScale } from '@/core/map/mapExploration';
 import { orbAppearance, orbFamilies } from '@/core/map/orbAppearance';
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
@@ -16,12 +17,13 @@ interface Props {
   material?: UniverseMaterial;
   reduceMotion: boolean;
   quality: EffectiveMapQuality;
+  sceneCount?:number;
   onPress: (dream: DreamRecord) => void;
 }
 
 // Both Fiber hosts run the same sculpture; only the renderer-bound hook differs.
 export function bindDreamOrb(useFrame: typeof frameHook) {
-  return function DreamOrb({ dream, selected, reduceMotion, quality, onPress,resonance=0,resonanceSource=null,material='original' }: Props) {
+  return function DreamOrb({ dream, selected, reduceMotion, quality, onPress,resonance=0,resonanceSource=null,material='original',sceneCount=50 }: Props) {
     const root = useRef<Group>(null);
     const waveAge=useRef(0);
     useEffect(()=>{waveAge.current=0;},[resonance,selected,resonanceSource]);
@@ -35,7 +37,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
       uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
     }), [shape]);
-    const baseScale = 0.43 + Math.max(0,Math.min(1,Number.isFinite(dream.analysis.emotionalIntensity)?dream.analysis.emotionalIntensity:0)) * 0.14 + (dream.isLucid ? 0.035 : 0);
+    const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
       const t = reduceMotion ? 0 : clock.elapsedTime;

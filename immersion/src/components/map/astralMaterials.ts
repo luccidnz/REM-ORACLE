@@ -127,7 +127,9 @@ export const orbFragment = `
     float fresnel=pow(1.0-abs(n.z),2.6);
     float internal=.5+.5*sin(t*19.0+w*7.0+vSheet*2.4-uTime*.42+uPhase);
     colour += mix(uRim,uAccent,.32)*fresnel*(.10+.16*internal+.17*uFocus);
-    colour += uBody*.09;
+    // A soft, non-metallic luminous floor improves small-signature legibility.
+    colour += mix(uBody,uRim,.26)*.13;
+    colour += uRim*fresnel*.065;
     float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
     gl_FragColor = vec4(colour,alpha);
     #include <colorspace_fragment>

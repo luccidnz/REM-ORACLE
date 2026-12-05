@@ -4,6 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { connectionColourForReasons } from '@/core/map/renderPolicy';
 
+import { threadEmphasis } from '@/core/map/mapExploration';
 import { threadLift } from './astralMaterials';
 
 const ARC_SEGMENTS = 5;
@@ -15,9 +16,10 @@ interface Props {
   colour?: string;
   maxAnimatedPulses?: number;
   selectedId?: string|null;
+  waves?:boolean;
 }
 
-export function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14,selectedId=null }: Props) {
+export function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14,selectedId=null,waves=true }: Props) {
   const lines = useRef<LineSegments>(null);
   const dreamMap = useMemo(() => new Map(dreams.map((dream) => [dream.id, dream])), [dreams]);
   const visible = useMemo(() => connections.filter((connection) => dreamMap.has(connection.fromDreamId) && dreamMap.has(connection.toDreamId)), [connections, dreamMap]);
@@ -29,7 +31,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
       const a = dreamMap.get(connection.fromDreamId)!;
       const b = dreamMap.get(connection.toDreamId)!;
       const semantic = new Color(connection.reasons.length ? connectionColourForReasons(connection.reasons) : colour);
-      const emphasis=selectedId?(connection.fromDreamId===selectedId||connection.toDreamId===selectedId?1.65:.25):1;
+      const emphasis=threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId);
       const dx = b.position.x - a.position.x;
       const dy = b.position.y - a.position.y;
       const dz = b.position.z - a.position.z;
@@ -55,13 +57,13 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
   useFrame((state) => {
     if (lines.current) {
       const mat = lines.current.material as LineBasicMaterial;
-      mat.opacity = reduceMotion ? 0.48 : 0.45 + Math.sin(state.clock.elapsedTime * 0.55) * 0.055;
+      mat.opacity = reduceMotion||!waves ? 0.48 : 0.45 + Math.sin(state.clock.elapsedTime * 0.55) * 0.035;
     }
   });
   return (
     <group>
       <lineSegments ref={lines} geometry={geometry} material={material} />
-      {!reduceMotion ? (selectedId?focused:visible).slice(0, maxAnimatedPulses).map((connection, index) => (
+      {waves&&!reduceMotion ? (selectedId?focused:visible).slice(0, selectedId?maxAnimatedPulses:Math.min(3,maxAnimatedPulses)).map((connection, index) => (
         <EnergyPulse key={connection.id} connection={connection} index={index} dreamMap={dreamMap} fallbackColour={colour} sourceId={selectedId} />
       )) : null}
     </group>
