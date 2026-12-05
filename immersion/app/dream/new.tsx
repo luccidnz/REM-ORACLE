@@ -102,7 +102,7 @@ export default function NewDreamScreen() {
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
   const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
     if(!draftReady||busyRef.current||saving||savedRef.current||leaveRequested.current)return;
-    const leave=()=>{if(discardingRef.current)return;discardingRef.current=true;void clearDraft().then(()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);}).catch(()=>{discardingRef.current=false;setDraftStorageError(true);OracleAlert.alert('Unable to clear draft recovery','The unfinished text could not be removed from device storage. Try again.');});};
+    const leave=()=>{if(discardingRef.current)return;discardingRef.current=true;const exitDraft=()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);};void clearDraft().then(exitDraft).catch(()=>{discardingRef.current=false;setDraftStorageError(true);OracleAlert.alert('Unable to clear draft recovery','The recovery copy may remain on this device. You can retry, or leave without confirming deletion.',[{text:'Stay',style:'cancel'},{text:'Leave anyway',onPress:()=>{discardingRef.current=true;exitDraft();}}]);});};
     if(!dirty&&!recordingRef.current){leave();return;}
     OracleAlert.alert('Leave this dream unfinished?','Your unsaved words, recovery copy and voice note will be discarded. You can keep writing instead.',[
       {text:'Keep writing',style:'cancel'},
