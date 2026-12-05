@@ -189,7 +189,7 @@ try{
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
- await page.waitForTimeout(4000);
+ await page.waitForTimeout(6500);
  await label('Controls').click();await text('Map diagnostics').click();
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
  if(await sample.isVisible()){const report=await sample.innerText();assert.match(report,/p95 [\d.]+ ms/);assert.match(report,/Draw calls: \d+/);step('Local graphics metrics (CI software renderer): '+report.replace(/\n/g,' | '));}else{await waitText('No frame sample yet. Explore the map before opening diagnostics.').catch(()=>{});step('No sufficient frame sample in CI; device measurements still required');}
@@ -208,8 +208,10 @@ try{
  await capture('demo-resonance-narrow');
  await page.setViewportSize({width:412,height:840});
  await text('Rule links on').click();await waitText('Rule links off');
+ assert.equal(await page.getByText('Shared rule dependency',{exact:false}).filter({visible:true}).count(),0,'hide shared as well as direct rule dependencies');
  await text('Emotions').click();await text('Elapsed time').click();
- const chartPoint=page.getByRole('button',{name:/^Inspect .* on emotional chart$/}).filter({visible:true}).first();await chartPoint.click();await waitText('Open selected dream →');await capture('demo-emotions');
+ const chartPoint=page.getByRole('button',{name:/^Inspect .* on emotional chart$/}).filter({visible:true}).first();await chartPoint.click();await waitText('Open selected dream →');await waitText('Latest 12 of 12 dreams · intensity 0–100');await capture('demo-emotions');
+ await text('Explore 12 plotted dreams +').click();await text('30 days').click();await waitText('Latest 2 of 2 dreams · intensity 0–100');await text('All in view').click();
  await text('Profile').click();
  await page.getByRole('button',{name:/^Open .* lucid dreams$/}).filter({visible:true}).first().click();
  await waitText('Dream Journal');

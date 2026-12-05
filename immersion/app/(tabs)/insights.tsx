@@ -13,7 +13,7 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
-import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue,relationshipLabel } from '@/core/map/observatoryEvidence';
+import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue,relationshipLabel,emotionalWindow } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements } from '@/stores/useSettingsStore';
@@ -49,9 +49,15 @@ export default function InsightsScreen() {
   useEffect(()=>{if(params.section==='symbols'){setSection('symbols');setMore(8);setMotif(null);setEntryLimit(12);router.setParams({section:undefined});}},[params.section]);
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
+  const [arcDays,setArcDays]=useState<number|null>(null);
+  const [arcListOpen,setArcListOpen]=useState(false);
+  const [chartWidth,setChartWidth]=useState(240);
+  const emotionalDreams=useMemo(()=>emotionalWindow(visibleDreams,arcDays),[visibleDreams,arcDays]);
 
-  const arc=useMemo(()=>chronologicalEvidence(visibleDreams).slice(-14).map(d=>({id:d.id,date:d.dreamDate,mood:d.analysis.dominantMood,intensity:intensityValue(d.analysis.emotionalIntensity),dream:d})),[visibleDreams]);
+  const arc=useMemo(()=>emotionalDreams.slice(-14).map(d=>({id:d.id,date:d.dreamDate,mood:d.analysis.dominantMood,intensity:intensityValue(d.analysis.emotionalIntensity),dream:d})),[emotionalDreams]);
   const selectedArc=arc.find(p=>p.id===arcSelection);
+  const chartPoints=arc.map((point,i)=>({x:arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc.at(-1)!.date):(i+.5)/arc.length,y:point.intensity}));
+  const moodCounts=Object.entries(emotionalDreams.reduce<Record<string,number>>((counts,d)=>{const mood=d.analysis.dominantMood;counts[mood]=(counts[mood]??0)+1;return counts;},{})).sort((a,b)=>b[1]-a[1]);
   const activeMotif=evidence.motifs.find(m=>m.key===motif);
   const motifEntries=useMemo(()=>activeMotif?chronologicalEvidence(visibleDreams,activeMotif.ids):[],[activeMotif,visibleDreams]);
   const [motifKind,setMotifKind]=useState<'all'|'symbol'|'theme'>('all');
@@ -59,7 +65,7 @@ export default function InsightsScreen() {
 
   return (
     <Screen>
-      <VeilHeader title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
+      <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
       <View style={[styles.sectionNav,styles.primaryNav]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
       {section==='overview'?<>
       <View style={styles.stats}>
@@ -107,16 +113,22 @@ export default function InsightsScreen() {
       <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
       <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a chart point or a dream below to inspect it. Missing intensity values are not plotted.</Text>
       <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>
+      <View style={styles.sectionNav}>{([{label:'All in view',days:null},{label:'90 days',days:90},{label:'30 days',days:30}] as const).map(r=><Pressable key={r.label} accessibilityRole="button" accessibilityState={{selected:arcDays===r.days}} onPress={()=>{setArcDays(r.days);setArcSelection(null);setArcListOpen(false);}} style={[styles.navChip,arcDays===r.days&&styles.navActive]}><Text style={styles.navText}>{r.label}</Text></Pressable>)}</View>
+      <Text style={styles.explain}>Ranges end on the latest recorded date in your permitted Insights window.</Text>
       <GlassCard><View style={styles.arcPanel}>
-      <Text style={styles.arcKey}>Latest {arc.length} {arc.length===1?'dream':'dreams'} · intensity scale 0–100</Text>
-      <View style={{height:150,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
+      <Text style={styles.arcKey}>Latest {arc.length} of {emotionalDreams.length} {emotionalDreams.length===1?'dream':'dreams'} · intensity 0–100</Text>
+      <View onLayout={e=>setChartWidth(e.nativeEvent.layout.width)} style={{height:150,position:'relative',borderLeftWidth:1,borderBottomWidth:1,borderColor:colours.borderStrong,marginHorizontal:10}}>
       {[0,50,100].map(v=><View key={v} style={{position:'absolute',bottom:`${v}%`,left:0,right:0,borderTopWidth:1,borderColor:colours.border}}><Text style={[styles.arcDate,{position:'absolute',left:-28,top:-8}]}>{v}</Text></View>)}
-      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;if(x===null||point.intensity===null)return null;return <Pressable key={point.id} accessibilityRole="button" accessibilityLabel={'Inspect '+point.dream.title+' on emotional chart'} accessibilityState={{selected:arcSelection===point.id}} onPress={()=>setArcSelection(point.id)} style={{position:'absolute',left:`${x*100}%`,bottom:`${point.intensity}%`,width:44,height:44,alignItems:'center',justifyContent:'center',transform:[{translateX:-22},{translateY:22}],zIndex:arcSelection===point.id?2:1}}><View style={{width:arcSelection===point.id?15:9,height:arcSelection===point.id?15:9,borderRadius:8,borderWidth:arcSelection===point.id?2:0,borderColor:colours.white,backgroundColor:palette.glow}}/></Pressable>;})}
+      {chartPoints.slice(1).map((point,i)=>{const prev=chartPoints[i]!;if(point.x===null||prev.x===null||point.y===null||prev.y===null)return null;const dx=(point.x-prev.x)*chartWidth,dy=-(point.y-prev.y)*1.5,length=Math.hypot(dx,dy);return <View key={'trace:'+i} pointerEvents="none" style={{position:'absolute',left:(point.x+prev.x)*chartWidth/2-length/2,bottom:(point.y+prev.y)*.75,width:length,height:1.5,backgroundColor:'#9182C6',opacity:.65,transform:[{rotate:Math.atan2(dy,dx)*180/Math.PI+'deg'}]}}/>;})}
+      {arc.map((point,index)=>{const palette=MOOD_PALETTE[point.mood];const x=arcMode==='elapsed'?elapsedPosition(point.date,arc[0]!.date,arc[arc.length-1]!.date):(index+.5)/arc.length;if(x===null||point.intensity===null)return null;return <Pressable key={point.id} accessibilityRole="button" accessibilityLabel={'Inspect '+point.dream.title+' on emotional chart'} accessibilityState={{selected:arcSelection===point.id}} onPress={()=>setArcSelection(point.id)} style={{position:'absolute',left:`${x*100}%`,bottom:`${point.intensity}%`,width:44,height:44,alignItems:'center',justifyContent:'center',transform:[{translateX:-22},{translateY:22}],zIndex:arcSelection===point.id?2:1}}><View style={{width:24,height:24,borderRadius:12,backgroundColor:palette.glow+'24',alignItems:'center',justifyContent:'center'}}><View style={{width:arcSelection===point.id?15:9,height:arcSelection===point.id?15:9,borderRadius:8,borderWidth:arcSelection===point.id?2:0,borderColor:colours.white,backgroundColor:palette.glow}}/></View></Pressable>;})}
       </View><View style={styles.axis}><Text style={styles.arcDate}>{arc[0]?.date??'No entries'}</Text><Text style={styles.arcDate}>{arc.at(-1)?.date??''}</Text></View>
       <View style={styles.sectionNav}>{[...new Set(arc.map(p=>p.mood))].map(m=><Text key={m} style={[styles.rowSub,{color:MOOD_PALETTE[m].glow}]}>● {MOOD_PALETTE[m].label}</Text>)}</View>
+      <Text style={styles.explain}>Lines connect recorded entries only; they do not estimate feelings between dreams.</Text>
       </View></GlassCard>
+      <GlassCard style={{padding:12,marginTop:10}}><Text style={styles.rowTitle}>Mood distribution · {emotionalDreams.length} dreams</Text>{moodCounts.map(([key,count])=>{const mood=MOOD_PALETTE[key as keyof typeof MOOD_PALETTE];return <View key={key} style={{marginTop:8}}><Text style={styles.rowSub}>{mood?.label??key} · {count}</Text><View style={{height:5,borderRadius:4,backgroundColor:'#293047',marginTop:4}}><View style={{height:5,borderRadius:4,width:`${100*count/Math.max(1,emotionalDreams.length)}%`,backgroundColor:mood?.glow??colours.cyan}}/></View></View>;})}</GlassCard>
       {selectedArc?<GlassCard strong style={{padding:12,marginTop:8}}><Text style={styles.rowTitle}>{selectedArc.dream.title}</Text><Text style={styles.rowSub}>{selectedArc.date} · {MOOD_PALETTE[selectedArc.mood].label} · {selectedArc.intensity===null?'Intensity unavailable':selectedArc.intensity+'/100 wording intensity'}</Text><Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${selectedArc.id}`)} style={styles.row}><Text style={styles.countText}>Open selected dream →</Text></Pressable></GlassCard>:null}
-      <GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:arcListOpen}} onPress={()=>setArcListOpen(v=>!v)} style={styles.row}><Text style={styles.rowTitle}>{arcListOpen?'Hide':'Explore'} {arc.length} plotted dreams {arcListOpen?'−':'+'}</Text></Pressable>
+      {arcListOpen?<GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>:null}
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>

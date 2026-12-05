@@ -51,3 +51,6 @@ export function chronologicalEvidence<T extends {id:string;dreamDate:string;crea
 export function intensityValue(value:number){return Number.isFinite(value)&&value>=0&&value<=1?Math.round(value*100):null;}
 
 export function relationshipLabel(pair:{dependency?:string;ruleLinked:boolean}){return pair.dependency==='shared'?'Shared rule dependency':pair.ruleLinked?'Direct rule dependency':'Observed co-occurrence';}
+
+// Relative to latest valid date in the already-entitled input, not today.
+export function emotionalWindow<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],days:number|null){const ordered=chronologicalEvidence(dreams);if(days===null)return ordered;const valid=ordered.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.dreamDate)&&Number.isFinite(Date.parse(d.dreamDate))&&new Date(Date.parse(d.dreamDate)).toISOString().slice(0,10)===d.dreamDate);const end=Date.parse(valid.at(-1)?.dreamDate??'');if(!Number.isFinite(end)||!Number.isFinite(days)||days<1)return [];return valid.filter(d=>Date.parse(d.dreamDate)>=end-(Math.floor(days)-1)*86400000);}
