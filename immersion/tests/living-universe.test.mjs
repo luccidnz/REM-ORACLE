@@ -59,3 +59,9 @@ test('large vaults remain bounded, deterministic and retain every dream',()=>{
  assert.ok(constellationFrame(result.dreams,result.groups[0].ids).distance<=38);
  assert.equal(livingConstellations(ds,0).groups.length,0);
 });
+
+test('same-day archaeology uses recording order and avoids arbitrary ID order',()=>{
+ const first={...a,id:'z',dreamDate:'2025-02-01',createdAt:'2025-02-01T01:00:00Z'};
+ const second={...b,id:'a',dreamDate:'2025-02-01',createdAt:'2025-02-01T02:00:00Z'};
+ const archive=archaeology([second,first]);assert.equal(archive.oldest.id,'z');assert.equal(archive.pairs[0].first.id,'z');assert.equal(archive.pairs[0].daysApart,0);
+});

@@ -2,7 +2,7 @@ import { hashString } from '../../utils/hash.js';
 
 type Motif = { key: string; label: string };
 type DreamLike = {
-  id: string; title: string; dreamDate: string; isLucid: boolean;
+  id: string; title: string; dreamDate: string; createdAt?:string; isLucid: boolean;
   position: {x:number;y:number;z:number};
   analysis: {symbols: readonly {canonical:string;label:string}[]; themes: readonly {label:string}[]; dominantMood:string};
 };
@@ -104,8 +104,9 @@ export function compareDreams(a:DreamLike,b:DreamLike) {
   return {shared:am.filter(m=>bk.has(m.key)),onlyA:am.filter(m=>!bk.has(m.key)),onlyB:bm.filter(m=>!ak.has(m.key)),
     daysApart:Math.abs(Date.parse(a.dreamDate)-Date.parse(b.dreamDate))/86400000};
 }
+function chronology(a:DreamLike,b:DreamLike){return a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
 export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
-  const sorted=dreams.slice().sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||a.id.localeCompare(b.id));
+  const sorted=dreams.slice().sort(chronology);
   const byId=new Map(sorted.map(d=>[d.id,d]));
   const order=new Map(sorted.map((d,i)=>[d.id,i]));
   const oldest=sorted[0];
@@ -125,7 +126,7 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const found=recurringMotifs(dreams);
   const items:{key:string;title:string;body:string;ids:string[]}[]=[];
   if(dreams.length) {
-    const first=dreams.slice().sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||a.id.localeCompare(b.id))[0]!;
+    const first=dreams.slice().sort(chronology)[0]!;
     items.push({key:'first',title:'First light',body:'The earliest recorded dream in this view.',ids:[first.id]});
   }
   const lucid=dreams.filter(d=>d.isLucid);
