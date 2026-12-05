@@ -34,7 +34,7 @@ function summariseScene(text: string, scenes: { part: string }[], symbols: Dream
 // infer a chronological arc from lexicon counts or someone else's feelings.
 export function explicitFeelingShift(text:string){
  const found:{word:string;key:string;index:number}[]=[];
- const cues=/\bI\s+(?:felt|feel|was feeling|became)\s+(?:(?:very|really|so|quite|deeply|extremely|rather|suddenly|surprisingly)\s+){0,3}([a-z]+(?:\s+[a-z]+){0,2})/gi;
+ const cues=/\bI\s+(?:felt|feel|was feeling|became)\s+(?:(?:very|really|so|quite|deeply|extremely|rather|suddenly|surprisingly)\s+){0,3}(?=([a-z]+(?:\s+[a-z]+){0,2}))/gi;
  for(const m of text.matchAll(cues)){
   const phrase=m[1]!.toLowerCase();
   const candidates=Object.entries(EMOTION_LEXICON).flatMap(([key,terms])=>terms.filter(term=>phrase===term||phrase.startsWith(term+' ')).map(word=>({word,key}))).sort((a,b)=>b.word.length-a.word.length);
@@ -95,8 +95,8 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
     }
     const shift=explicitFeelingShift(text);
     if(shift){
-      reflection.push(`You explicitly describe feeling ${quote(shift.from)} and later ${quote(shift.to)}. Rather than assigning the whole dream one feeling, consider what changed in the scene between those moments.`);
-      prompts.push(`What happened between feeling ${quote(shift.from)} and ${quote(shift.to)}?`);
+      reflection.push(`You explicitly describe feeling ${quote(shift.from)} and later in your account ${quote(shift.to)}. Rather than assigning the whole dream one feeling, consider whether the scenes connect those feelings.`);
+      prompts.push(`Do you recall what connects feeling ${quote(shift.from)} and ${quote(shift.to)}?`);
     }
     const main = symbols[0];
     if (main) {

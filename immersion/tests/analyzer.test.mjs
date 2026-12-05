@@ -151,3 +151,9 @@ test('shared symbol themes are presented as possibilities rather than fixed mean
  assert.match(r.interpretation,/both[\s\S]*bridge[\s\S]*door|both[\s\S]*door[\s\S]*bridge/i);
  assert.match(r.interpretation,/own associations/);
 });
+
+test('adjacent feeling clauses do not swallow the next first-person cue',async()=>{
+ const {explicitFeelingShift}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.deepEqual(explicitFeelingShift('I felt calm then I felt afraid'),{from:'calm',to:'afraid'});
+ assert.equal(explicitFeelingShift('I felt calm then I felt very calm'),null);
+});
