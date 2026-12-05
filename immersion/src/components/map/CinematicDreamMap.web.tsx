@@ -182,7 +182,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={waves?selectedDreamId:null} />
-          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections}/>:null}
+          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation}/>:null}
           {dreams.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}

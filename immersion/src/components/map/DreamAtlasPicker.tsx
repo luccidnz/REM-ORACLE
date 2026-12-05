@@ -14,12 +14,12 @@ const lenses: { key: Lens; label: string }[] = [
 ];
 const familyNames = { veil: 'Interference veil', helix: 'Braided helix', calyx: 'Mineral calyx', rift: 'Fractured rift', drift: 'Ink drift' };
 
-export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose }: {
-  dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null;
+export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose,initialLens='all' }: {
+  dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null; initialLens?:Lens;
   onSelect: (dream: DreamRecord) => void; onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [lens, setLens] = useState<Lens>('all');
+  const [lens, setLens] = useState<Lens>(initialLens);
   const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
   const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked), [dreams, query, lens, linked]);
   const surprise = () => { const dream = rediscoverDream(results, selectedId); if (dream) onSelect(dream); };
