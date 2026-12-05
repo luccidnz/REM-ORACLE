@@ -39,7 +39,12 @@ try{
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('console',msg=>{if(msg.type()==='error'&&/THREE\.WebGLProgram|Shader Error|WebGL.*(?:INVALID_OPERATION|CONTEXT_LOST)/i.test(msg.text()))errors.push(msg.text());});
  await page.goto(base,{waitUntil:'domcontentloaded'});
+ await label('REM ORACLE by Tohunga-Tech').waitFor({state:'visible',timeout:30000});
+ const bootSeen=Date.now();
  await page.getByText('Skip',{exact:true}).or(page.getByText('Dream Map',{exact:true})).filter({visible:true}).first().waitFor({state:'visible',timeout:45000});
+ const bootElapsed=Date.now()-bootSeen;
+ assert.ok(bootElapsed>=8700&&bootElapsed<20000,'Nine-second splash with reduced motion: '+bootElapsed+'ms');
+ step('Nine-second splash measured '+bootElapsed+'ms');
  if(await text('Skip').isVisible())await text('Skip').click();
  await waitText('Dream Map');
  assert.equal(await page.evaluate(()=>crossOriginIsolated),true,'SQLite isolation headers');
@@ -127,6 +132,10 @@ try{
  if(await muteSound.isVisible())await muteSound.click();
  await playSound.click();await muteSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume<=.22&&/mist.?forest/i.test(a.currentSrc||a.src)));
+ await text('Astral Current').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&/astral.?current/i.test(a.currentSrc||a.src))&&[...window.__oracleMedia].every(a=>a.paused||/astral.?current/i.test(a.currentSrc||a.src)));
+ await text('Tidal Veil').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&/tidal.?veil/i.test(a.currentSrc||a.src))&&[...window.__oracleMedia].every(a=>a.paused||/tidal.?veil/i.test(a.currentSrc||a.src)));
  await muteSound.click();await playSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
  step('Actual soundscape plays at bounded gain and mutes');

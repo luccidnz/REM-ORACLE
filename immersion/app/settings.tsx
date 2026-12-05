@@ -155,10 +155,9 @@ export default function SettingsScreen() {
 
       <SectionLabel style={styles.section}>Ritual & Motion</SectionLabel>
       <GlassCard>
-        <SettingSwitch icon="sparkles-outline" title="Full ritual boot" body="Play the complete ~10 second cinematic opening." value={settings.fullBootEveryLaunch} onChange={(value) => safeUpdate('fullBootEveryLaunch', value)} />
         <SettingSwitch icon="volume-high-outline" title="Ambient sound" body="Play gentle non-tonal soundscapes. Choose a sound or volume in Universe Studio." value={settings.soundEnabled} onChange={(value) => safeUpdate('soundEnabled', value)} />
         <SettingSwitch icon="phone-portrait-outline" title="Haptic feedback" body="Subtle tactile response for meaningful actions." value={settings.hapticsEnabled} onChange={(value) => safeUpdate('hapticsEnabled', value)} />
-        <SettingSwitch icon="accessibility-outline" title="Reduce motion" body="Shorten boot and minimise drifting, pulsing, and camera easing." value={settings.reduceMotion} onChange={(value) => safeUpdate('reduceMotion', value)} last />
+        <SettingSwitch icon="accessibility-outline" title="Reduce motion" body="Keep the nine-second opening still and minimise drifting, pulsing and camera easing." value={settings.reduceMotion} onChange={(value) => safeUpdate('reduceMotion', value)} last />
       </GlassCard>
 
       <SectionLabel style={styles.section}>Dream Map Quality</SectionLabel>

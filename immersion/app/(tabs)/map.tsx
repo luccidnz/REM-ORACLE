@@ -176,7 +176,7 @@ export default function DreamMapScreen() {
   useFocusEffect(useCallback(() => {
     try {if (universe.ready && soundEnabled && sceneActive && !portalId) startAmbience();}catch{/* autoplay can be restricted by the browser */}
     return pauseAmbience;
-  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready]));
+  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);

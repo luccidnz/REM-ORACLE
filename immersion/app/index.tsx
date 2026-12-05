@@ -1,25 +1,24 @@
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, spacing, typography } from '@/theme/tokens';
 
-const FULL_BOOT_MS = 9800;
-const QUICK_BOOT_MS = 2300;
+const FULL_BOOT_MS = 9000;
 const messages = ['Opening the vault', 'Tracing dream threads', 'Listening for symbols', 'Aligning the constellation'];
 const splashSource = require('../assets/branding/rem-oracle-splash-portrait.png');
 
 export default function BootScreen() {
   const onboarded = useSettingsStore((state) => state.hasCompletedOnboarding);
-  const fullBoot = useSettingsStore((state) => state.fullBootEveryLaunch);
   const reduceMotion = useReducedMotionPreference();
   const battery = useSettingsStore((state) => state.mapQuality === 'battery');
-  const duration = reduceMotion ? 1000 : fullBoot ? FULL_BOOT_MS : QUICK_BOOT_MS;
+  const duration = FULL_BOOT_MS;
   const [stage, setStage] = useState(0);
-  const [canEnter, setCanEnter] = useState(false);
+  const [artReady,setArtReady]=useState(false);
+  const latestOnboarded=useRef(onboarded);latestOnboarded.current=onboarded;
   const departed = useRef(false);
   const drift = useRef(new Animated.Value(0)).current;
   const { width, height } = useWindowDimensions();
@@ -28,25 +27,22 @@ export default function BootScreen() {
   const enter = useCallback(() => {
     if (departed.current) return;
     departed.current = true;
-    router.replace(onboarded ? '/(tabs)/map' : '/onboarding');
-  }, [onboarded]);
+    router.replace(latestOnboarded.current ? '/(tabs)/map' : '/onboarding');
+  }, []);
 
-  useEffect(() => {
-    const timers = [setTimeout(enter, duration), setTimeout(() => setCanEnter(true), Math.min(1800, duration / 3))];
-    if (!reduceMotion) {
-      for (let i = 1; i < messages.length; i++) {
-        timers.push(setTimeout(() => setStage(i), duration * i / messages.length));
-      }
-    }
-    const animation = Animated.timing(drift, {
-      toValue: 1, duration, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web',
-    });
-    if (!reduceMotion && !battery) animation.start();
-    return () => {
-      timers.forEach(clearTimeout);
-      animation.stop();
-    };
-  }, [battery, drift, duration, enter, reduceMotion]);
+  // Count the actual visible opening, not the database hydration or image fetch.
+  // A motion preference change must never reset or shorten the opening clock.
+  useEffect(()=>{
+    if(!artReady)return;
+    const timers=[setTimeout(enter,duration)];
+    for(let i=1;i<messages.length;i++)timers.push(setTimeout(()=>setStage(i),duration*i/messages.length));
+    return()=>timers.forEach(clearTimeout);
+  },[artReady,duration,enter]);
+  useEffect(()=>{
+    if(!artReady||reduceMotion||battery)return;
+    const animation=Animated.timing(drift,{toValue:1,duration,easing:Easing.out(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
+    animation.start();return()=>animation.stop();
+  },[artReady,battery,drift,duration,reduceMotion]);
 
   return (
     <SafeAreaView style={styles.safe}>
@@ -55,6 +51,7 @@ export default function BootScreen() {
         <View style={[styles.hero, { width: heroWidth, height: heroHeight, maxHeight: heroWidth * 1.78 }]}>
           <Animated.Image
             source={splashSource}
+            onLoadEnd={()=>setArtReady(true)}
             accessibilityLabel="REM ORACLE by Tohunga-Tech"
             resizeMode="cover"
             style={[styles.art, !reduceMotion && !battery && {
@@ -68,11 +65,7 @@ export default function BootScreen() {
             {messages.map((message, i) => <View key={message} style={[styles.segment, i <= stage && styles.lit]} />)}
           </View>
           <Text style={styles.message}>{messages[stage]}</Text>
-          <View style={styles.actionSlot}>
-            {canEnter && <Pressable onPress={enter} accessibilityRole="button" style={({ pressed }) => [styles.enter, pressed && styles.pressed]}>
-              <Text style={styles.enterText}>Enter now</Text>
-            </Pressable>}
-          </View>
+          <View style={styles.actionSlot}><Text style={styles.enterText}>REM ORACLE · TOHUNGA-TECH</Text></View>
         </View>
       </ScrollView>
     </SafeAreaView>

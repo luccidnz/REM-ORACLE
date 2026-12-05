@@ -33,3 +33,8 @@ The app's interpretation is reflective, not diagnostic or predictive. The graph'
 - Local spectral audit of this generator: 95% energy below 530 Hz (Tidal Veil), 718 Hz (Mist Forest), 281 Hz (Astral Current); each below 0.15% energy above 2 kHz. These measurements are not a claim of tinnitus relief or subjective comfort.
 - Verify each selection persists, plays at the bounded gain, fades in gently, mutes immediately, and pauses on blur/background and portal entry. Test physical Android speakers and headphones at low volume. Never force sound on or describe it as medical treatment.
 - Verify unfinished text is restored after reload, can be deliberately kept for later, and is cleared after successful save or explicit discard. Voice notes are not part of recovery. Keep-for-later is unavailable while a voice recording is attached or active.
+
+## December audio and opening feedback
+- Replaces earlier similar filtered-noise presets with independent arrangements: surf breakers, irregular soft forest droplets and low-register changing chord clouds. Prior spectral measurements apply only to the superseded generator.
+- The branded opening runs 9,000 ms after image load completes, even in reduced-motion or battery mode. No early skip or quick-mode override; direct deep links retain their navigation state. Verify actual cold Android launch separately.
+- Browser acceptance measures splash duration and checks the actual active audio source while switching all three presets, with no simultaneous old source.

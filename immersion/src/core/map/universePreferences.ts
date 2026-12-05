@@ -4,9 +4,9 @@ export const VOLUMES=[.06,.16,.28] as const;
 export const SOUNDSCAPES=['tidal-veil','mist-forest','astral-current'] as const;
 export type Soundscape=typeof SOUNDSCAPES[number];
 export const SOUNDSCAPE_INFO:Record<Soundscape,{label:string;description:string}>={
- 'tidal-veil':{label:'Tidal Veil',description:'Slow, warm surf-like swells. No pitched drone.'},
- 'mist-forest':{label:'Mist Forest',description:'Soft wind-like layers, with gently moving air.'},
- 'astral-current':{label:'Astral Current',description:'Dark, low, spacious breathing textures.'},
+ 'tidal-veil':{label:'Tidal Veil',description:'Four rolling ocean swells, foam and quiet troughs.'},
+ 'mist-forest':{label:'Mist Forest',description:'Scattered soft rain droplets and moving forest air.'},
+ 'astral-current':{label:'Astral Current',description:'Low, slowly changing musical chords with soft spaces between them.'},
 };
 export const ambienceGain=(volume:number)=>Math.max(0,Math.min(.22,Number.isFinite(volume)?volume*.78:0));
 export type UniversePreferences={material:UniverseMaterial;volume:number;waves:boolean;drift:boolean;soundscape:Soundscape};

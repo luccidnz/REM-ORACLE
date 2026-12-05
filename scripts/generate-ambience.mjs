@@ -1,42 +1,52 @@
-// Original deterministic stereo sound design. No pitched oscillators, samples
-// or third-party licences. Circular, non-resonant filtering and slow envelopes.
+// Original sound design, deterministic and regenerated at assembly.
+// Three independent compositions, not EQ variants of one shared noise bed.
+// All audio is local. No high pitched drones, bells, samples or external licences.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 const rate=24000,seconds=36,N=rate*seconds,TAU=2*Math.PI;
-const profiles=[
- {name:'tidal-veil',seed:231,low:105,mid:340,high:720,weight:[.35,.48,.17],swells:3},
- {name:'mist-forest',seed:927,low:145,mid:440,high:880,weight:[.27,.50,.23],swells:2},
- {name:'astral-current',seed:1837,low:88,mid:245,high:570,weight:[.52,.38,.10],swells:1},
-];
-function noise(seed){let state=seed>>>0;const a=new Float32Array(N);for(let i=0;i<N;i++){state^=state<<13;state^=state>>>17;state^=state<<5;a[i]=(state>>>0)/2147483648-1;}return a;}
-function lowpass(input,hz){const a=1-Math.exp(-TAU*hz/rate),out=new Float32Array(N);let v=0;for(let j=0;j<2;j++)for(let i=0;i<N;i++){v+=a*(input[i]-v);if(j===1)out[i]=v;}return out;}
-function band(input,lo,hi){const slow=lowpass(input,lo),ac=new Float32Array(N);for(let i=0;i<N;i++)ac[i]=input[i]-slow[i];return lowpass(lowpass(lowpass(ac,hi),hi),hi);}
-function rms(a){let s=0;for(const x of a)s+=x*x;return Math.sqrt(s/a.length);}
-function texture(seed,p){
- const n=noise(seed),layers=[band(n,36,p.low),band(n,95,p.mid),band(n,260,p.high)],normal=layers.map(rms),result=new Float32Array(N);
- for(let i=0;i<N;i++){const phase=TAU*i/N,slow=.78+.16*Math.sin(phase*p.swells+.7)+.06*Math.sin(phase*5+1.3),breath=.77+.23*Math.sin(phase*(p.swells+2)+1.8);result[i]=slow*(p.weight[0]*layers[0][i]/normal[0]+p.weight[1]*layers[1][i]/normal[1]+p.weight[2]*breath*layers[2][i]/normal[2]);}
- return result;
+function noise(seed){let x=seed>>>0;const a=new Float32Array(N);for(let i=0;i<N;i++){x^=x<<13;x^=x>>>17;x^=x<<5;a[i]=(x>>>0)/2147483648-1;}return a;}
+function low(input,hz){const k=1-Math.exp(-TAU*hz/rate),a=new Float32Array(N);let y=0;for(let j=0;j<2;j++)for(let i=0;i<N;i++){y+=k*(input[i]-y);if(j===1)a[i]=y;}return a;}
+function band(seed,lo,hi){const n=noise(seed),dc=low(n,lo);for(let i=0;i<N;i++)n[i]-=dc[i];const a=low(low(low(n,hi),hi),hi);let e=0;for(const x of a)e+=x*x;const g=Math.sqrt(N/e);for(let i=0;i<N;i++)a[i]*=g;return a;}
+function envelope(t,start,length,attack=.35){const x=((t-start+seconds)%seconds)/length;if(x>=1)return 0;const a=Math.min(1,x/attack),r=Math.min(1,(1-x)/(1-attack));const v=Math.min(a,r);return v*v*(3-2*v);}
+function stereo(){return [new Float32Array(N),new Float32Array(N)];}
+function tidal(){
+ const [l,r]=stereo(),deep=band(231,34,140),surf=band(335,120,940),foam=band(441,360,1350),wide=band(543,180,850);
+ // Four asymmetric breakers with real quiet troughs and receding foam.
+ const waves=[[0,8.8,.72],[9.5,7.8,1],[18,9.5,.86],[28.6,7.4,.94]];
+ for(let i=0;i<N;i++){const t=i/rate;let crest=0,tail=0;for(const [s,d,g] of waves){crest+=g*envelope(t,s,d,.27);tail+=g*envelope(t,s+1.2,d*.84,.17);}
+ const body=.12*deep[i]+crest*(.30*deep[i]+.55*surf[i])+.23*tail*foam[i];const side=.15*crest*wide[i];l[i]=body+side;r[i]=body-side;}
+ return [l,r];
 }
-function generate(p){
- const centre=texture(p.seed,p),side=texture(p.seed+153,p),left=new Float32Array(N),right=new Float32Array(N);
- let sumL=0,sumR=0;
- for(let i=0;i<N;i++){const phase=TAU*i/N,width=.19+.08*Math.sin(phase+1.2);left[i]=centre[i]+width*side[i];right[i]=centre[i]-width*side[i];sumL+=left[i];sumR+=right[i];}
- let peak=0,energy=0;
- for(let i=0;i<N;i++){left[i]-=sumL/N;right[i]-=sumR/N;peak=Math.max(peak,Math.abs(left[i]),Math.abs(right[i]));energy+=left[i]**2+right[i]**2;}
- const gain=Math.min(.16/Math.sqrt(energy/(2*N)),.68/peak);
- const b=Buffer.alloc(44+N*4);
- b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(N*4,40);
- let jump=0,maxStep=0,diffEnergy=0;
- for(let i=0;i<N;i++){
-  b.writeInt16LE(Math.round(left[i]*gain*32767),44+i*4);b.writeInt16LE(Math.round(right[i]*gain*32767),46+i*4);
-  const j=(i+1)%N,dl=left[j]-left[i],dr=right[j]-right[i],step=Math.max(Math.abs(dl),Math.abs(dr))*gain;
-  maxStep=Math.max(maxStep,step);diffEnergy+=dl*dl+dr*dr;if(i===N-1)jump=step;
- }
- const spectralProxy=Math.sqrt(diffEnergy/energy);
- if(peak*gain>.681||jump>.025||maxStep>.09||spectralProxy>.18)throw Error('Audio QA failed: '+p.name+' '+jump+' '+spectralProxy);
- console.log(p.name+': peak '+(peak*gain).toFixed(3)+', RMS '+(Math.sqrt(energy/(2*N))*gain).toFixed(3)+', loop step '+jump.toFixed(5)+', maximum adjacent step '+maxStep.toFixed(5)+', derivative/RMS '+spectralProxy.toFixed(4)+', duration '+seconds+'s');
+function forest(){
+ const [l,r]=stereo(),wind=band(927,80,370),leaves=band(1033,300,1100),drops=band(1129,190,1100),other=band(1281,210,1000);
+ // Slow moving wind beneath small, unpitched rain/leaf droplets. Each droplet
+ // has its own location and rounded attack; no repeating metronome.
+ let state=2887;const random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+ const events=[];let t=.2;while(t<seconds){events.push([t,.07+random()*.19,.14+random()*.32,random()*1.6-.8]);t+=.13+random()*.65;}
+ const dl=new Float32Array(N),dr=new Float32Array(N);
+ for(const [s,d,g,pan] of events){const count=Math.round(d*rate);for(let k=0;k<count;k++){const i=(Math.round(s*rate)+k)%N;const x=k/count,e=Math.sin(Math.PI*Math.min(1,x*4))**2*Math.exp(-3*x);const smooth=x<.25?e:Math.exp(-3*x)*Math.min(1,(1-x)*7);const v=drops[i]*smooth*g;dl[i]+=v*(.65-.35*pan);dr[i]+=v*(.65+.35*pan);}}
+ for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds,gust=.28+.24*Math.sin(p*2+1.3)+.11*Math.sin(p*5);const bed=.17*wind[i]+gust*.23*leaves[i];l[i]=bed+.11*other[i]+dl[i];r[i]=bed-.11*other[i]+dr[i];}
+ return [l,r];
+}
+function astral(){
+ const [l,r]=stereo(),air=band(1837,35,170),shadow=band(1991,64,310),side=band(2027,75,290);
+ // Gentle low-register harmonic clouds, with distinct chords separated by
+ // silence. No continuous fixed note, high pitched oscillator or sharp attack.
+ const chords=[{s:0,d:10.5,notes:[65.406,98.0,130.813]},{s:12,d:10,notes:[55,82.407,110]},{s:24,d:10.5,notes:[58.27,87.307,116.54]}];
+ for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds;let centre=0,spread=0,shape=0;
+ for(const c of chords){const e=envelope(t,c.s,c.d,.48);if(e===0)continue;shape+=e;const x=(t-c.s+seconds)%seconds;for(let j=0;j<c.notes.length;j++){const f=c.notes[j];const phase=TAU*f*x+.25*Math.sin(TAU*x*.19+j);const v=Math.sin(phase)*.76+Math.sin(phase*2+.7)*.19+Math.sin(phase*3+1.5)*.05;centre+=e*v*(.18/(1+j*.3));spread+=e*.065*Math.sin(phase+1.1+j);}}
+ const bed=.105*air[i]+shape*.09*shadow[i];const width=.07*side[i]+spread*(.72+.18*Math.sin(p));l[i]=bed+centre+width;r[i]=bed+centre-width;}
+ return [l,r];
+}
+function encode(name,[l,r]){
+ let ml=0,mr=0;for(let i=0;i<N;i++){ml+=l[i];mr+=r[i];}let energy=0,peak=0;for(let i=0;i<N;i++){l[i]-=ml/N;r[i]-=mr/N;peak=Math.max(peak,Math.abs(l[i]),Math.abs(r[i]));energy+=l[i]**2+r[i]**2;}
+ const gain=Math.min(.125/Math.sqrt(energy/(2*N)),.64/peak);
+ const b=Buffer.alloc(44+N*4);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(N*4,40);
+ let seam=0,step=0,diff=0,blockEnergy=0,minRms=Infinity,maxRms=0;for(let i=0;i<N;i++){b.writeInt16LE(Math.round(l[i]*gain*32767),44+i*4);b.writeInt16LE(Math.round(r[i]*gain*32767),46+i*4);const j=(i+1)%N,dl=l[j]-l[i],dr=r[j]-r[i],d=Math.max(Math.abs(dl),Math.abs(dr))*gain;step=Math.max(step,d);diff+=dl*dl+dr*dr;if(i===N-1)seam=d;blockEnergy+=l[i]**2+r[i]**2;if((i+1)%rate===0){const rms=Math.sqrt(blockEnergy/(2*rate))*gain;minRms=Math.min(minRms,rms);maxRms=Math.max(maxRms,rms);blockEnergy=0;}}
+ const derivative=Math.sqrt(diff/energy);
+ if(peak*gain>.641||seam>.035||step>.14||derivative>.25)throw Error('Audio QA '+name+': '+[peak*gain,seam,step,derivative]);
+ console.log(name+': peak '+(peak*gain).toFixed(3)+', RMS '+(Math.sqrt(energy/(2*N))*gain).toFixed(3)+', seam '+seam.toFixed(5)+', max step '+step.toFixed(5)+', derivative '+derivative.toFixed(4)+', 1s RMS range '+minRms.toFixed(3)+'–'+maxRms.toFixed(3));
  return b;
 }
-const dir=process.argv[2];if(!dir)throw Error('Specify audio output directory');
-mkdirSync(dir,{recursive:true});
-for(const p of profiles)writeFileSync(join(dir,p.name+'.wav'),generate(p));
+const dir=process.argv[2];if(!dir)throw Error('Specify audio output directory');mkdirSync(dir,{recursive:true});
+for(const [name,make] of [['tidal-veil',tidal],['mist-forest',forest],['astral-current',astral]])writeFileSync(join(dir,name+'.wav'),encode(name,make()));
