@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {livingConstellations,recurringMotifs,constellationFrame,directResonance,compareDreams,archaeology,organicDiscoveries} from '../.core-build/src/core/map/livingUniverse.js';
+import {livingConstellations,recurringMotifs,constellationFrame,directResonance,compareDreams,archaeology,organicDiscoveries,motifTimelines,describeDreamSpan} from '../.core-build/src/core/map/livingUniverse.js';
 import {parseUniversePreferences,DEFAULT_UNIVERSE} from '../.core-build/src/core/map/universePreferences.js';
 const make=(id,date,symbols=[],themes=[],isLucid=false)=>({id,title:id,dreamDate:date,isLucid,position:{x:0,y:0,z:0},analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:themes.map(label=>({label})),dominantMood:'calm'}});
 const a=make('a','2025-01-01',['water','water'],['change']);
@@ -64,4 +64,16 @@ test('same-day archaeology uses recording order and avoids arbitrary ID order',(
  const first={...a,id:'z',dreamDate:'2025-02-01',createdAt:'2025-02-01T01:00:00Z'};
  const second={...b,id:'a',dreamDate:'2025-02-01',createdAt:'2025-02-01T02:00:00Z'};
  const archive=archaeology([second,first]);assert.equal(archive.oldest.id,'z');assert.equal(archive.pairs[0].first.id,'z');assert.equal(archive.pairs[0].daysApart,0);
+});
+
+test('motif timelines respect the supplied window, deduplicate and order entries',()=>{
+ const timelines=motifTimelines([c,b,a]);
+ const water=timelines.find(t=>t.key==='symbol:water');
+ assert.deepEqual(water.entries.map(d=>d.id),['a','b']);assert.equal(water.daysApart,90);
+ assert.deepEqual(water.moods,['calm']);
+ assert.ok(!motifTimelines([b,c]).some(t=>t.key==='symbol:water'));
+ assert.deepEqual(motifTimelines([a]),[]);
+ assert.equal(describeDreamSpan(0),'Same dream date');
+ assert.equal(describeDreamSpan(1),'1 day apart');
+ assert.equal(describeDreamSpan(null),'Dates unavailable');
 });

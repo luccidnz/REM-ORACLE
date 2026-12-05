@@ -104,7 +104,24 @@ export function compareDreams(a:DreamLike,b:DreamLike) {
   return {shared:am.filter(m=>bk.has(m.key)),onlyA:am.filter(m=>!bk.has(m.key)),onlyB:bm.filter(m=>!ak.has(m.key)),
     daysApart:Math.abs(Date.parse(a.dreamDate)-Date.parse(b.dreamDate))/86400000};
 }
-function chronology(a:DreamLike,b:DreamLike){return a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
+export function chronology(a:DreamLike,b:DreamLike){return a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
+// Chronological evidence, not a spiritual or psychological diagnosis. Scope is
+// exactly the supplied insight window, including when membership is restricted.
+export function motifTimelines<T extends DreamLike>(dreams:readonly T[]){
+ const lookup=new Map(dreams.map(d=>[d.id,d]));
+ return recurringMotifs(dreams).map(group=>{
+  const entries=[...group.ids].map(id=>lookup.get(id)).filter((d):d is T=>d!==undefined).sort(chronology);
+  const first=entries[0]!,last=entries[entries.length-1]!;
+  const span=compareDreams(first,last).daysApart;
+  const moods=[...new Set(entries.map(d=>d.analysis.dominantMood))];
+  return {key:group.key,label:group.label,entries,daysApart:Number.isFinite(span)?span:null,moods};
+ });
+}
+export function describeDreamSpan(days:number|null){
+ if(days===null||!Number.isFinite(days))return 'Dates unavailable';
+ if(days===0)return 'Same dream date';
+ return Math.round(days)+' '+(Math.round(days)===1?'day':'days')+' apart';
+}
 export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
   const sorted=dreams.slice().sort(chronology);
   const byId=new Map(sorted.map(d=>[d.id,d]));

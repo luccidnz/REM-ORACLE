@@ -107,6 +107,10 @@ try{
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');
  await text('Insights').click();
  await waitText('Dream Archaeology');await waitText('Organic Discoveries');
+ await waitText('Motif Timelines');
+ await label('Trace Water').click();
+ await waitText('TRACE · WATER');
+ await capture('motif-timeline');
  step('Journal search and insights');
  await page.reload({waitUntil:'domcontentloaded'});
  await waitText('Dream Archaeology');

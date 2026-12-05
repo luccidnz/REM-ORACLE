@@ -35,6 +35,8 @@ export default function InsightsScreen() {
   const deepPatterns = useMemo(() => deepUnlocked ? buildDeepPatterns(dreams) : [], [deepUnlocked, dreams]);
 
   const [openSymbol, setOpenSymbol] = useState<string | null>(null);
+  const [symbolLimit,setSymbolLimit]=useState(8);
+  const symbolEntries=useMemo(()=>openSymbol?visibleDreams.filter(d=>d.analysis.symbols.some(s=>s.canonical===openSymbol)).sort((a,b)=>b.dreamDate.localeCompare(a.dreamDate)||b.createdAt.localeCompare(a.createdAt)):[],[openSymbol,visibleDreams]);
   const arc = insights.emotionalArc.slice(-14);
 
   return (
@@ -54,7 +56,6 @@ export default function InsightsScreen() {
         </Pressable>
       ) : null}
 
-      <ArchaeologyPanel dreams={visibleDreams}/>
       <SectionLabel style={styles.section}>Current Oracle Thread</SectionLabel>
       <GlassCard strong style={styles.threadCard}>
         <LinearGradient colors={['#123036', '#161729', '#20182F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -66,16 +67,18 @@ export default function InsightsScreen() {
         </View>
       </GlassCard>
 
+      <ArchaeologyPanel dreams={visibleDreams}/>
       <SectionLabel style={styles.section}>Recurring Symbols</SectionLabel>
       <GlassCard>
         <View style={styles.listBlock}>
           {insights.recurringSymbols.length ? insights.recurringSymbols.slice(0, 10).map((symbol, index) => (
             <View key={symbol.symbol} style={index > 0 && styles.divider}>
-              <Pressable accessibilityRole="button" accessibilityState={{expanded:openSymbol===symbol.symbol}} onPress={()=>setOpenSymbol(openSymbol===symbol.symbol?null:symbol.symbol)} style={styles.row}>
+              <Pressable accessibilityRole="button" accessibilityState={{expanded:openSymbol===symbol.symbol}} onPress={()=>{setSymbolLimit(8);setOpenSymbol(openSymbol===symbol.symbol?null:symbol.symbol);}} style={styles.row}>
                 <View style={styles.symbolMarker} /><View style={styles.rowText}><Text style={styles.rowTitle}>{symbol.label}</Text><Text style={styles.rowSub}>Across {symbol.count} dreams · tap to explore</Text></View>
                 <View style={styles.count}><Text style={styles.countText}>×{symbol.count} {openSymbol===symbol.symbol?'−':'+'}</Text></View>
               </Pressable>
-              {openSymbol===symbol.symbol ? visibleDreams.filter(d=>d.analysis.symbols.some(s=>s.canonical===symbol.symbol)).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright}/></Pressable>) : null}
+              {openSymbol===symbol.symbol ? symbolEntries.slice(0,symbolLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright}/></Pressable>) : null}
+              {openSymbol===symbol.symbol&&symbolEntries.length>symbolLimit?<Pressable accessibilityRole="button" onPress={()=>setSymbolLimit(n=>n+8)} style={styles.symbolDream}><Text style={styles.rowTitle}>Reveal more · {symbolEntries.length-symbolLimit} remaining</Text></Pressable>:null}
             </View>
           )) : <Text style={styles.empty}>When a symbol returns in a second dream, its count and most recent appearance will show here.</Text>}
         </View>

@@ -82,7 +82,10 @@ export const orbFragment = `
     else if(uFamily<3.5){light=.07+.30*face+.25*textureSignal;familyRim=.64;}
     else{light=.18+.46*face+.20*textureSignal;familyRim=.58;}
     vec3 colour = mix(uBody, uAccent, clamp(accentMix+.08*mod(vSheet,2.0),0.0,.8)) * light;
-    colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face);
+    // Family-specific optical behaviour in linear colour space. Keep the
+    // bright ID hue as a recognisable trace, not a universal metallic coating.
+    float glintWeight=uFamily<.5?.34:uFamily<1.5?.62:uFamily<2.5?.26:uFamily<3.5?.46:.18;
+    colour += mix(uRim,uAccent,.32)*glint*(.32+.68*face)*glintWeight;
     float edge = smoothstep(.74,1.0,abs(w));
     float seam = 1.0-smoothstep(.015,.19,abs(w));
     float window = sin(t*3.14159);
@@ -90,15 +93,35 @@ export const orbFragment = `
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
     colour += uRim*edge*(.19+.32*face)*familyRim;
     colour += filament*seam*(.21+.35*window*pulse+.38*uFocus)*familyRim;
-    if(uFamily<.5){float interference=.5+.5*sin(t*12.0-w*7.0+uPhase);colour+=mix(uAccent,uRim,interference)*(.09+.14*textureSignal)*(1.0-edge);}
-    else if(uFamily<2.5&&uFamily>1.5){colour+=uAccent*textureSignal*.12;}
-    else if(uFamily>3.5){colour=mix(colour,colour*uBody*1.55,.28*(1.0-edge));}
+    if(uFamily<.5){
+      // Interference: an airy surface with irregular translucent-looking bands.
+      float interference=.5+.5*sin(t*12.0-w*7.0+uPhase);
+      float haze=smoothstep(.22,.85,textureSignal);
+      colour=mix(colour*.58,colour+mix(uAccent,uRim,interference)*.20,haze);
+    }else if(uFamily<1.5){
+      // Conductive filaments in an almost black braided substrate.
+      float filigree=pow(textureSignal,4.0);
+      colour=colour*.68+mix(uBody,uRim,.46)*filigree*.36;
+    }else if(uFamily<2.5){
+      // Dense cloudy opal: satin interior, veins rather than polished foil.
+      float strata=.5+.5*sin(t*16.0+w*4.0+2.0*sin(t*8.0+vSheet));
+      colour=mix(colour*.66,uBody*.50+uAccent*.11,strata*.55)+uAccent*textureSignal*.07;
+    }else if(uFamily<3.5){
+      // Broken dark stone with fine discontinuous luminous faults.
+      colour=colour*.65+mix(uBody,uRim,.38)*glint*.24;
+    }else{
+      // Ink drift: flowing dark pools and isolated suspended pigment.
+      float pool=smoothstep(.27,.78,textureSignal);
+      float pigment=pow(max(0.0,.5+.5*sin(t*38.0-w*9.0+2.0*sin(t*12.0+w*6.0))),7.0);
+      vec3 ink=mix(uBody*.045,uBody*.48+uAccent*.11,pool);
+      colour=mix(colour,ink,.78*(1.0-edge))+uRim*pigment*.095*(1.0-edge);
+    }
     // Saved favourites and pins gain fine, warm edge markings, independent of colour.
     float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
-    colour += uRim*uFocus*(.12+.17*edge);
+    colour += uRim*uFocus*(.045+.15*edge);
     // Finish changes light response, never the stable ID-derived palette.
-    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),7.0)*(.12+.25*glint);
+    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),9.0)*(.08+.19*glint);
     else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
     else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);
