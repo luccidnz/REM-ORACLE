@@ -35,3 +35,5 @@ test('structured search supports exclusions and evidence without accepting inval
  assert.ok(!matchesDreamQuery(d,'before:2026-02-30'));
  assert.ok(!matchesDreamQuery(d,'mood:'));
 });
+
+test('exact canonical filters avoid substring collisions',()=>{const d={id:'a',title:'waterfall',content:'water',dreamDate:'2026-03-01',analysis:{summary:'',symbols:[{label:'Waterfall',canonical:'waterfall'}],themes:[{label:'Change',key:'change'}]}};assert.ok(matchesDreamQuery(d,'symbol:water'));assert.ok(!matchesDreamQuery(d,'symbolid:water'));assert.ok(matchesDreamQuery(d,'symbolid:waterfall themeid:change'));});

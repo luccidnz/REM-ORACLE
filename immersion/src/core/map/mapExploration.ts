@@ -1,4 +1,4 @@
-export type CameraCommand={kind:'in'|'out'|'reset';sequence:number};
+export type CameraCommand={kind:'in'|'out'|'reset'|'left'|'right';sequence:number};
 type MapDream={id:string;isPinned:boolean;isFavourite:boolean;dreamDate:string;createdAt:string;clusterId:string};
 function limit(value:unknown,fallback:number){return typeof value==='number'&&Number.isFinite(value)?Math.max(0,Math.floor(value)):fallback;}
 function rank(a:MapDream,b:MapDream){return Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||b.dreamDate.localeCompare(a.dreamDate)||b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id);}
@@ -32,4 +32,9 @@ export function focusDistanceForViewport(width:number,height:number,base=3.4){
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?width/height:1;
  const distance=Number.isFinite(base)&&base>0?base:3.4;
  return Math.max(distance,Math.min(distance*2.15,distance*.76/Math.max(.24,aspect)));
+}
+
+export function orbitYaw(yaw:number,kind:'left'|'right'){
+ const current=Number.isFinite(yaw)?yaw:0;
+ return Math.atan2(Math.sin(current+(kind==='left'?.42:-.42)),Math.cos(current+(kind==='left'?.42:-.42)));
 }

@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,8 +28,10 @@ export default function JournalScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const hydrate = useDreamStore((state) => state.hydrate);
   const [query, setQuery] = useState('');
+  const params=useLocalSearchParams<{query?:string}>();
   const [filter, setFilter] = useState<JournalFilter>('all');
   const [order,setOrder]=useState<JournalOrder>('kept');
+  useEffect(()=>{if(typeof params.query==='string'&&/^(?:symbolid|themeid):[a-z0-9_-]+$/i.test(params.query)){setQuery(params.query);setFilter('all');router.setParams({query:undefined});}},[params.query]);
   const lastRediscovery=useRef<string|null>(null);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
@@ -59,7 +61,7 @@ export default function JournalScreen() {
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} hitSlop={10}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
-      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try mood:calm, form:veil or after:2026-01-01.</Text>:null}
+      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try mood:calm, form:veil or after:2026-01-01. Clear search to see all dreams.</Text>:null}
       <View style={styles.filters}>
         {FILTERS.map((entry) => {
           const active = filter === entry.key;

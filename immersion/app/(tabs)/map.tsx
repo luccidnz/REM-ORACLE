@@ -293,7 +293,7 @@ export default function DreamMapScreen() {
         ) : null}
 
         </>}
-        {visibleDreams.length>0&&rendererStatus!=='error'?<View pointerEvents="box-none" style={[styles.cameraRail,{top:quiet?70:compact?238:260}]}>{(['in','out','reset'] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':'◎'}</Text></Pressable>)}</View>:null}
+        {visibleDreams.length>0&&rendererStatus!=='error'?<View pointerEvents="box-none" style={[styles.cameraRail,{top:quiet?70:compact?238:260}]}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
         {!quiet&&visibleDreams.length === 0 && rendererStatus !== 'error' ? (
           <ScrollView style={styles.emptyScroll} contentContainerStyle={styles.emptyWrap} showsVerticalScrollIndicator={false}>
             <View style={styles.emptyCard}>

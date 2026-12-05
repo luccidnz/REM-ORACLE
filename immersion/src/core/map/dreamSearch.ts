@@ -16,6 +16,8 @@ export function matchesDreamQuery(dream:DreamSearchable,query:string){
    if(!value)return false;
    if(key==='mood')return normalize(a.dominantMood??'')===value||(a.emotions??[]).some(e=>normalize(e.key)===value);
    if(key==='form')return orbAppearance(dream.id).family===value;
+   if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
+   if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
    if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
    if(key==='theme')return themeWords.some(t=>normalize(t).includes(value));
    if(key==='before')return validDate(value)&&dream.dreamDate<value;

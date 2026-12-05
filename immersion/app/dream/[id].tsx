@@ -136,9 +136,9 @@ export default function DreamDetailScreen() {
       <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
-      <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <TagPill key={symbol.canonical} label={symbol.label} />)}</View>
+      <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <Pressable key={symbol.canonical} accessibilityRole="button" accessibilityLabel={'Explore symbol '+symbol.label} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{query:'symbolid:'+symbol.canonical}})} style={styles.motifChip}><Text style={styles.motifText}>{symbol.label} ↗</Text></Pressable>)}</View>
 
-      {dream.analysis.themes.length>0?<><SectionLabel style={styles.section}>Themes to explore</SectionLabel><View style={styles.wrap}>{dream.analysis.themes.map(theme=><TagPill key={theme.key} label={theme.label} accent={palette.glow}/>)}</View><Text style={{...typography.caption,color:colours.textMuted,marginTop:8}}>Possible threads in the wording, not fixed meanings.</Text></>:null}
+      {dream.analysis.themes.length>0?<><SectionLabel style={styles.section}>Themes to explore</SectionLabel><View style={styles.wrap}>{dream.analysis.themes.map(theme=><Pressable key={theme.key} accessibilityRole="button" accessibilityLabel={'Explore theme '+theme.label} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{query:'themeid:'+theme.key}})} style={styles.motifChip}><Text style={[styles.motifText,{color:palette.glow}]}>{theme.label} ↗</Text></Pressable>)}</View><Text style={{...typography.caption,color:colours.textMuted,marginTop:8}}>Possible threads in the wording, not fixed meanings.</Text></>:null}
       {dream.analysis.symbols.length>0?<GlassCard style={{marginTop:10,padding:14}}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:showEvidence}} onPress={()=>setShowEvidence(v=>!v)} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8}}>
           <Text style={{...typography.bodyStrong,color:colours.text,flex:1}}>How the oracle found these symbols</Text><Text style={{color:colours.violetBright}}>{showEvidence?'−':'+'}</Text>
@@ -206,6 +206,7 @@ const styles = StyleSheet.create({
   fill: { height: '100%', borderRadius: 5 },
   mood: { ...typography.bodyStrong, marginTop: 9 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  motifChip:{minHeight:44,justifyContent:'center',paddingHorizontal:12,borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#211B35'},motifText:{...typography.caption,color:colours.violetBright},
   cardText: { ...typography.body, color: colours.text, lineHeight: 27, padding: 20 },
   raw: { ...typography.body, fontSize: 17, lineHeight: 28, color: colours.text, padding: 20 },
   readMore: { paddingHorizontal: 20, minHeight: 44, justifyContent: 'center', borderTopWidth: 1, borderTopColor: colours.border },

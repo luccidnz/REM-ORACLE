@@ -21,6 +21,8 @@ import { DreamDraftSchema } from '@/utils/validation';
 import { todayIso } from '@/utils/date';
 import { colours, gradients, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { deleteTransientAudio } from '@/services/audio/transientAudio';
+import {loadDraft,saveDraft,clearDraft} from '@/services/draft/draftStorage';
+import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft} from '@/core/map/draftRecovery';
 
 
 async function restorePlaybackMode() {
@@ -50,6 +52,23 @@ export default function NewDreamScreen() {
   const [audioUri, setAudioUri] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [memoryKey, setMemoryKey] = useState<string | null>(null);
+  const [draftReady,setDraftReady]=useState(false);
+  const [recovered,setRecovered]=useState(false);
+  const [draftStorageError,setDraftStorageError]=useState(false);
+  const discardingRef=useRef(false);
+  const draftSaved=useRef(false);
+  const draftAlive=useRef(false);
+  useEffect(()=>{
+    let alive=true;draftAlive.current=true;
+    void loadDraft().then(raw=>{if(!alive)return;const prior=parseRecoverableDraft(raw);if(prior){setTitle(prior.title);setContent(prior.content);setDreamDate(prior.dreamDate);setIsLucid(prior.isLucid);setRecovered(true);draftSaved.current=true;}}).catch(()=>{if(alive)setDraftStorageError(true);}).finally(()=>{if(alive)setDraftReady(true);});
+    return()=>{alive=false;draftAlive.current=false;};
+  },[]);
+  useEffect(()=>{
+    if(!draftReady||discardingRef.current||savedRef.current)return;
+    const draft={title,content,dreamDate,isLucid};
+    if(hasRecoverableDraft(draft,todayIso())){draftSaved.current=true;void saveDraft(encodeRecoverableDraft(draft)).then(()=>{if(draftAlive.current)setDraftStorageError(false);}).catch(()=>{if(draftAlive.current)setDraftStorageError(true);});}
+    else if(draftSaved.current){draftSaved.current=false;void clearDraft().catch(()=>{if(draftAlive.current)setDraftStorageError(true);});}
+  },[draftReady,title,content,dreamDate,isLucid]);
   const contentRef = useRef<TextInput>(null);
   const audioUriRef = useRef<string | null>(null);
   const savedRef = useRef(false);
@@ -82,14 +101,14 @@ export default function NewDreamScreen() {
   const promptRows = useMemo(() => PROMPTS, []);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
   const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
-    if(busyRef.current||saving||savedRef.current||leaveRequested.current)return;
-    const leave=()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);};
+    if(!draftReady||busyRef.current||saving||savedRef.current||leaveRequested.current)return;
+    const leave=()=>{if(discardingRef.current)return;discardingRef.current=true;void clearDraft().then(()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);}).catch(()=>{discardingRef.current=false;setDraftStorageError(true);OracleAlert.alert('Unable to clear draft recovery','The unfinished text could not be removed from device storage. Try again.');});};
     if(!dirty&&!recordingRef.current){leave();return;}
-    OracleAlert.alert('Leave this dream unfinished?','Your unsaved words and voice note will be discarded. You can keep writing instead.',[
+    OracleAlert.alert('Leave this dream unfinished?','Your unsaved words, recovery copy and voice note will be discarded. You can keep writing instead.',[
       {text:'Keep writing',style:'cancel'},
       {text:'Discard dream',style:'destructive',onPress:leave},
     ]);
-  },[dirty,saving]);
+  },[dirty,saving,draftReady]);
   useEffect(()=>navigation.addListener('beforeRemove',event=>{
     if(allowLeave||(!dirty&&!busy&&!saving&&!recordingRef.current))return;
     event.preventDefault();confirmLeave(event.data.action);
@@ -110,7 +129,7 @@ export default function NewDreamScreen() {
     if(pendingLeave.current){const action=pendingLeave.current;pendingLeave.current=null;navigation.dispatch(action);}
     else if(leaveRequested.current){leaveRequested.current=false;if(router.canGoBack())router.back();else router.replace('/(tabs)/map');}
   },[allowLeave,navigation,savedDreamId]);
-  const beginAction=()=>{if(busyRef.current||saving||savedRef.current)return false;busyRef.current=true;setBusy(true);return true;};
+  const beginAction=()=>{if(!draftReady||discardingRef.current||busyRef.current||saving||savedRef.current)return false;busyRef.current=true;setBusy(true);return true;};
   const endAction=()=>{busyRef.current=false;setBusy(false);};
 
   const attachAudio = (uri: string | null) => {
@@ -188,6 +207,8 @@ export default function NewDreamScreen() {
       setFormError(null);
       const dream = await createDream(parsed.data);
       savedRef.current = true;
+      // A failed recovery cleanup must not make a successful vault insert look failed.
+      try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The dream is safe, but its recovery copy could not be cleared. Check your next draft before saving.');}
       await restorePlaybackMode();
       if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);
       setAllowLeave(true);
@@ -223,12 +244,15 @@ Your draft is still here so you can try again.`);
             </Pressable>
           ) : null}
 
+          {recovered?<View style={{padding:12,borderRadius:12,backgroundColor:'#25233A',marginBottom:10}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Recovered unfinished dream</Text><Text style={{...typography.caption,color:colours.textMuted}}>Your text was restored from this device. Voice notes are not recovered.</Text></View>:null}
+          {draftStorageError?<Text accessibilityRole="alert" style={styles.error}>Draft recovery storage unavailable. Save the dream before leaving.</Text>:null}
           <View style={styles.entryHeader}>
             <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.entryArt} />
             <LinearGradient colors={['rgba(9,10,25,0.64)', 'rgba(9,10,25,0.94)']} style={StyleSheet.absoluteFill} />
             <Text style={styles.entryLabel}>Dream title</Text>
             <TextInput
               accessibilityLabel="Dream title"
+              editable={draftReady}
               value={title}
               onChangeText={setTitle}
               placeholder="Name the dream…"
@@ -242,6 +266,7 @@ Your draft is still here so you can try again.`);
               <WebSafeIcon name="calendar-outline" size={19} color={colours.violetBright} />
               <Text style={styles.dateLabel}>Dream date</Text>
               <TextInput
+                editable={draftReady}
                 value={dreamDate}
                 onChangeText={setDreamDate}
                 placeholder="YYYY-MM-DD"
@@ -269,6 +294,7 @@ Your draft is still here so you can try again.`);
             {memoryKey ? <Pressable accessibilityRole="button" onPress={() => contentRef.current?.focus()} style={{padding:12,marginHorizontal:12,marginTop:8,borderRadius:12,backgroundColor:'#24213A'}}><Text style={{...typography.caption,color:colours.violetBright}}>MEMORY CUE · {memoryKey}</Text><Text style={{...typography.caption,color:colours.textMuted,marginTop:4}}>Tap to write in your own words. This cue is not saved or analysed.</Text></Pressable> : null}
             <TextInput
               accessibilityLabel="Dream memory"
+              editable={draftReady}
               ref={contentRef}
               value={content}
               onChangeText={setContent}
@@ -286,7 +312,7 @@ Your draft is still here so you can try again.`);
             <View style={styles.optionRow}>
               <View style={[styles.optionIcon, { backgroundColor: 'rgba(86,232,255,0.11)' }]}><WebSafeIcon name="eye-outline" size={23} color={colours.cyan} /></View>
               <View style={styles.optionText}><Text style={styles.optionTitle}>Lucid Dream</Text><Text style={styles.optionBody}>Were you aware you were dreaming?</Text></View>
-              <Switch accessibilityLabel="Lucid dream" value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
+              <Switch accessibilityLabel="Lucid dream" disabled={!draftReady||busy||saving} value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
             </View>
           </GlassCard>
 
@@ -309,6 +335,7 @@ Your draft is still here so you can try again.`);
 
           {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
           <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||Boolean(savedDreamId)} style={styles.primary} />
+          <Text style={styles.boundary}>Unfinished text is kept locally for recovery until saved or discarded. Voice notes are not recovered.</Text>
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
         </ScrollView>
       </KeyboardAvoidingView>

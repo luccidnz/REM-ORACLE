@@ -12,7 +12,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { focusDistanceForViewport,zoomDistance,type CameraCommand } from '@/core/map/mapExploration';
+import { focusDistanceForViewport,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { constellationFrame, directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -101,7 +101,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;
     handledCommand.current=cameraCommand.sequence;clearAutoResume();
     if(cameraCommand.kind==='reset'){control.current.yaw=.25;control.current.pitch=.12;resetView();return;}
-    control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,constellationGroups?38:28);
+    if(cameraCommand.kind==='left'||cameraCommand.kind==='right')control.current.yaw=orbitYaw(control.current.yaw,cameraCommand.kind);
+    else control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,constellationGroups?38:28);
     control.current.autoDrift=false;scheduleAutoResume();
   },[cameraCommand,clearAutoResume,resetView,scheduleAutoResume,constellationGroups]);
 

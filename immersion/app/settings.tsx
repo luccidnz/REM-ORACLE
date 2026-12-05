@@ -1,4 +1,5 @@
 import appConfig from '../app.json';
+import {clearDraft} from '@/services/draft/draftStorage';
 import {useRef,useState} from 'react';
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -80,7 +81,7 @@ export default function SettingsScreen() {
 
   const confirmClear = () => {
     if(vaultLock.current)return;
-    OracleAlert.alert('Erase the entire dream vault?', 'Every dream, connection, analysis, and attached voice note on this device will be permanently deleted.', [
+    OracleAlert.alert('Erase the entire dream vault?', 'Every dream, connection, analysis, attached voice note and unfinished recovery draft on this device will be permanently deleted.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Erase everything',
@@ -88,6 +89,7 @@ export default function SettingsScreen() {
         onPress: () => {
           void runVaultAction(async () => {
             try {
+              await clearDraft();
               await clearVault();
               OracleAlert.alert('Vault erased', 'The local dream vault has been cleared.');
             } catch (error) {

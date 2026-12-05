@@ -30,3 +30,5 @@ test('portrait focus framing expands distance without overzooming desktop or inv
  assert.ok(focusDistanceForViewport(100,1000)<=3.4*2.15);
  assert.equal(focusDistanceForViewport(NaN,0),3.4);
 });
+
+test('discrete orbit steps are finite and reciprocal',async()=>{const {orbitYaw}=await import('../.core-build/src/core/map/mapExploration.js');assert.ok(Math.abs(orbitYaw(orbitYaw(.25,'left'),'right')-.25)<1e-9);assert.ok(Math.abs(orbitYaw(100,'left'))<=Math.PI);assert.ok(Number.isFinite(orbitYaw(NaN,'right')));});
