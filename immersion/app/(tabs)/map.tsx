@@ -2,7 +2,7 @@ import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
@@ -53,7 +53,9 @@ export default function DreamMapScreen() {
   const updateSetting = useSettingsStore((state) => state.update);
   const entitlements = useEntitlements();
   const [mode, setMode] = useState<MapViewMode>('universe');
+  const {focus}=useLocalSearchParams<{focus?:string}>();
   const [windowDays, setWindowDays] = useState<number | null>(null);
+  useEffect(()=>{if(typeof focus==='string'){setMode('universe');setWindowDays(null);setSelectedDream(focus);router.setParams({focus:undefined});}},[focus,setSelectedDream]);
   const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
   const [rendererDetail, setRendererDetail] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
@@ -153,14 +155,14 @@ export default function DreamMapScreen() {
   }, [player,universe.value.volume]);
 
   useFocusEffect(useCallback(() => {
-    if (soundEnabled) player.play();
+    if (soundEnabled && sceneActive && !portalId) player.play();
     return () => player.pause();
-  }, [player, soundEnabled]));
+  }, [player, soundEnabled,sceneActive,portalId]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setFocusedConstellation(null);
     setSelectedDream(dream.id);
-    if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
   };
 
   const selectMode = (next: MapViewMode) => {
@@ -171,14 +173,14 @@ export default function DreamMapScreen() {
     setSelectedDream(null);
     setFocusedConstellation(null);
     setMode(next);
-    if (hapticsEnabled) void Haptics.selectionAsync();
+    if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
   };
 
   const toggleSound = async () => {
     const next = !soundEnabled;
     try { await updateSetting('soundEnabled', next);
       if (next) player.play(); else player.pause();
-      if (hapticsEnabled) void Haptics.selectionAsync();
+      if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
     } catch(error) {OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
   };
 

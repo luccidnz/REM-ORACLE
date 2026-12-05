@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useCallback,useMemo,useRef,useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
+import { compareDreams } from '@/core/map/livingUniverse';
 import { orbAppearance } from '@/core/map/orbAppearance';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
@@ -19,6 +20,11 @@ import { OracleAlert } from '@/services/ui/OracleAlert';
 export default function DreamDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [expandedDream, setExpandedDream] = useState<string | null>(null);
+  const [compareId,setCompareId]=useState<string|null>(null);
+  const [showEvidence,setShowEvidence]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [relatedLimit,setRelatedLimit]=useState(8);
+  const busyRef=useRef(false);
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
   const deleteDream = useDreamStore((state) => state.deleteDream);
@@ -27,38 +33,43 @@ export default function DreamDetailScreen() {
   const dream = dreams.find((item) => item.id === id);
   const related = useMemo(() => {
     if (!dream) return [];
+    const byId=new Map(dreams.map(d=>[d.id,d]));
     return connections
       .filter((connection) => connection.fromDreamId === dream.id || connection.toDreamId === dream.id)
-      .map((connection) => ({ connection, dream: dreams.find((item) => item.id === (connection.fromDreamId === dream.id ? connection.toDreamId : connection.fromDreamId)) }))
+      .map((connection) => ({ connection, dream: byId.get(connection.fromDreamId === dream.id ? connection.toDreamId : connection.fromDreamId) }))
       .filter((entry): entry is { connection: typeof connections[number]; dream: typeof dreams[number] } => Boolean(entry.dream))
       .sort((a, b) => b.connection.score - a.connection.score);
   }, [dream, dreams, connections]);
 
   const player = useAudioPlayer(dream?.audioUri ?? null);
   const playerStatus = useAudioPlayerStatus(player);
+  useFocusEffect(useCallback(()=>()=>{try{player.pause();}catch{/* disposed audio */}},[player]));
 
   if (!dream) {
-    return <Screen><View style={styles.missing}><Text style={styles.missingTitle}>Dream not found</Text><Pressable onPress={() => router.back()}><Text style={styles.backLink}>Return to the journal</Text></Pressable></View></Screen>;
+    return <Screen><View style={styles.missing}><Text style={styles.missingTitle}>Dream not found</Text><Pressable onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')}><Text style={styles.backLink}>Return to the journal</Text></Pressable></View></Screen>;
   }
 
   const palette = MOOD_PALETTE[dream.analysis.dominantMood];
   const signature = orbAppearance(dream.id);
 
   const updateFlagsSafely = async (flags: { isPinned?: boolean; isFavourite?: boolean }) => {
+    if(busyRef.current)return;busyRef.current=true;setBusy(true);
     try {
       await updateDreamFlags(dream.id, flags);
     } catch (error) {
       OracleAlert.alert('Dream update failed', error instanceof Error ? error.message : 'The change could not be saved to the local vault.');
-    }
+    } finally {busyRef.current=false;setBusy(false);}
   };
 
   const deleteDreamSafely = async () => {
+    if(busyRef.current)return;busyRef.current=true;setBusy(true);
     try {
+      try{player.pause();}catch{/* audio already stopped */}
       await deleteDream(dream.id);
       router.replace('/(tabs)/journal');
     } catch (error) {
       OracleAlert.alert('Delete failed', error instanceof Error ? error.message : 'The dream could not be removed from the local vault.');
-    }
+    } finally {busyRef.current=false;setBusy(false);}
   };
 
   const confirmDelete = () => OracleAlert.alert('Delete this dream?', 'This removes the dream and rebuilds its connections. This cannot be undone.', [
@@ -69,12 +80,12 @@ export default function DreamDetailScreen() {
   return (
     <Screen header={
       <View style={styles.header}>
-        <Pressable style={styles.circleButton} onPress={() => router.back()} accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
+        <Pressable style={styles.circleButton} onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')} accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
         <View style={styles.headerActions}>
-          <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace('/(tabs)/map'); }} accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
-          <Pressable style={styles.smallCircleButton} onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
-          <Pressable style={styles.smallCircleButton} onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
-          <Pressable style={[styles.smallCircleButton, styles.delete]} onPress={confirmDelete} accessibilityLabel="Delete dream"><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /></Pressable>
+          <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
+          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
+          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
+          <Pressable style={[styles.smallCircleButton, styles.delete]} onPress={confirmDelete} disabled={busy} accessibilityRole="button" accessibilityLabel="Delete dream"><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /></Pressable>
         </View>
       </View>
     } contentStyle={styles.content}>
@@ -88,7 +99,7 @@ export default function DreamDetailScreen() {
           </View>
         </View>
         <Text accessibilityRole="header" style={styles.title}>{dream.title}</Text>
-        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace('/(tabs)/map'); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signature.family} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signature.family} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
       </LinearGradient>
 
       <SectionLabel style={styles.section}>In your words</SectionLabel>
@@ -123,9 +134,15 @@ export default function DreamDetailScreen() {
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
       <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <TagPill key={symbol.canonical} label={symbol.label} />)}</View>
 
+      {dream.analysis.symbols.length>0?<GlassCard style={{marginTop:10,padding:14}}>
+        <Pressable accessibilityRole="button" accessibilityState={{expanded:showEvidence}} onPress={()=>setShowEvidence(v=>!v)} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8}}>
+          <Text style={{...typography.bodyStrong,color:colours.text,flex:1}}>How the oracle found these symbols</Text><Text style={{color:colours.violetBright}}>{showEvidence?'−':'+'}</Text>
+        </Pressable>
+        {showEvidence?<><Text style={{...typography.caption,color:colours.textMuted,marginBottom:8}}>These are word matches from your entry, not fixed meanings or proof of an interpretation.</Text>{dream.analysis.symbols.map(s=><View key={s.canonical} style={{paddingVertical:8,borderTopWidth:1,borderTopColor:colours.border}}><Text style={{...typography.bodyStrong,color:palette.glow}}>{s.label}</Text><Text selectable style={{...typography.caption,color:colours.textMuted}}>{s.evidence.map(e=>'“'+e+'”').join(' · ')||'No matched wording available'}</Text></View>)}</>:null}
+      </GlassCard>:null}
       {dream.audioUri ? (
         <GlassCard style={styles.audioCard}>
-          <Pressable style={styles.audioRow} onPress={() => { if (playerStatus.playing) player.pause(); else player.play(); }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={playerStatus.playing?'Pause voice note':'Play voice note'} style={styles.audioRow} onPress={() => { if (playerStatus.playing) player.pause(); else player.play(); }}>
             <View style={styles.audioIcon}><WebSafeIcon name={playerStatus.playing ? 'pause' : 'play'} size={23} color={colours.white} /></View>
             <View style={{ flex: 1 }}><Text style={styles.audioTitle}>Dream voice note</Text><Text style={styles.audioBody}>Stored privately on this device</Text></View>
           </Pressable>
@@ -140,14 +157,20 @@ export default function DreamDetailScreen() {
       {related.length ? (
         <>
           <SectionLabel style={styles.section}>Connected Dreams</SectionLabel>
+          <Text style={{...typography.caption,color:colours.textMuted,marginBottom:8}}>Resonance is a local similarity score, not the likelihood of a supernatural connection.</Text>
           <GlassCard>
-            {related.map(({ dream: linked, connection }, index) => (
-              <Pressable key={linked.id} style={[styles.related, index > 0 && styles.questionDivider]} onPress={() => router.replace(`/dream/${linked.id}`)}>
+            {related.slice(0,relatedLimit).map(({ dream: linked, connection }, index) => (
+              <View key={linked.id}>
+              <Pressable accessibilityRole="button" style={[styles.related, index > 0 && styles.questionDivider]} onPress={() => router.push(`/dream/${linked.id}`)}>
                 <View style={[styles.relatedDot, { backgroundColor: MOOD_PALETTE[linked.analysis.dominantMood].glow }]} />
                 <View style={{ flex: 1 }}><Text numberOfLines={1} style={styles.relatedTitle}>{linked.title}</Text><Text style={styles.relatedSub}>{Math.round(connection.score * 100)}% resonance · {connection.reasons.join(' · ')}</Text></View>
                 <WebSafeIcon name="arrow-forward" size={18} color={colours.textFaint} />
               </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{expanded:compareId===linked.id}} onPress={()=>setCompareId(v=>v===linked.id?null:linked.id)} style={{minHeight:44,paddingHorizontal:16,justifyContent:'center'}}><Text style={{...typography.caption,color:colours.violetBright}}>{compareId===linked.id?'Hide comparison':'Compare these dreams'} {compareId===linked.id?'−':'+'}</Text></Pressable>
+              {compareId===linked.id?(()=>{const match=compareDreams(dream,linked);return <View style={{padding:14,margin:10,borderRadius:14,backgroundColor:'#211D35',gap:8}}><Text style={{...typography.caption,color:colours.cyan}}>SHARED MOTIFS · {Number.isFinite(match.daysApart)?Math.round(match.daysApart)+' days apart':'Dates unavailable'}</Text><Text style={{...typography.body,color:colours.text}}>{match.shared.map(m=>m.label).join(' · ')||'No identical matched motifs; the graph may use other signals.'}</Text><Text style={{...typography.caption,color:colours.textMuted}}>Only in this dream: {match.onlyA.map(m=>m.label).join(' · ')||'None detected'}</Text><Text style={{...typography.caption,color:colours.textMuted}}>Only in the connected dream: {match.onlyB.map(m=>m.label).join(' · ')||'None detected'}</Text></View>;})():null}
+              </View>
             ))}
+            {related.length>relatedLimit?<Pressable accessibilityRole="button" onPress={()=>setRelatedLimit(n=>n+8)} style={{minHeight:44,padding:14}}><Text style={{...typography.caption,color:colours.violetBright}}>Reveal more connections · {related.length-relatedLimit} remaining</Text></Pressable>:null}
           </GlassCard>
         </>
       ) : null}
