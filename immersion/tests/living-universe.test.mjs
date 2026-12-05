@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {livingConstellations,recurringMotifs,directResonance,compareDreams,archaeology,organicDiscoveries} from '../.core-build/src/core/map/livingUniverse.js';
+import {parseUniversePreferences,DEFAULT_UNIVERSE} from '../.core-build/src/core/map/universePreferences.js';
+const make=(id,date,symbols=[],themes=[],isLucid=false)=>({id,title:id,dreamDate:date,isLucid,position:{x:0,y:0,z:0},analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:themes.map(label=>({label})),dominantMood:'calm'}});
+const a=make('a','2025-01-01',['water','water'],['change']);
+const b=make('b','2025-04-01',['water'],['change'],true);
+const c=make('c','2025-05-01',['door'],['change']);
+test('motifs count distinct dreams, not mentions; no duplicated or lost constellation nodes',()=>{
+ const ds=[a,b,c];const result=livingConstellations(ds);
+ assert.equal(recurringMotifs(ds).find(g=>g.key==='symbol:water').ids.size,2);
+ assert.equal(new Set(result.dreams.map(d=>d.id)).size,3);
+ assert.equal(result.dreams.length,3);assert.equal(a.position.x,0);
+ assert.equal(result.groups.flatMap(g=>g.ids).length,new Set(result.groups.flatMap(g=>g.ids)).size);
+ const reverse=livingConstellations([...ds].reverse());
+ for(const d of result.dreams)assert.deepEqual(d.position,reverse.dreams.find(x=>x.id===d.id).position);
+ assert.equal(livingConstellations(ds,0).groups.length,0);
+ assert.equal(livingConstellations([]).dreams.length,0);
+});
+test('resonance is direct, bidirectional, finite and clamped',()=>{
+ const scores=directResonance([{fromDreamId:'a',toDreamId:'b',score:.4},{fromDreamId:'c',toDreamId:'a',score:2},{fromDreamId:'a',toDreamId:'a',score:1},{fromDreamId:'b',toDreamId:'d',score:1},{fromDreamId:'a',toDreamId:'e',score:NaN}],'a');
+ assert.deepEqual([...scores],[['b',.4],['c',1]]);
+ assert.equal(directResonance([],null).size,0);
+});
+test('archaeology only compares actual shared motifs across distinct dreams',()=>{
+ const compare=compareDreams(a,b);assert.equal(compare.shared.length,2);assert.equal(compare.daysApart,90);
+ const data=archaeology([c,b,a]);assert.equal(data.oldest.id,'a');assert.equal(data.pairs[0].daysApart,120);
+ assert.ok(data.pairs.every(p=>p.first.id!==p.second.id&&p.shared.length>0));
+ assert.equal(archaeology([a]).pairs.length,0);assert.equal(archaeology([]).oldest,undefined);
+});
+test('discoveries have real evidence and no invented milestones',()=>{
+ assert.equal(organicDiscoveries([]).length,0);
+ const found=organicDiscoveries([a,b,c]);assert.ok(found.some(x=>x.key==='lucid'));assert.ok(found.some(x=>x.key==='long'));
+ assert.ok(found.every(x=>x.ids.every(id=>['a','b','c'].includes(id))));
+});
+test('preferences tolerate invalid or old storage without losing safe defaults',()=>{
+ assert.deepEqual(parseUniversePreferences('{'),DEFAULT_UNIVERSE);
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'bad',volume:100,waves:false,drift:'bad'})),{...DEFAULT_UNIVERSE,waves:false});
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false});
+});

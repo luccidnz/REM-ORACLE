@@ -9,6 +9,10 @@ import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
 import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map/CinematicDreamMap';
 import { LinearGradient } from 'expo-linear-gradient';
+import { DreamPortal } from '@/components/map/DreamPortal';
+import { UniverseStudio } from '@/components/map/UniverseStudio';
+import { useUniversePreferences } from '@/components/map/useUniversePreferences';
+import { livingConstellations } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
@@ -54,6 +58,9 @@ export default function DreamMapScreen() {
   const [rendererDetail, setRendererDetail] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
   const [atlasOpen, setAtlasOpen] = useState(false);
+  const [studioOpen,setStudioOpen]=useState(false);
+  const [portalId,setPortalId]=useState<string|null>(null);
+  const universe=useUniversePreferences();
   const [sceneActive, setSceneActive] = useState(true);
   useFocusEffect(useCallback(() => {
     setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
@@ -67,7 +74,7 @@ export default function DreamMapScreen() {
   const timelineUnlocked = entitlements.limits['map.timeline'] === true;
   const premiumThemesUnlocked = entitlements.limits['themes.premium'] === true;
 
-  const visibleDreams = useMemo(() => {
+  const eligibleDreams = useMemo(() => {
     const prioritised = dreams.slice().sort((left, right) => Number(right.id === selectedDreamId) - Number(left.id === selectedDreamId)
       || Number(right.isPinned) - Number(left.isPinned)
       || Number(right.isFavourite) - Number(left.isFavourite)
@@ -84,9 +91,11 @@ export default function DreamMapScreen() {
       }
       result = result.filter((dream) => permitted.has(dream.clusterId));
     }
-    return projectDreamsForView(result, mode);
+    return result;
   }, [constellationLimit, dreams, mode, nodeLimit, selectedDreamId, windowDays]);
 
+  const constellation = useMemo(()=>mode==='constellations'?livingConstellations(eligibleDreams,typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)?constellationLimit:8):null,[eligibleDreams,mode,constellationLimit]);
+  const visibleDreams=useMemo(()=>constellation?.dreams??projectDreamsForView(eligibleDreams,mode),[constellation,eligibleDreams,mode]);
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, visibleDreams.length), [mapQuality, visibleDreams.length]);
 
   const visibleIds = useMemo(() => new Set(visibleDreams.map((dream) => dream.id)), [visibleDreams]);
@@ -101,18 +110,18 @@ export default function DreamMapScreen() {
       return first === last ? first : `${first}  →  ${last}`;
     }
     if (mode === 'constellations' && visibleDreams.length) {
-      const clusters = new Set(visibleDreams.map(dream => dream.clusterId));
-      return `${clusters.size} ${clusters.size === 1 ? 'constellation' : 'constellations'} · ${visibleConnections.length} threads`;
+      const count=constellation?.groups.length??0;
+      return `${count} recurring ${count===1?'constellation':'constellations'} · ${visibleConnections.length} threads`;
     }
     return `${visibleDreams.length} ${visibleDreams.length === 1 ? 'orb' : 'orbs'} · ${visibleConnections.length} ${visibleConnections.length === 1 ? 'thread' : 'threads'}`;
-  }, [mode, visibleDreams, visibleConnections.length]);
+  }, [mode, visibleDreams, visibleConnections.length,constellation]);
 
   const selectedDream = useMemo(() => visibleDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, visibleDreams]);
   const selectedConnectionCount = useMemo(() => selectedDream
     ? visibleConnections.filter((connection) => connection.fromDreamId === selectedDream.id || connection.toDreamId === selectedDream.id).length
     : 0, [selectedDream, visibleConnections]);
 
-  useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
+  useFocusEffect(useCallback(() => { void hydrate(); return()=>setPortalId(null); }, [hydrate]));
 
   const updateRendererStatus = useCallback((status: DreamMapRendererStatus, detail?: string) => {
     setRendererStatus(status);
@@ -137,9 +146,9 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    player.volume = 0.16;
+    player.volume = universe.value.volume;
     void setAudioModeAsync({ playsInSilentMode: true });
-  }, [player]);
+  }, [player,universe.value.volume]);
 
   useFocusEffect(useCallback(() => {
     if (soundEnabled) player.play();
@@ -163,15 +172,20 @@ export default function DreamMapScreen() {
 
   const toggleSound = async () => {
     const next = !soundEnabled;
-    await updateSetting('soundEnabled', next);
-    if (next) player.play(); else player.pause();
-    if (hapticsEnabled) void Haptics.selectionAsync();
+    try { await updateSetting('soundEnabled', next);
+      if (next) player.play(); else player.pause();
+      if (hapticsEnabled) void Haptics.selectionAsync();
+    } catch(error) {OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
   };
 
   return (
     <View style={styles.root}>
       <CinematicDreamMap
-        active={sceneActive && !atlasOpen}
+        active={sceneActive && !atlasOpen && !studioOpen && !portalId}
+        material={universe.value.material}
+        waves={universe.value.waves}
+        drift={universe.value.drift}
+        constellationGroups={constellation?.groups}
         dreams={visibleDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
@@ -248,6 +262,10 @@ export default function DreamMapScreen() {
           </View>
         ) : null}
 
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.modeScroller} contentContainerStyle={styles.modeRow}>
+          <Pressable accessibilityRole="button" onPress={()=>setStudioOpen(true)} style={styles.atlasButton}><WebSafeIcon name="settings-outline" size={16} color={colours.violetBright}/><Text style={styles.atlasText}>Universe Studio</Text></Pressable>
+          {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} onPress={()=>{const d=visibleDreams.find(d=>g.ids.includes(d.id));if(d)selectDream(d);}} style={styles.atlasButton}><Text style={styles.atlasText}>{g.label} · {g.ids.length}</Text></Pressable>)}
+        </ScrollView>
         {mode === 'timeline' ? (
           <View style={styles.windowRow}>
             {WINDOWS.map((entry) => (
@@ -289,7 +307,7 @@ export default function DreamMapScreen() {
         {selectedDream ? (
           <View style={styles.focusCard}>
             <MoodSeal dreamId={selectedDream.id} size={48} />
-            <Pressable style={styles.focusMain} onPress={() => router.push(`/dream/${selectedDream.id}`)}>
+            <Pressable style={styles.focusMain} onPress={() => setPortalId(selectedDream.id)}>
               <View style={styles.focusMetaRow}>
                 <Text style={[styles.focusMood, { color: MOOD_PALETTE[selectedDream.analysis.dominantMood].glow }]}>{MOOD_PALETTE[selectedDream.analysis.dominantMood].label.toUpperCase()}</Text>
                 <Text style={styles.focusMeta}>{selectedConnectionCount} {selectedConnectionCount === 1 ? 'connection' : 'connections'}{selectedDream.isLucid ? ' · LUCID' : ''}</Text>
@@ -303,7 +321,7 @@ export default function DreamMapScreen() {
             </Pressable>
             <View style={styles.focusActions}>
               <Pressable style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
-              <Pressable style={styles.focusEnter} onPress={() => router.push(`/dream/${selectedDream.id}`)} accessibilityLabel="Open dream"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
+              <Pressable style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Open dream"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
             </View>
           </View>
         ) : visibleDreams.length > 0 && rendererStatus !== 'error' ? (
@@ -313,6 +331,8 @@ export default function DreamMapScreen() {
           </View>
         ) : null}
       </SafeAreaView>
+      {studioOpen?<UniverseStudio value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
+      {portalId&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
       {atlasOpen ? <DreamAtlasPicker dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </View>
   );
@@ -332,7 +352,7 @@ const styles = StyleSheet.create({
   diagnosticsTitle: { ...typography.bodyStrong, color: colours.cyan, marginBottom: 5 },
   diagnosticsText: { ...typography.caption, color: colours.textMuted, lineHeight: 17 },
   diagnosticsError: { ...typography.caption, color: colours.amber, marginTop: 5, lineHeight: 16 },
-  atlasRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 18, marginTop: 7 },
+  atlasRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, paddingHorizontal: 18, marginVertical: 7 },
   atlasButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: 'rgba(8,9,24,.86)', borderWidth: 1, borderColor: colours.borderStrong },
   atlasText: { ...typography.caption, color: colours.text },
   modeScroller: { flexGrow: 0, flexShrink: 0 },

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -53,6 +54,7 @@ export default function InsightsScreen() {
         </Pressable>
       ) : null}
 
+      <ArchaeologyPanel dreams={visibleDreams}/>
       <SectionLabel style={styles.section}>Current Oracle Thread</SectionLabel>
       <GlassCard strong style={styles.threadCard}>
         <LinearGradient colors={['#123036', '#161729', '#20182F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />

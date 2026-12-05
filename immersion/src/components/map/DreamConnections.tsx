@@ -14,12 +14,14 @@ interface Props {
   reduceMotion: boolean;
   colour?: string;
   maxAnimatedPulses?: number;
+  selectedId?: string|null;
 }
 
-export function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14 }: Props) {
+export function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14,selectedId=null }: Props) {
   const lines = useRef<LineSegments>(null);
   const dreamMap = useMemo(() => new Map(dreams.map((dream) => [dream.id, dream])), [dreams]);
   const visible = useMemo(() => connections.filter((connection) => dreamMap.has(connection.fromDreamId) && dreamMap.has(connection.toDreamId)), [connections, dreamMap]);
+  const focused=useMemo(()=>selectedId?visible.filter(c=>c.fromDreamId===selectedId||c.toDreamId===selectedId).sort((a,b)=>b.score-a.score):[],[visible,selectedId]);
   const geometry = useMemo(() => {
     const positions = new Float32Array(visible.length * ARC_SEGMENTS * 6);
     const colours = new Float32Array(visible.length * ARC_SEGMENTS * 6);
@@ -27,6 +29,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
       const a = dreamMap.get(connection.fromDreamId)!;
       const b = dreamMap.get(connection.toDreamId)!;
       const semantic = new Color(connection.reasons.length ? connectionColourForReasons(connection.reasons) : colour);
+      const emphasis=selectedId?(connection.fromDreamId===selectedId||connection.toDreamId===selectedId?1.65:.25):1;
       const dx = b.position.x - a.position.x;
       const dy = b.position.y - a.position.y;
       const dz = b.position.z - a.position.z;
@@ -36,7 +39,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
           const t = (segment + endpoint) / ARC_SEGMENTS;
           const offset = ((index * ARC_SEGMENTS + segment) * 2 + endpoint) * 3;
           positions.set([a.position.x + dx * t, a.position.y + dy * t + threadLift(length, t), a.position.z + dz * t], offset);
-          const light = .54 + .46 * Math.sin(Math.PI * t);
+          const light = (.54 + .46 * Math.sin(Math.PI * t))*emphasis;
           colours.set([semantic.r * light, semantic.g * light, semantic.b * light], offset);
         }
       }
@@ -45,7 +48,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
     result.setAttribute('position', new BufferAttribute(positions, 3));
     result.setAttribute('color', new BufferAttribute(colours, 3));
     return result;
-  }, [visible, dreamMap, colour]);
+  }, [visible, dreamMap, colour,selectedId]);
   const material = useMemo(() => new LineBasicMaterial({ color: '#FFFFFF', vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, blending: AdditiveBlending }), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
@@ -58,14 +61,14 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
   return (
     <group>
       <lineSegments ref={lines} geometry={geometry} material={material} />
-      {!reduceMotion ? visible.slice(0, maxAnimatedPulses).map((connection, index) => (
-        <EnergyPulse key={connection.id} connection={connection} index={index} dreamMap={dreamMap} fallbackColour={colour} />
+      {!reduceMotion ? (selectedId?focused:visible).slice(0, maxAnimatedPulses).map((connection, index) => (
+        <EnergyPulse key={connection.id} connection={connection} index={index} dreamMap={dreamMap} fallbackColour={colour} sourceId={selectedId} />
       )) : null}
     </group>
   );
 }
 
-function EnergyPulse({ connection, index, dreamMap, fallbackColour }: { connection: DreamConnection; index: number; dreamMap: Map<string, DreamRecord>; fallbackColour: string }) {
+function EnergyPulse({ connection, index, dreamMap, fallbackColour,sourceId }: { connection: DreamConnection; index: number; dreamMap: Map<string, DreamRecord>; fallbackColour: string;sourceId:string|null }) {
   const ref = useRef<Mesh>(null);
   const a = dreamMap.get(connection.fromDreamId)!;
   const b = dreamMap.get(connection.toDreamId)!;
@@ -75,10 +78,11 @@ function EnergyPulse({ connection, index, dreamMap, fallbackColour }: { connecti
   const pulseColour = connection.reasons.length ? connectionColourForReasons(connection.reasons) : fallbackColour;
   useFrame((state) => {
     if (!ref.current) return;
-    const t = (state.clock.elapsedTime * (0.08 + connection.score * 0.14) + index * 0.127) % 1;
+    const progress = (state.clock.elapsedTime * (sourceId?.length ? .36 : 0.08 + connection.score * 0.14) + index * 0.127) % 1;
+    const t=sourceId===connection.toDreamId?1-progress:progress;
     ref.current.position.lerpVectors(start, end, t);
     ref.current.position.y += threadLift(length, t);
-    const pulse = 0.028 + Math.sin(t * Math.PI) * 0.024;
+    const pulse = (sourceId?0.052:0.028) + Math.sin(t * Math.PI) * 0.024;
     ref.current.scale.setScalar(pulse);
   });
   return (

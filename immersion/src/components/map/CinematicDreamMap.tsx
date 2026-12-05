@@ -12,11 +12,18 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
+import { directResonance } from '@/core/map/livingUniverse';
+import type { UniverseMaterial } from '@/core/map/universePreferences';
+import { ConstellationThreads } from './ConstellationThreads';
 
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
   active: boolean;
+  material?: UniverseMaterial;
+  waves?: boolean;
+  drift?: boolean;
+  constellationGroups?: {key:string;label:string;ids:string[]}[];
   dreams: DreamRecord[];
   connections: DreamConnection[];
   selectedDreamId: string | null;
@@ -30,8 +37,9 @@ interface Props {
 
 const focusedDistance = 3.4;
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups }: Props) {
   const theme = MAP_THEMES[themeKey];
+  const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
   const pinchDistance = useRef<number | null>(null);
   const lastGesture = useRef({ dx: 0, dy: 0 });
@@ -51,9 +59,9 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     resumeTimer.current = setTimeout(() => {
       resumeTimer.current = null;
-      if (!selectedDreamId) control.current.autoDrift = true;
+      if (!selectedDreamId) control.current.autoDrift = drift && !reduceMotion;
     }, delay);
-  }, [clearAutoResume, selectedDreamId]);
+  }, [clearAutoResume, selectedDreamId,drift,reduceMotion]);
 
   useEffect(() => () => clearAutoResume(), [clearAutoResume]);
 
@@ -66,8 +74,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     control.current.target = onlyOrb ? [onlyOrb.x, onlyOrb.y, onlyOrb.z] : [0, 0, 0];
     control.current.distance = onlyOrb ? 7 : 12;
-    control.current.autoDrift = true;
-  }, [clearAutoResume, onlyOrb]);
+    control.current.autoDrift = drift && !reduceMotion;
+  }, [clearAutoResume, onlyOrb,drift,reduceMotion]);
 
   useEffect(() => {
     if (!selectedDreamId) {
@@ -168,9 +176,10 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
-          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} />
+          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={waves?selectedDreamId:null} />
+          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections}/>:null}
           {dreams.map((dream) => (
-            <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} quality={renderProfile.effectiveQuality} reduceMotion={reduceMotion} onPress={focusDream} />
+            <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} material={material} quality={renderProfile.effectiveQuality} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
         </Canvas>

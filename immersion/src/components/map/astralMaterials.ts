@@ -26,6 +26,8 @@ export const orbFragment = `
   uniform float uFocus;
   uniform float uFamily;
   uniform float uKept;
+  uniform float uResonance;
+  uniform float uFinish;
   void main() {
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
@@ -84,6 +86,11 @@ export const orbFragment = `
     float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
     colour += uRim*uFocus*(.12+.17*edge);
+    // Finish changes light response, never the stable ID-derived palette.
+    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),5.0)*(.22+.35*glint);
+    else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
+    else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
+    colour += uRim*uResonance*(.22+.25*edge+.14*seam);
     gl_FragColor = vec4(colour,1.0);
     #include <colorspace_fragment>
   }

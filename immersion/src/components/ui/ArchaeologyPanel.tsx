@@ -1,0 +1,36 @@
+import {useMemo,useState} from 'react';
+import {Pressable,StyleSheet,Text,View} from 'react-native';
+import {router} from 'expo-router';
+import type {DreamRecord} from '@/core/models';
+import {archaeology,compareDreams,organicDiscoveries} from '@/core/map/livingUniverse';
+import {MoodSeal} from './MoodSeal';
+import {GlassCard} from './GlassCard';
+import {colours,typography} from '@/theme/tokens';
+export function ArchaeologyPanel({dreams}:{dreams:DreamRecord[]}){
+ const data=useMemo(()=>archaeology(dreams),[dreams]);
+ const discoveries=useMemo(()=>organicDiscoveries(dreams),[dreams]);
+ const [pairIndex,setPairIndex]=useState(0);
+ const [expanded,setExpanded]=useState<string|null>(null);
+ const pair=data.pairs[pairIndex%Math.max(1,data.pairs.length)];
+ const comparison=pair?compareDreams(pair.first,pair.second):null;
+ const lookup=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
+ const open=(id:string)=>router.push(`/dream/${id}`);
+ const row=(d:DreamRecord)=><Pressable key={d.id} accessibilityRole="button" onPress={()=>open(d.id)} style={styles.row}><MoodSeal dreamId={d.id} size={42}/><View style={{flex:1}}><Text style={styles.label} numberOfLines={2}>{d.title}</Text><Text style={styles.sub}>{d.dreamDate} · {d.analysis.dominantMood}</Text></View><Text style={styles.arrow}>→</Text></Pressable>;
+ return <View>
+ <Text style={styles.heading}>Dream Archaeology</Text>
+ <GlassCard strong style={{padding:16}}><Text style={styles.label}>Unearth an earlier memory</Text><Text style={styles.sub}>Revisit what you recorded before and trace recurring motifs through time.</Text>
+ {data.oldest?row(data.oldest):<Text style={styles.sub}>Record a dream to begin your archive.</Text>}
+ {pair&&comparison?<View style={styles.compare}><View style={styles.top}><Text style={styles.label}>Echoes across {Math.round(pair.daysApart)} days</Text><Pressable accessibilityRole="button" disabled={data.pairs.length<2} onPress={()=>setPairIndex(i=>(i+1)%data.pairs.length)} style={[styles.button,data.pairs.length<2&&{opacity:.4}]}><Text style={styles.arrow}>Next {pairIndex%data.pairs.length+1}/{data.pairs.length}</Text></Pressable></View>
+ {row(pair.first)}{row(pair.second)}
+ <Text style={styles.kicker}>SHARED MOTIFS</Text><Text style={styles.label}>{comparison.shared.map(m=>m.label).join(' · ')||'None'}</Text>
+ <Text style={styles.kicker}>EARLIER DREAM ONLY</Text><Text style={styles.sub}>{comparison.onlyA.map(m=>m.label).join(' · ')||'No additional matched motifs'}</Text>
+ <Text style={styles.kicker}>LATER DREAM ONLY</Text><Text style={styles.sub}>{comparison.onlyB.map(m=>m.label).join(' · ')||'No additional matched motifs'}</Text>
+ <Text style={[styles.sub,{marginTop:10}]}>What changed in your own experience of these motifs?</Text></View>:<Text style={[styles.sub,{marginTop:10}]}>A comparison appears when two entries share a recorded symbol or theme.</Text>}
+ </GlassCard>
+ <Text style={styles.heading}>Organic Discoveries</Text>
+ <GlassCard style={{padding:14}}><Text style={styles.sub}>Quiet landmarks drawn from your entries. No points, streaks, or spiritual rankings.</Text>
+ {discoveries.map(d=><View key={d.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:expanded===d.key}} onPress={()=>setExpanded(e=>e===d.key?null:d.key)} style={styles.row}><Text style={styles.star}>✧</Text><View style={{flex:1}}><Text style={styles.label}>{d.title}</Text><Text style={styles.sub}>{d.body}</Text></View><Text style={styles.arrow}>{expanded===d.key?'−':'+'}</Text></Pressable>{expanded===d.key?d.ids.map(id=>lookup.get(id)).filter((x):x is DreamRecord=>Boolean(x)).map(row):null}</View>)}
+ {!discoveries.length?<Text style={styles.sub}>Your first entry creates the first landmark.</Text>:null}
+ </GlassCard></View>;
+}
+const styles=StyleSheet.create({heading:{...typography.h3,color:colours.text,marginTop:24,marginBottom:10},label:{...typography.bodyStrong,color:colours.text},sub:{...typography.caption,color:colours.textMuted,lineHeight:19,marginTop:3},row:{flexDirection:'row',alignItems:'center',gap:10,minHeight:58,paddingVertical:9,borderBottomWidth:1,borderBottomColor:colours.border},arrow:{...typography.caption,color:colours.violetBright},compare:{marginTop:12,paddingTop:12,borderTopWidth:1,borderTopColor:colours.borderStrong},top:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8,justifyContent:'space-between'},button:{minHeight:44,justifyContent:'center',paddingHorizontal:10,borderRadius:10,borderWidth:1,borderColor:colours.border},kicker:{...typography.overline,color:colours.cyan,marginTop:12,marginBottom:4},star:{fontSize:23,color:colours.amber}});
