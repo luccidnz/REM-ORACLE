@@ -27,3 +27,16 @@ jobs:
         run: npm run typecheck
       - name: Hosted tester build
         run: bash cloudflare-build.sh
+      - name: Install isolated browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Hosted app browser smoke test
+        run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/browser-smoke.mjs
+      - name: Preserve browser QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-browser-qa
+          path: browser-smoke/
+          if-no-files-found: ignore
