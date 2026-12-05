@@ -36,7 +36,7 @@ export const orbFragment = `
     float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
 
     // Each family is a different material, not a different tint of the same object.
-    float grain = .5+.5*sin(t*91.0 + w*29.0 + 2.0*sin(w*13.0+t*19.0+uPhase));
+    float grain = .5+.5*sin(t*17.0 + w*9.0 + 2.0*sin(w*7.0+t*8.0+uPhase));
     float textureSignal;
     float accentMix;
     float glint;
@@ -125,7 +125,9 @@ export const orbFragment = `
     else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
     else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);
-    gl_FragColor = vec4(colour,1.0);
+    colour += uBody*.12;
+    float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
+    gl_FragColor = vec4(colour,alpha);
     #include <colorspace_fragment>
   }
 `;

@@ -36,7 +36,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
     }), [shape]);
     const baseScale = 0.43 + dream.analysis.emotionalIntensity * 0.14 + (dream.isLucid ? 0.035 : 0);
-    useFrame(({ camera, clock }, delta) => {
+    useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
       const t = reduceMotion ? 0 : clock.elapsedTime;
       uniforms.uTime.value = t;
@@ -47,7 +47,8 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
       uniforms.uFinish.value=MATERIALS.indexOf(material);
       uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
-      root.current.quaternion.copy(camera.quaternion);
+      // World-space orientation: orbit reveals depth instead of a billboard.
+      root.current.rotation.y = shape.phase*.24+(reduceMotion?0:t*.045);
       root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
       const scale = baseScale * (selected ? 1.22 : 1+resonance*.10);
       const easing = reduceMotion ? 1 : 1 - Math.exp(-delta * 8);
@@ -66,7 +67,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       <group ref={root} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
         <group ref={body} rotation={[.11, .18 * Math.sin(shape.phase), shape.tilt]}>
           <mesh geometry={geometry} onClick={select}>
-            <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} />
+            <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} transparent={shape.family==='veil'} depthWrite={shape.family!=='veil'} />
           </mesh>
         </group>
         {/* Negative space within each sculpture is tappable as part of the dream. */}

@@ -49,7 +49,7 @@ function createFragmentShader(octaves: number): string {
     }
 
     void main() {
-      vec3 p = normalize(vPosition) * 2.1;
+      vec3 p = normalize(vPosition) * 3.8;
       float cloud = fbm(p + vec3(uTime * 0.008, -uTime * 0.004, uTime * 0.006));
       float norm=1.0-pow(.5,float(${safeOctaves}));
       cloud=cloud/max(.5,norm);
@@ -63,10 +63,11 @@ function createFragmentShader(octaves: number): string {
       float filament=sin(p.x*8.0+p.z*5.0+cloud*9.0)*.5+.5;
       float dust=smoothstep(.48,.83,cloud)*(.25+.75*filament);
       float darkLane=1.0-smoothstep(.015,.16,abs(latitude-.10*sin(p.x*3.7)));
-      vec3 colour = mix(uVoid, nebula, veil * .46 + ribbon * (.05 + .30 * cloud));
-      colour += uSecondary * ribbon * ribbon * veil * (.16+.29*dust);
+      vec3 base=mix(vec3(.009,.012,.032),uVoid,.40);
+      vec3 colour = mix(base, nebula, veil * .17 + ribbon * (.025 + .16 * cloud));
+      colour += uSecondary * ribbon * ribbon * veil * (.045+.10*dust);
       float brokenCloud=smoothstep(.28,.79,cloud)*(.38+.62*filament);
-      colour += mix(uPrimary,uSecondary,.35)*brokenCloud*ribbon*.14;
+      colour += mix(uPrimary,uSecondary,.35)*brokenCloud*ribbon*.055;
       colour *= 1.0-.33*darkLane*veil;
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>

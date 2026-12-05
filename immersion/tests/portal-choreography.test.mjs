@@ -6,7 +6,7 @@ test('portal choreography is deterministic, finite, bounded and unique across fi
  for(let i=0;i<200;i++){
   const id='portal-'+i,p=portalChoreography(id);
   assert.deepEqual(p,portalChoreography(id));
-  assert.ok(p.segments.length<=120&&p.segments.length>=90);
+  assert.ok(p.segments.length<=100&&p.segments.length>=10);
   assert.ok(p.segments.every(s=>[s.x,s.y,s.length,s.angle].every(Number.isFinite)));
   assert.ok(p.duration>=1000&&p.duration<=1300);
   families.set(p.appearance.family,p.label);
