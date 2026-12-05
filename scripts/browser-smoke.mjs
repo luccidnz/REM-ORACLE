@@ -114,6 +114,13 @@ try{
  await text('Universe Studio').click();
  await waitText('Sculpture material');
  await text('Crystal').click();
+ await text('Mist Forest').click();
+ await text('Whisper').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='mist-forest');
+ const playSound=label('Play soundscape'),muteSound=label('Mute soundscape');
+ if(await muteSound.isVisible())await muteSound.click();
+ await playSound.click();await muteSound.waitFor();
+ await muteSound.click();await playSound.waitFor();
  await capture('studio');
  await text('Return to universe').click();
  step('Search Atlas and change material');

@@ -1,8 +1,16 @@
 export const MATERIALS=['original','crystal','ethereal','ember'] as const;
 export type UniverseMaterial=typeof MATERIALS[number];
 export const VOLUMES=[.06,.16,.28] as const;
-export type UniversePreferences={material:UniverseMaterial;volume:number;waves:boolean;drift:boolean};
-export const DEFAULT_UNIVERSE:UniversePreferences={material:'original',volume:.16,waves:true,drift:true};
+export const SOUNDSCAPES=['tidal-veil','mist-forest','astral-current'] as const;
+export type Soundscape=typeof SOUNDSCAPES[number];
+export const SOUNDSCAPE_INFO:Record<Soundscape,{label:string;description:string}>={
+ 'tidal-veil':{label:'Tidal Veil',description:'Slow, warm surf-like swells. No pitched drone.'},
+ 'mist-forest':{label:'Mist Forest',description:'Soft wind-like layers, with gently moving air.'},
+ 'astral-current':{label:'Astral Current',description:'Dark, low, spacious breathing textures.'},
+};
+export const ambienceGain=(volume:number)=>Math.max(0,Math.min(.22,Number.isFinite(volume)?volume*.78:0));
+export type UniversePreferences={material:UniverseMaterial;volume:number;waves:boolean;drift:boolean;soundscape:Soundscape};
+export const DEFAULT_UNIVERSE:UniversePreferences={material:'original',volume:.16,waves:true,drift:true,soundscape:'tidal-veil'};
 export function parseUniversePreferences(raw:string|null):UniversePreferences {
   try {
     const v=JSON.parse(raw??'null');
@@ -10,6 +18,7 @@ export function parseUniversePreferences(raw:string|null):UniversePreferences {
     return {
       material:MATERIALS.includes(v.material)?v.material:DEFAULT_UNIVERSE.material,
       volume:VOLUMES.includes(v.volume)?v.volume:DEFAULT_UNIVERSE.volume,
+      soundscape:SOUNDSCAPES.includes(v.soundscape)?v.soundscape:DEFAULT_UNIVERSE.soundscape,
       waves:typeof v.waves==='boolean'?v.waves:true,drift:typeof v.drift==='boolean'?v.drift:true
     };
   }catch{return {...DEFAULT_UNIVERSE};}

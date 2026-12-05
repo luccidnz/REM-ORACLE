@@ -1,5 +1,5 @@
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Image, Pressable, ScrollView, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
@@ -11,6 +11,7 @@ import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map
 import { LinearGradient } from 'expo-linear-gradient';
 import { DreamPortal } from '@/components/map/DreamPortal';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
+import { ambienceGain,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
 import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
 import { selectMapDreams,type CameraCommand } from '@/core/map/mapExploration';
@@ -29,6 +30,11 @@ import { TESTER_TOOLS_ENABLED } from '@/config/runtimeProfile';
 import { MAP_THEMES } from '@/components/map/theme';
 import { OracleAlert } from '@/services/ui/OracleAlert';
 
+const AUDIO_SOURCES:Record<Soundscape,number>={
+ 'tidal-veil':require('../../assets/audio/tidal-veil.wav'),
+ 'mist-forest':require('../../assets/audio/mist-forest.wav'),
+ 'astral-current':require('../../assets/audio/astral-current.wav'),
+};
 const MODES: Array<{ key: MapViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { key: 'universe', label: 'Universe', icon: 'planet-outline' },
   { key: 'constellations', label: 'Constellations', icon: 'git-network-outline' },
@@ -82,7 +88,9 @@ export default function DreamMapScreen() {
     const subscription = AppState.addEventListener('change', (state) => setSceneActive(state === 'active'));
     return () => { subscription.remove(); setSceneActive(false); };
   }, []));
-  const player = useAudioPlayer(require('../../assets/audio/dream-map-ambient.wav'));
+  const player = useAudioPlayer(AUDIO_SOURCES[universe.value.soundscape]);
+  const soundBusyRef=useRef(false);
+  const [soundBusy,setSoundBusy]=useState(false);
 
   const nodeLimit = entitlements.limits['map.nodes'];
   const constellationLimit = entitlements.limits['map.constellationFocus'];
@@ -153,14 +161,14 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    player.volume = universe.value.volume;
+    player.volume = ambienceGain(universe.value.volume);
     void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
   }, [player,universe.value.volume]);
 
   useFocusEffect(useCallback(() => {
-    try {if (soundEnabled && sceneActive && !portalId) player.play();}catch{/* autoplay can be restricted by the browser */}
+    try {if (universe.ready && soundEnabled && sceneActive && !portalId) player.play();}catch{/* autoplay can be restricted by the browser */}
     return () => {try{player.pause();}catch{/* player disposed */}};
-  }, [player, soundEnabled,sceneActive,portalId]));
+  }, [player, soundEnabled,sceneActive,portalId,universe.ready]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);
@@ -182,11 +190,15 @@ export default function DreamMapScreen() {
   };
 
   const toggleSound = async () => {
+    if(soundBusyRef.current||!universe.ready)return;
+    soundBusyRef.current=true;setSoundBusy(true);
     const next = !soundEnabled;
-    try { await updateSetting('soundEnabled', next);
-      if (next) player.play(); else player.pause();
+    try {
+      if(next&&sceneActive&&!portalId){player.volume=ambienceGain(universe.value.volume);player.play();}else player.pause();
+      await updateSetting('soundEnabled', next);
       if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
-    } catch(error) {OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
+    } catch(error) {try{if(soundEnabled&&sceneActive&&!portalId)player.play();else player.pause();}catch{}OracleAlert.alert('Sound setting unavailable',error instanceof Error?error.message:'Unable to save sound preference.');}
+    finally{soundBusyRef.current=false;setSoundBusy(false);}
   };
 
   return (
@@ -213,7 +225,7 @@ export default function DreamMapScreen() {
         <LinearGradient colors={['#070815', 'rgba(7,8,21,.80)', 'rgba(7,8,21,0)']} style={StyleSheet.absoluteFill} />
       </View>:null}
       <SafeAreaView style={StyleSheet.absoluteFill} pointerEvents="box-none" edges={['top']}>
-        {quiet?<View style={styles.quietHeader} pointerEvents="box-none"><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><WebSafeIcon name="eye-outline" size={17} color={colours.cyan}/><Text style={styles.atlasText}>Show map controls</Text></Pressable></View>:<>
+        {quiet?<View style={[styles.quietHeader,{flexDirection:'row',gap:8}]} pointerEvents="box-none"><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><WebSafeIcon name="eye-outline" size={17} color={colours.cyan}/><Text style={styles.atlasText}>Show map controls</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable></View>:<>
         <View style={styles.header} pointerEvents="box-none">
           <View style={styles.headerCopy}>
             <Text style={styles.title}>Dream Map</Text>
@@ -225,7 +237,7 @@ export default function DreamMapScreen() {
                 <WebSafeIcon name="bug-outline" size={20} color={diagnosticsOpen ? colours.amber : colours.textMuted} />
               </Pressable>
             ) : null}
-            <Pressable style={styles.sound} onPress={() => { void toggleSound(); }} accessibilityLabel={soundEnabled ? 'Mute dream ambience' : 'Play dream ambience'}>
+            <Pressable accessibilityRole="button" disabled={soundBusy||!universe.ready} style={styles.sound} onPress={() => { void toggleSound(); }} accessibilityLabel={soundEnabled ? 'Mute dream ambience' : 'Play dream ambience'}>
               <WebSafeIcon name={soundEnabled ? 'volume-medium' : 'volume-mute-outline'} size={21} color={soundEnabled ? colours.cyan : colours.textMuted} />
             </Pressable>
             <Pressable style={styles.add} onPress={() => router.push('/dream/new')} accessibilityLabel="Record a dream">
@@ -353,7 +365,7 @@ export default function DreamMapScreen() {
           </View>
         ) : null}
       </SafeAreaView>
-      {studioOpen?<UniverseStudio previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
+      {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
       {atlasOpen ? <DreamAtlasPicker visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={visibleDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </View>

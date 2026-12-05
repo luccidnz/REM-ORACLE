@@ -45,7 +45,7 @@ test('discoveries have real evidence and no invented milestones',()=>{
 test('preferences tolerate invalid or old storage without losing safe defaults',()=>{
  assert.deepEqual(parseUniversePreferences('{'),DEFAULT_UNIVERSE);
  assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'bad',volume:100,waves:false,drift:'bad'})),{...DEFAULT_UNIVERSE,waves:false});
- assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false});
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false,soundscape:'tidal-veil'});
 });
 
 test('large vaults remain bounded, deterministic and retain every dream',()=>{
@@ -77,3 +77,5 @@ test('motif timelines respect the supplied window, deduplicate and order entries
  assert.equal(describeDreamSpan(1),'1 day apart');
  assert.equal(describeDreamSpan(null),'Dates unavailable');
 });
+
+test('old studio preferences migrate to a non-tonal soundscape; invalid choices and gain are bounded',async()=>{const {ambienceGain}=await import('../.core-build/src/core/map/universePreferences.js');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'bad'})).soundscape,'tidal-veil');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'mist-forest'})).soundscape,'mist-forest');assert.equal(ambienceGain(100),.22);assert.equal(ambienceGain(NaN),0);assert.ok(ambienceGain(.06)<ambienceGain(.28));});

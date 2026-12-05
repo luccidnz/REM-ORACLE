@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DreamRecord, DreamConnection } from '@/core/models';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
+import { unvisitedPool } from '@/core/map/explorationTrail';
 import { orbAppearance } from '@/core/map/orbAppearance';
 import { colours, typography } from '@/theme/tokens';
 
@@ -23,7 +24,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
   const visited=useMemo(()=>new Set(visitedIds),[visitedIds]);
   const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked,visited), [dreams, query, lens, linked,visited]);
-  const surprise = () => { const dream = rediscoverDream(results, selectedId); if (dream) onSelect(dream); };
+  const surprise = () => { const dream = rediscoverDream(lens==='all'||lens==='unvisited'?unvisitedPool(results,visitedIds):results, selectedId); if (dream) onSelect(dream); };
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <SafeAreaView style={styles.backdrop}>
@@ -33,7 +34,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
             <Pressable accessibilityRole="button" accessibilityLabel="Close atlas" onPress={onClose} style={styles.close}><WebSafeIcon name="close" size={24} color={colours.text}/></Pressable>
           </View>
           <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
-          <Text style={[styles.sub,{marginTop:6}]}>Try symbol:river, mood:calm, or -mood:fear to exclude.</Text>
+          <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}><Text style={[styles.sub,{flex:1}]}>Try symbol:river, mood:calm, or -mood:fear to exclude.</Text>{query?<Pressable accessibilityRole="button" accessibilityLabel="Clear Atlas search" onPress={()=>setQuery('')} style={styles.close}><WebSafeIcon name="close-circle" size={22} color={colours.textMuted}/></Pressable>:null}</View>
           <View style={styles.lenses}>
             {lenses.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected:lens===item.key,disabled:item.key==='linked'&&!selectedId}} disabled={item.key==='linked'&&!selectedId} onPress={()=>setLens(item.key)} style={[styles.lens,lens===item.key&&styles.active,item.key==='linked'&&!selectedId&&{opacity:.4}]}><Text style={styles.lensText}>{item.label}</Text></Pressable>)}
           </View>
