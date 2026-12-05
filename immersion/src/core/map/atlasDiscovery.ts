@@ -1,5 +1,5 @@
 import { matchesDreamQuery, type DreamSearchable } from './dreamSearch.js';
-export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited';
+export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited';
 
 type AtlasDream = DreamSearchable & {
   id: string; title: string; content: string; dreamDate: string;
@@ -24,6 +24,7 @@ export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], qu
     if (lens === 'lucid' && !d.isLucid) return false;
     if (lens === 'linked' && !linked.has(d.id)) return false;
     if(lens==='visited'&&!visited.has(d.id))return false;
+    if(lens==='unvisited'&&visited.has(d.id))return false;
     return matchesDreamQuery(d,query);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)

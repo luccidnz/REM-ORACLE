@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {appendTrail,previousTrailDream,unseenNeighbour} from '../.core-build/src/core/map/explorationTrail.js';
+import {appendTrail,previousTrailDream,unseenNeighbour,rememberVisit,unvisitedPool} from '../.core-build/src/core/map/explorationTrail.js';
 import {matchesDreamQuery} from '../.core-build/src/core/map/dreamSearch.js';
 import {orbAppearance} from '../.core-build/src/core/map/orbAppearance.js';
 test('journey trail is bounded, ignores adjacent duplicates and skips missing nodes',()=>{
@@ -20,4 +20,18 @@ test('search handles Māori macrons, exact dates, mood, symbols, phrases and sta
  assert.ok(!matchesDreamQuery(dream,'mood:fear'));
  assert.ok(!matchesDreamQuery(dream,'before:2026-03-01'));
  assert.ok(!matchesDreamQuery(dream,'symbol:door'));
+});
+
+test('retrace does not erase independently tracked visited memories',()=>{
+ let visited=[];for(const id of ['a','b','c','b'])visited=rememberVisit(visited,id);
+ assert.deepEqual(visited,['a','b','c']);
+ assert.deepEqual(unvisitedPool([{id:'a'},{id:'d'}],visited),[{id:'d'}]);
+ assert.deepEqual(unvisitedPool([{id:'a'}],visited),[{id:'a'}]);
+});
+test('structured search supports exclusions and evidence without accepting invalid dates',()=>{
+ const d={id:'a',title:'A river',content:'The silver moon',dreamDate:'2026-03-01',analysis:{summary:'A scene',symbols:[{label:'Water',canonical:'water',evidence:['river']}],themes:[],emotions:[{key:'calm'}]}};
+ assert.ok(matchesDreamQuery(d,'symbol:river -mood:fear'));
+ assert.ok(!matchesDreamQuery(d,'-symbol:water'));
+ assert.ok(!matchesDreamQuery(d,'before:2026-02-30'));
+ assert.ok(!matchesDreamQuery(d,'mood:'));
 });

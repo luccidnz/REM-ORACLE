@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.1');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.2');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -137,4 +137,17 @@ test('straightforward negation does not fabricate fear or sadness',()=>{
  const r=analyseDream({...dream,content:"I was not afraid. I wasn't really scared and I never felt sad. I felt relieved."});
  assert.ok(!r.emotions.some(e=>e.key==='fear'||e.key==='grief'));assert.ok(r.emotions.some(e=>e.key==='calm'));
  const contrast=analyseDream({...dream,content:'I was not afraid at first, but then I felt terrified.'});assert.ok(contrast.emotions.some(e=>e.key==='fear'));
+});
+
+test('explicit emotional changes are grounded in the order of first-person descriptions',()=>{
+ const r=analyseDream({...dream,content:'I felt terrified as I crossed a bridge. I reached the riverbank and I felt relieved.'});
+ assert.match(r.interpretation,/terrified[\s\S]*later[\s\S]*relieved/);
+ assert.ok(r.reflectionPrompts.some(p=>p.includes('terrified')&&p.includes('relieved')));
+ const n=analyseDream({...dream,content:'She felt terrified. I felt relieved. I felt not afraid.'});
+ assert.doesNotMatch(n.interpretation,/explicitly describe feeling/);
+});
+test('shared symbol themes are presented as possibilities rather than fixed meaning',()=>{
+ const r=analyseDream({...dream,content:'I crossed a bridge and opened a door.'});
+ assert.match(r.interpretation,/both[\s\S]*bridge[\s\S]*door|both[\s\S]*door[\s\S]*bridge/i);
+ assert.match(r.interpretation,/own associations/);
 });

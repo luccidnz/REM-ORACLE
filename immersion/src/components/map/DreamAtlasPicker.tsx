@@ -10,7 +10,7 @@ import { colours, typography } from '@/theme/tokens';
 import { atlasLinkedScores, filterAtlasDreams, rediscoverDream, type AtlasLens as Lens } from '@/core/map/atlasDiscovery';
 const lenses: { key: Lens; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'kept', label: 'Saved' },
-  { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' }, {key:'visited',label:'This journey'},
+  { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' }, {key:'visited',label:'This journey'}, {key:'unvisited',label:'Unexplored'},
 ];
 const familyNames = { veil: 'Interference veil', helix: 'Braided helix', calyx: 'Mineral calyx', rift: 'Fractured rift', drift: 'Ink drift' };
 
@@ -33,7 +33,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
             <Pressable accessibilityRole="button" accessibilityLabel="Close atlas" onPress={onClose} style={styles.close}><WebSafeIcon name="close" size={24} color={colours.text}/></Pressable>
           </View>
           <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
-          <Text style={[styles.sub,{marginTop:6}]}>Search words or try mood:calm, form:veil, before:2026-01-01.</Text>
+          <Text style={[styles.sub,{marginTop:6}]}>Try symbol:river, mood:calm, or -mood:fear to exclude.</Text>
           <View style={styles.lenses}>
             {lenses.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected:lens===item.key,disabled:item.key==='linked'&&!selectedId}} disabled={item.key==='linked'&&!selectedId} onPress={()=>setLens(item.key)} style={[styles.lens,lens===item.key&&styles.active,item.key==='linked'&&!selectedId&&{opacity:.4}]}><Text style={styles.lensText}>{item.label}</Text></Pressable>)}
           </View>

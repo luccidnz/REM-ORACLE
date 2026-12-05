@@ -1,5 +1,5 @@
 import type { DreamDraft, DreamSymbol, EmotionScore } from '../models.js';
-import { SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
+import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
 const recallGap = /\b(?:can(?:no|')t|could(?: no|n')t|don(?:'t|t)|do not|barely|hardly) (?:really |actually |quite )?(?:recall|remember)\b|\b(?:details? (?:are|were) (?:gone|hazy)|only (?:a |the )?feeling (?:remains|remained))\b/i;
 const waking = /\b(?:wok(?:e|en)(?: up)?|on waking|as I awoke|waking up|when I awoke)\b/i;
@@ -28,6 +28,21 @@ function summariseScene(text: string, scenes: { part: string }[], symbols: Dream
   const excerptLimit = Math.max(1, Math.min(12, Math.floor(wordCount * 0.35 / scenes.length)));
   const moments = scenes.map(scene => quote(scene.part, excerptLimit));
   return moments.length > 1 ? `You recall ${moments.join(' and ')}.` : `One detail stands out in your account, ${moments[0]}.`;
+}
+
+// Only quote emotions the dreamer explicitly reports in first person. Do not
+// infer a chronological arc from lexicon counts or someone else's feelings.
+export function explicitFeelingShift(text:string){
+ const found:{word:string;key:string;index:number}[]=[];
+ const cues=/\bI\s+(?:felt|feel|was feeling|became)\s+(?:(?:very|really|so|quite|deeply|extremely|rather|suddenly|surprisingly)\s+){0,3}([a-z]+(?:\s+[a-z]+){0,2})/gi;
+ for(const m of text.matchAll(cues)){
+  const phrase=m[1]!.toLowerCase();
+  const candidates=Object.entries(EMOTION_LEXICON).flatMap(([key,terms])=>terms.filter(term=>phrase===term||phrase.startsWith(term+' ')).map(word=>({word,key}))).sort((a,b)=>b.word.length-a.word.length);
+  const first=candidates[0];
+  if(first)found.push({...first,index:m.index??0});
+ }
+ const start=found[0],end=found.at(-1);
+ return start&&end&&start.key!==end.key?{from:start.word,to:end.word}:null;
 }
 
 export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotions: EmotionScore[]) {
@@ -78,6 +93,11 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       summary.push(lateAwareness ? 'You recognised the dream in its final moments.' : 'You marked this dream as lucid.');
       reflection.push('There is a difference between realising you are dreaming and choosing what happens next. Where did your awareness arrive in this scene?');
     }
+    const shift=explicitFeelingShift(text);
+    if(shift){
+      reflection.push(`You explicitly describe feeling ${quote(shift.from)} and later ${quote(shift.to)}. Rather than assigning the whole dream one feeling, consider what changed in the scene between those moments.`);
+      prompts.push(`What happened between feeling ${quote(shift.from)} and ${quote(shift.to)}?`);
+    }
     const main = symbols[0];
     if (main) {
       const match = evidenceName(main);
@@ -90,7 +110,12 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       }
       if (second && main.canonical !== 'confrontation' && main.canonical !== 'possession') {
         const secondTheme = SYMBOL_RULES.find(rule => rule.canonical === second.canonical)?.themes[0];
-        reflection.push(`Set ${quote(evidenceName(second))} beside it.` + (secondTheme ? ` Does ${(THEME_LABELS[secondTheme] ?? secondTheme).toLowerCase()} fit that image for you?` : ' What do you associate with it?'));
+        const mainThemes=SYMBOL_RULES.find(rule=>rule.canonical===main.canonical)?.themes??[];
+        const secondThemes=SYMBOL_RULES.find(rule=>rule.canonical===second.canonical)?.themes??[];
+        const sharedTheme=mainThemes.find(key=>secondThemes.includes(key));
+        const mainTerm=evidenceName(main),secondTerm=evidenceName(second);
+        if(sharedTheme)reflection.push(`Both ${quote(mainTerm)} and ${quote(secondTerm)} can be explored through ${(THEME_LABELS[sharedTheme]??sharedTheme).toLowerCase()}, but only your own associations can tell whether that connection fits.`);
+        else reflection.push(`Set ${quote(secondTerm)} beside it.`+(secondTheme?` Does ${(THEME_LABELS[secondTheme]??secondTheme).toLowerCase()} fit that image for you?`:' What do you associate with it?'));
       }
       prompts.push(`What stands out to you now about ${quote(match)}?`);
     } else if (!moved && !draft.isLucid) {

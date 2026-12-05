@@ -12,3 +12,12 @@ export function unseenNeighbour<T extends {id:string}>(ordered:readonly T[],trai
  const candidates=ordered.filter(d=>d.id!==current);
  return candidates.find(d=>!visited.has(d.id))??candidates[0];
 }
+
+export function rememberVisit(visited:readonly string[],id:string):string[]{
+ if(!id||visited.includes(id))return visited as string[];
+ return [...visited,id];
+}
+export function unvisitedPool<T extends {id:string}>(dreams:readonly T[],visited:readonly string[]):readonly T[]{
+ const known=new Set(visited),unseen=dreams.filter(d=>!known.has(d.id));
+ return unseen.length?unseen:dreams;
+}

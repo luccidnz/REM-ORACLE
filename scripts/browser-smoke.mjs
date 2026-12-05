@@ -56,8 +56,12 @@ try{
  await text('These are word matches from your entry, not fixed meanings or proof of an interpretation.').waitFor();
  await label('Locate dream on map').click();
  await waitText('Dream Map');
+ await page.emulateMedia({reducedMotion:'no-preference'});
  await label('Enter dream portal').click();
+ await text('Enter now').waitFor({state:'visible'});
+ await capture('portal');
  await waitText('Browser smoke ocean');
+ await page.emulateMedia({reducedMotion:'reduce'});
  await label('Go back').waitFor();
  step('Create dream, inspect reading evidence and return through portal');
  await label('Go back').click();
@@ -77,6 +81,12 @@ try{
  await waitText('Browser smoke river');
  step('Echo trail forward and return');
  await text('Dream Atlas').click();
+ await text('This journey').click();
+ await label('Focus Browser smoke ocean').waitFor();
+ await label('Focus Browser smoke river').waitFor();
+ await text('Unexplored').click();
+ await text('No dreams match this lens. Try another search or map view.').waitFor();
+ await text('All').click();
  await label('Search map dreams').fill('smoke river mood:calm');
  await label('Focus Browser smoke river').click();
  await text('Universe Studio').click();
