@@ -25,36 +25,42 @@ export function recurringMotifs(dreams: readonly DreamLike[]) {
 }
 
 // Greedily assign each dream to one recurring motif; never duplicate or hide a dream.
+// Stable insertion order uses recording time when available. Group reassignment
+// after a change in motif prevalence remains intentional, not persisted data.
 // Unassigned dreams remain in the independent outer field.
 export const constellationForms=['Crescent','Spiral','Branch','Wave','Crown'] as const;
 export type ConstellationForm=typeof constellationForms[number];
 export function constellationForm(key:string):ConstellationForm{return constellationForms[hashString(key)%constellationForms.length]!;}
+function recordingOrder(a:DreamLike,b:DreamLike){return (a.createdAt||a.dreamDate).localeCompare(b.createdAt||b.dreamDate)||a.id.localeCompare(b.id);}
+const formationSlots=[2,9,5,0,11,3,8,1,10,4,7,6] as const;
+const anchorSlots=[0,4,2,6,1,5,3,7] as const;
 export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
   const claimed=new Set<string>();
+  const byId=new Map(dreams.map(d=>[d.id,d]));
+  const compareIds=(a:string,b:string)=>recordingOrder(byId.get(a)!,byId.get(b)!);
   const groupLimit=Number.isFinite(maxGroups)?Math.max(0,Math.min(8,Math.floor(maxGroups))):8;
   const groups: {key:string;label:string;ids:string[];allIds:string[];form:ConstellationForm}[]=[];
   for(const m of recurringMotifs(dreams)) {
     if(groups.length>=groupLimit) break;
-    const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
+    const ids=[...m.ids].filter(id=>!claimed.has(id)).sort(compareIds);
     if(ids.length<2) continue;
     ids.forEach(id=>claimed.add(id));
     groups.push({key:m.key,label:m.label,ids,allIds:[...m.ids].sort(),form:constellationForm(m.key)});
   }
-  groups.sort((a,b)=>a.key.localeCompare(b.key));
+  groups.sort((a,b)=>compareIds(a.ids[0]!,b.ids[0]!)||a.key.localeCompare(b.key));
   const positions=new Map<string,DreamLike['position']>();
-  const orbit=groups.length<=1?0:Math.min(5.8,2.4+groups.length*.48);
+  const orbit=5.5;
   groups.forEach((g,i)=>{
-    const centreAngle=2*Math.PI*i/Math.max(1,groups.length);
-    const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.70;
+    const centreAngle=2*Math.PI*anchorSlots[i]!/anchorSlots.length;
+    const cx=Math.cos(centreAngle)*orbit, cy=Math.sin(centreAngle)*orbit*.84;
     const phase=(hashString(g.key)%360)*Math.PI/180;
     // Give each motif a deterministic silhouette, with additional depth layers for large groups.
     const perLayer=12;
-    const layerCount=Math.ceil(g.ids.length/perLayer);
-    const layerStep=Math.min(.85,9/Math.max(1,layerCount-1));
+    // Fill a fixed, distributed sequence of slots instead of stretching every
+    // existing member along the curve whenever a dream is added.
     g.ids.forEach((id,j)=>{
-      const layer=Math.floor(j/perLayer),k=j%perLayer;
-      const count=Math.min(perLayer,g.ids.length-layer*perLayer);
-      const u=count<=1?.5:k/(count-1);
+      const layer=Math.floor(j/perLayer),k=formationSlots[j%perLayer]!;
+      const u=k/(perLayer-1);
       let x=0,y=0;
       const a=u*Math.PI*1.55-.775*Math.PI;
       switch(g.form){
@@ -62,17 +68,17 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
         case 'Spiral': {const r=.3+1.25*u;const t=u*Math.PI*2.3;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
         case 'Branch': x=(k===0?0:(k%2?1:-1))*(.35+u*.95);y=(u-.5)*2.5;break;
         case 'Wave': x=(u-.5)*2.8;y=.75*Math.sin(u*Math.PI*2);break;
-        case 'Crown': {const t=2*Math.PI*k/Math.max(2,count);const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
+        case 'Crown': {const t=2*Math.PI*k/perLayer;const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
       }
       const scale=1+Math.min(layer,4)*.12;
       const layerAngle=phase+layer*.19;
       const rotatedX=(x*Math.cos(layerAngle)-y*Math.sin(layerAngle))*scale;
       const rotatedY=(x*Math.sin(layerAngle)+y*Math.cos(layerAngle))*scale;
-      const depth=(layer-(layerCount-1)/2)*layerStep;
+      const depth=layer===0?0:((layer*.618033988749895)%1-.5)*8.5;
       positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:depth+((hashString(id)%101)/100-.5)*.55});
     });
   });
-  dreams.filter(d=>!claimed.has(d.id)).slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((d,i)=>{
+  dreams.filter(d=>!claimed.has(d.id)).slice().sort(recordingOrder).forEach((d,i)=>{
     const a=i*2.399963229728653;
     const r=groups.length?7.0+Math.min(3.5,.22*Math.sqrt(i)):Math.min(10,.9+.8*Math.sqrt(i));
     const depth=(i%11-5)*.48+((hashString(d.id)%101)/100-.5)*.6;

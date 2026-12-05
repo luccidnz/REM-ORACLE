@@ -208,7 +208,11 @@ try{
  await page.getByRole('button',{name:/^Open .* lucid dreams$/}).filter({visible:true}).first().click();
  await waitText('Dream Journal');
  const lucidFilter=page.getByRole('button',{name:'Lucid',exact:true}).filter({visible:true}).first();await lucidFilter.waitFor();
- await page.waitForFunction(()=>[...document.querySelectorAll('[role=button][aria-selected=true]')].some(el=>el.textContent?.trim()==='Lucid'));
+ await page.getByLabel('3 results',{exact:true}).filter({visible:true}).first().waitFor();
+ await waitText('Constellation Behind the Door');
+ assert.equal(await page.getByText('Train Through the Sleeping City',{exact:true}).filter({visible:true}).count(),0,'non-lucid dream excluded');
+ assert.equal(await page.getByTestId('journal-dream-row').filter({visible:true}).count(),3,'exact three lucid rows');
+ step('Profile lucid shortcut filters actual journal entries');
  await text('Profile').click();await label('Explore symbols in your permitted Insights window').click();await waitText('Symbol Observatory');
  await text('Profile').click();await text('Settings & appearance').click();
  await text('Tester: Return to Free').click();await dismiss();
