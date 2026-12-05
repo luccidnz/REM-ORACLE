@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.0');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.1');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -127,4 +127,14 @@ test('a long entry has a bounded summary with only brief quotations', () => {
   const { summary } = analyseDream({ ...dream, content });
   assert.ok(summary.split(/\s+/).length < content.split(/\s+/).length / 2);
   assert.ok([...summary.matchAll(/“([^”]*)”/g)].every(m => m[1].split(/\s+/).length <= 12));
+});
+
+test('explicit peaceful feeling is recognised without requiring repeated words',()=>{
+ const r=analyseDream({...dream,content:'I walked beside the ocean and felt peaceful as I watched the waves.'});
+ assert.equal(r.dominantMood,'calm');assert.ok(r.emotions.some(e=>e.key==='calm'));assert.ok(r.symbols.some(s=>s.canonical==='water'&&s.evidence.includes('waves')));
+});
+test('straightforward negation does not fabricate fear or sadness',()=>{
+ const r=analyseDream({...dream,content:"I was not afraid. I wasn't really scared and I never felt sad. I felt relieved."});
+ assert.ok(!r.emotions.some(e=>e.key==='fear'||e.key==='grief'));assert.ok(r.emotions.some(e=>e.key==='calm'));
+ const contrast=analyseDream({...dream,content:'I was not afraid at first, but then I felt terrified.'});assert.ok(contrast.emotions.some(e=>e.key==='fear'));
 });
