@@ -40,7 +40,11 @@ function astral(){
 }
 function encode(name,[l,r]){
  let ml=0,mr=0;for(let i=0;i<N;i++){ml+=l[i];mr+=r[i];}let energy=0,peak=0;for(let i=0;i<N;i++){l[i]-=ml/N;r[i]-=mr/N;peak=Math.max(peak,Math.abs(l[i]),Math.abs(r[i]));energy+=l[i]**2+r[i]**2;}
- const gain=Math.min(.125/Math.sqrt(energy/(2*N)),.64/peak);
+ // Bound abrupt changes as well as peak level. Keep the new arrangements
+ // intact without allowing individual droplets to become clicks.
+ let rawStep=0;for(let i=0;i<N;i++){const j=(i+1)%N;rawStep=Math.max(rawStep,Math.abs(l[j]-l[i]),Math.abs(r[j]-r[i]));}
+ const rawSeam=Math.max(Math.abs(l[0]-l[N-1]),Math.abs(r[0]-r[N-1]));
+ const gain=Math.min(.125/Math.sqrt(energy/(2*N)),.64/peak,.115/Math.max(rawStep,1e-9),.025/Math.max(rawSeam,1e-9));
  const b=Buffer.alloc(44+N*4);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(N*4,40);
  let seam=0,step=0,diff=0,blockEnergy=0,minRms=Infinity,maxRms=0;for(let i=0;i<N;i++){b.writeInt16LE(Math.round(l[i]*gain*32767),44+i*4);b.writeInt16LE(Math.round(r[i]*gain*32767),46+i*4);const j=(i+1)%N,dl=l[j]-l[i],dr=r[j]-r[i],d=Math.max(Math.abs(dl),Math.abs(dr))*gain;step=Math.max(step,d);diff+=dl*dl+dr*dr;if(i===N-1)seam=d;blockEnergy+=l[i]**2+r[i]**2;if((i+1)%rate===0){const rms=Math.sqrt(blockEnergy/(2*rate))*gain;minRms=Math.min(minRms,rms);maxRms=Math.max(maxRms,rms);blockEnergy=0;}}
  const derivative=Math.sqrt(diff/energy);
