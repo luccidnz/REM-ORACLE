@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map/CinematicDreamMap';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
+import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { formatDreamDate } from '@/utils/date';
 import { filterDreamsByWindow, projectDreamsForView, type MapViewMode } from '@/core/map/views';
@@ -239,9 +240,7 @@ export default function DreamMapScreen() {
               <WebSafeIcon name="search-outline" size={17} color={colours.cyan} /><Text style={styles.atlasText}>Dream Atlas</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => {
-              const alternatives = visibleDreams.filter(dream => dream.id !== selectedDreamId);
-              const pool = alternatives.length ? alternatives : visibleDreams;
-              const dream = pool[Math.floor(Math.random() * pool.length)];
+              const dream = rediscoverDream(visibleDreams, selectedDreamId);
               if (dream) selectDream(dream);
             }} style={styles.atlasButton}>
               <WebSafeIcon name="sparkles" size={16} color={colours.amber} /><Text style={styles.atlasText}>Rediscover</Text>

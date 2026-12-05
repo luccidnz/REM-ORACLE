@@ -7,7 +7,7 @@ import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { orbAppearance } from '@/core/map/orbAppearance';
 import { colours, typography } from '@/theme/tokens';
 
-type Lens = 'all' | 'kept' | 'lucid' | 'linked';
+import { atlasLinkedScores, filterAtlasDreams, rediscoverDream, type AtlasLens as Lens } from '@/core/map/atlasDiscovery';
 const lenses: { key: Lens; label: string }[] = [
   { key: 'all', label: 'All' }, { key: 'kept', label: 'Saved' },
   { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' },
@@ -20,30 +20,9 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
 }) {
   const [query, setQuery] = useState('');
   const [lens, setLens] = useState<Lens>('all');
-  const linked = useMemo(() => {
-    const result = new Map<string, number>();
-    if (!selectedId) return result;
-    for (const edge of connections) {
-      const other = edge.fromDreamId === selectedId ? edge.toDreamId : edge.toDreamId === selectedId ? edge.fromDreamId : null;
-      if (other && other !== selectedId) result.set(other, Math.max(result.get(other) ?? 0, edge.score));
-    }
-    return result;
-  }, [connections, selectedId]);
-  const results = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return dreams.filter(d => {
-      if (lens === 'kept' && !d.isPinned && !d.isFavourite) return false;
-      if (lens === 'lucid' && !d.isLucid) return false;
-      if (lens === 'linked' && !linked.has(d.id)) return false;
-      return !needle || [d.title, d.content, d.analysis.summary, ...d.analysis.symbols.map(s => s.label), ...d.analysis.themes.map(t => t.label)].join(' ').toLowerCase().includes(needle);
-    }).sort((a,b) => lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite) || b.dreamDate.localeCompare(a.dreamDate));
-  }, [dreams, lens, linked, query]);
-  const surprise = () => {
-    const alternatives = results.filter(d => d.id !== selectedId);
-    const pool = alternatives.length ? alternatives : results;
-    const dream = pool[Math.floor(Math.random()*pool.length)];
-    if (dream) onSelect(dream);
-  };
+  const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
+  const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked), [dreams, query, lens, linked]);
+  const surprise = () => { const dream = rediscoverDream(results, selectedId); if (dream) onSelect(dream); };
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <SafeAreaView style={styles.backdrop}>
