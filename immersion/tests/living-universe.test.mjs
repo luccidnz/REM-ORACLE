@@ -47,3 +47,15 @@ test('preferences tolerate invalid or old storage without losing safe defaults',
  assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'bad',volume:100,waves:false,drift:'bad'})),{...DEFAULT_UNIVERSE,waves:false});
  assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false});
 });
+
+test('large vaults remain bounded, deterministic and retain every dream',()=>{
+ const ds=Array.from({length:1000},(_,i)=>make('large-'+i,'2025-01-01',i<700?['water']:[]));
+ const result=livingConstellations(ds);
+ assert.equal(result.dreams.length,1000);assert.equal(new Set(result.dreams.map(d=>d.id)).size,1000);
+ assert.equal(result.groups[0].ids.length,700);
+ for(const d of result.dreams){assert.ok(Math.abs(d.position.x)<=12);assert.ok(Math.abs(d.position.y)<=12);assert.ok(Math.abs(d.position.z)<=5);}
+ const reverse=livingConstellations([...ds].reverse());const byId=new Map(reverse.dreams.map(d=>[d.id,d.position]));
+ for(const d of result.dreams)assert.deepEqual(d.position,byId.get(d.id));
+ assert.ok(constellationFrame(result.dreams,result.groups[0].ids).distance<=38);
+ assert.equal(livingConstellations(ds,0).groups.length,0);
+});

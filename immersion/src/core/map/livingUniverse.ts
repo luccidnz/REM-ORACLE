@@ -31,9 +31,10 @@ export type ConstellationForm=typeof constellationForms[number];
 export function constellationForm(key:string):ConstellationForm{return constellationForms[hashString(key)%constellationForms.length]!;}
 export function livingConstellations<T extends DreamLike>(dreams:readonly T[], maxGroups=8) {
   const claimed=new Set<string>();
+  const groupLimit=Number.isFinite(maxGroups)?Math.max(0,Math.min(8,Math.floor(maxGroups))):8;
   const groups: {key:string;label:string;ids:string[];form:ConstellationForm}[]=[];
   for(const m of recurringMotifs(dreams)) {
-    if(groups.length>=Math.max(0,Math.min(8,maxGroups))) break;
+    if(groups.length>=groupLimit) break;
     const ids=[...m.ids].filter(id=>!claimed.has(id)).sort();
     if(ids.length<2) continue;
     ids.forEach(id=>claimed.add(id));
@@ -48,6 +49,8 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
     const phase=(hashString(g.key)%360)*Math.PI/180;
     // Give each motif a deterministic silhouette, with additional depth layers for large groups.
     const perLayer=12;
+    const layerCount=Math.ceil(g.ids.length/perLayer);
+    const layerStep=Math.min(.85,9/Math.max(1,layerCount-1));
     g.ids.forEach((id,j)=>{
       const layer=Math.floor(j/perLayer),k=j%perLayer;
       const count=Math.min(perLayer,g.ids.length-layer*perLayer);
@@ -62,15 +65,18 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
         case 'Crown': {const t=2*Math.PI*k/Math.max(2,count);const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
       }
       const scale=1+Math.min(layer,4)*.12;
-      const rotatedX=(x*Math.cos(phase)-y*Math.sin(phase))*scale;
-      const rotatedY=(x*Math.sin(phase)+y*Math.cos(phase))*scale;
-      positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:layer*.8+((hashString(id)%101)/100-.5)*.55});
+      const layerAngle=phase+layer*.19;
+      const rotatedX=(x*Math.cos(layerAngle)-y*Math.sin(layerAngle))*scale;
+      const rotatedY=(x*Math.sin(layerAngle)+y*Math.cos(layerAngle))*scale;
+      const depth=(layer-(layerCount-1)/2)*layerStep;
+      positions.set(id,{x:cx+rotatedX,y:cy+rotatedY,z:depth+((hashString(id)%101)/100-.5)*.55});
     });
   });
   dreams.filter(d=>!claimed.has(d.id)).slice().sort((a,b)=>a.id.localeCompare(b.id)).forEach((d,i)=>{
     const a=i*2.399963229728653;
-    const r=groups.length?7.0+.22*Math.sqrt(i):.9+.8*Math.sqrt(i);
-    positions.set(d.id,{x:Math.cos(a)*r,y:Math.sin(a)*r*.72,z:((hashString(d.id)%101)/100-.5)*2});
+    const r=groups.length?7.0+Math.min(3.5,.22*Math.sqrt(i)):Math.min(10,.9+.8*Math.sqrt(i));
+    const depth=(i%11-5)*.48+((hashString(d.id)%101)/100-.5)*.6;
+    positions.set(d.id,{x:Math.cos(a)*r,y:Math.sin(a)*r*.72,z:depth});
   });
   return {groups,dreams:dreams.map(d=>({...d,position:positions.get(d.id)??d.position}))};
 }
