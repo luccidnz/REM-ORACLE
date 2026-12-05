@@ -104,7 +104,7 @@ try{
  await page.waitForTimeout(900);
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
- for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.x+s.width<=r.x+1,'rail overlaps scene');assert.ok(s.y+s.height<=f.y+1,'footer overlaps scene');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
+ for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
  await page.setViewportSize({width:412,height:840});
  await text('Quiet view').click();
  await label('Zoom in').click();
@@ -126,7 +126,7 @@ try{
  await text('All').click();
  await label('Search map dreams').fill('smoke river mood:calm');
  await label('Focus Browser smoke river').click();
- await text('Universe Studio').click();
+ await label('Universe Studio').click();
  await waitText('Sculpture material');
  await text('Crystal').click();
  await text('Mist Forest').click();
@@ -190,7 +190,7 @@ try{
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
  await page.waitForTimeout(4000);
- await text('Controls').click();await text('Map diagnostics').click();
+ await label('Controls').click();await text('Map diagnostics').click();
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
  if(await sample.isVisible()){const report=await sample.innerText();assert.match(report,/p95 [\d.]+ ms/);assert.match(report,/Draw calls: \d+/);step('Local graphics metrics (CI software renderer): '+report.replace(/\n/g,' | '));}else{await waitText('No frame sample yet. Explore the map before opening diagnostics.').catch(()=>{});step('No sufficient frame sample in CI; device measurements still required');}
  await capture('demo-graphics-diagnostics');await text('Return to map').click();

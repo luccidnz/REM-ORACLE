@@ -130,6 +130,12 @@ export const orbFragment = `
     // A soft, non-metallic luminous floor improves small-signature legibility.
     colour += mix(uBody,uRim,.26)*.13;
     colour += uRim*fresnel*.065;
+    // Broad, continuous inner illumination instead of thin metallic striping.
+    float inner=pow(max(0.0,.5+.5*sin(t*5.0+w*2.0+uPhase-uTime*.18)),2.0);
+    float softSpec=pow(max(0.0,dot(n,normalize(vec3(-.25,.32,.91)))),14.0);
+    float depthTint=.5+.5*sin(3.0*n.x+2.0*n.y+uPhase);
+    vec3 core=mix(uBody,uAccent,.18+.25*depthTint);
+    colour += core*inner*(.10+.13*face)+uRim*softSpec*(uFamily>1.5&&uFamily<2.5?.23:.09);
     float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
     gl_FragColor = vec4(colour,alpha);
     #include <colorspace_fragment>

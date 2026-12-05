@@ -70,7 +70,8 @@ export function livingConstellations<T extends DreamLike>(dreams:readonly T[], m
         case 'Wave': x=(u-.5)*2.8;y=.75*Math.sin(u*Math.PI*2);break;
         case 'Crown': {const t=2*Math.PI*k/perLayer;const r=k%2?1:1.48;x=Math.cos(t)*r;y=Math.sin(t)*r;break;}
       }
-      const scale=1+Math.min(layer,4)*.12;
+      // Fixed enlargement reduces close-node overlap while retaining insertion slots.
+      const scale=1.28+Math.min(layer,4)*.12;
       const layerAngle=phase+layer*.19;
       const rotatedX=(x*Math.cos(layerAngle)-y*Math.sin(layerAngle))*scale;
       const rotatedY=(x*Math.sin(layerAngle)+y*Math.cos(layerAngle))*scale;
