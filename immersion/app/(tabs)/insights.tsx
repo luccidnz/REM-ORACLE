@@ -10,6 +10,8 @@ import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatCard } from '@/components/ui/StatCard';
 import { SectionLabel } from '@/components/ui/Typography';
+import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
+import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
 import { observatoryEvidence,elapsedPosition } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
@@ -29,7 +31,7 @@ export default function InsightsScreen() {
   );
   const visibleIds = useMemo(() => new Set(visibleDreams.map((dream) => dream.id)), [visibleDreams]);
   const visibleConnections = useMemo(
-    () => connections.filter((connection) => visibleIds.has(connection.fromDreamId) && visibleIds.has(connection.toDreamId)),
+    () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
   );
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
@@ -38,6 +40,11 @@ export default function InsightsScreen() {
   const [motif,setMotif]=useState<string|null>(null);
   const [relation,setRelation]=useState<string|null>(null);
   const [more,setMore]=useState(8);
+  const [includeRules,setIncludeRules]=useState(true);
+  const [entryLimit,setEntryLimit]=useState(12);
+  const relationships=useMemo(()=>evidence.relationships.filter(r=>includeRules||!r.ruleLinked),[evidence,includeRules]);
+  const selectedRelationship=relationships.find(r=>r.key===relation);
+  const orderedRelationships=selectedRelationship?[selectedRelationship,...relationships.filter(r=>r.key!==relation)]:relationships;
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
 
@@ -46,7 +53,7 @@ export default function InsightsScreen() {
   return (
     <Screen>
       <VeilHeader title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
-      <View style={styles.sectionNav}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);}} style={[styles.navChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
+      <View style={styles.sectionNav}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
       {section==='overview'?<>
       <View style={styles.stats}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
@@ -80,8 +87,8 @@ export default function InsightsScreen() {
         <SectionLabel style={styles.section}>Symbol Observatory</SectionLabel>
         <Text style={styles.explain}>Occurrences count distinct dreams in this insight window, not mentions. Themes are local interpretation cues.</Text>
         <GlassCard><View style={styles.listBlock}>
-        {evidence.motifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>setMotif(k=>k===m.key?null:m.key)}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
-        {motif===m.key?visibleDreams.filter(d=>m.ids.has(d.id)).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}{m.kind==='symbol'?' · '+(d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', '):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>):null}</View>)}
+        {evidence.motifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>{setEntryLimit(12);setMotif(k=>k===m.key?null:m.key);}}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
+        {motif===m.key?visibleDreams.filter(d=>m.ids.has(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}{m.kind==='symbol'?' · '+(d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', '):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>):null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
         {evidence.motifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
         {!evidence.motifs.length?<Text style={styles.empty}>No recognised motifs in this window yet.</Text>:null}
         </View></GlassCard><ArchaeologyPanel dreams={visibleDreams} section="motifs"/>
@@ -103,11 +110,11 @@ export default function InsightsScreen() {
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
-      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Symbol–theme associations may be generated by the same interpretation rule.</Text><GlassCard><View style={styles.deepBlock}>
-        {evidence.relationships.slice(0,more).map(pair=><View key={pair.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>setRelation(k=>k===pair.key?null:pair.key)}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {pair.ruleLinked?'Rule-linked':'Observed co-occurrence'}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
-        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?'The symbol can directly contribute to this theme in the Oracle rules; this is not independent evidence.':'Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</View>:null}</View>)}
-        {evidence.relationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
-        {!evidence.relationships.length?<Text style={styles.empty}>A relationship needs at least two distinct dreams.</Text>:null}
+      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Symbol–theme associations may be generated by the same interpretation rule.</Text><ResonanceGraph relationships={evidence.relationships} selected={relation} onSelect={key=>{setEntryLimit(12);setRelation(key||null);}} includeRules={includeRules} onRules={()=>{setIncludeRules(v=>!v);setRelation(null);setEntryLimit(12);}}/><GlassCard><View style={styles.deepBlock}>
+        {orderedRelationships.slice(0,more).map(pair=><View key={pair.key}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>{setEntryLimit(12);setRelation(k=>k===pair.key?null:pair.key);}}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {pair.ruleLinked?'Rule-linked':'Observed co-occurrence'}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
+        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?'The symbol can directly contribute to this theme in the Oracle rules; this is not independent evidence.':'Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}{pair.ids.length>entryLimit?<Pressable accessibilityRole="button" onPress={()=>setEntryLimit(n=>n+12)} style={styles.row}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>:null}</View>)}
+        {relationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
+        {!relationships.length?<Text style={styles.empty}>A relationship needs at least two distinct dreams.</Text>:null}
       </View></GlassCard></>:(
         <Pressable onPress={() => router.push('/paywall')}>
           <GlassCard strong style={styles.lockedCard}>

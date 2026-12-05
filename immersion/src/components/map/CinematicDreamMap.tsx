@@ -76,6 +76,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   }, [onRendererStatus, rendererKey]);
 
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
+  const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
+  const lastFrame=useRef('');
   const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
@@ -85,6 +87,9 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   }, [clearAutoResume,overview,drift,reduceMotion]);
 
   useEffect(() => {
+    const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
+    if(lastFrame.current===key)return;
+    lastFrame.current=key;
     if (!selectedDreamId) {
       if(groupFrame){clearAutoResume();control.current.target=groupFrame.target;control.current.distance=groupFrame.distance;control.current.autoDrift=false;}
       else resetView();
@@ -96,7 +101,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
-  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation]);
+  useEffect(()=>{control.current.autoDrift=drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;

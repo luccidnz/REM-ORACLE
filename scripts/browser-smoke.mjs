@@ -101,6 +101,7 @@ try{
  await waitText('Dream Map');
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await page.waitForTimeout(900);
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
  for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.x+s.width<=r.x+1,'rail overlaps scene');assert.ok(s.y+s.height<=f.y+1,'footer overlaps scene');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
@@ -147,6 +148,7 @@ try{
  step('Search Atlas and change material');
  await text('Constellations').click();
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
+ await page.waitForTimeout(1200);
  await capture('constellations');
  await label('Recentre map').click();
  await text('Journal').click();

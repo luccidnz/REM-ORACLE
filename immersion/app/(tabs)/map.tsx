@@ -118,7 +118,7 @@ export default function DreamMapScreen() {
   const formation=constellation?.groups.find(g=>g.key===focusedConstellation);
   const formationIds=useMemo(()=>formation?new Set(formation.ids):null,[formation]);
   const sceneDreams=useMemo(()=>formationIds?visibleDreams.filter(d=>formationIds.has(d.id)):visibleDreams,[formationIds,visibleDreams]);
-  const renderProfile = useMemo(() => mapRenderProfile(mapQuality, visibleDreams.length), [mapQuality, visibleDreams.length]);
+  const renderProfile = useMemo(() => mapRenderProfile(mapQuality, sceneDreams.length), [mapQuality, sceneDreams.length]);
 
   const visibleIds = useMemo(() => new Set(sceneDreams.map((dream) => dream.id)), [sceneDreams]);
   const visibleConnections = useMemo(
@@ -186,7 +186,6 @@ export default function DreamMapScreen() {
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);
-    setFocusedConstellation(null);
     setSelectedDream(dream.id);
     if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
   };
@@ -229,7 +228,7 @@ export default function DreamMapScreen() {
         </View>
         <View style={styles.modeTabs}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
         {mode==='timeline'?<View style={styles.contextRow}><Text style={styles.contextText}>From today</Text>{WINDOWS.map(entry=><Pressable key={entry.label} accessibilityRole="button" accessibilityState={{selected:windowDays===entry.value}} onPress={()=>setWindowDays(entry.value)} style={[styles.window,windowDays===entry.value&&styles.windowActive]}><Text style={[styles.windowText,windowDays===entry.value&&styles.windowTextActive]}>{entry.label}</Text></Pressable>)}</View>:null}
-        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?.label??'Explore formations'} · {constellation?.groups.length??0} groups</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
+        {mode==='constellations'?<Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?formation.label+' · '+sceneDreams.length+' dreams':'Explore formations · '+(constellation?.groups.length??0)}</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>:null}
       </>}
       </View>
       <View testID="map-scene-row" style={styles.sceneRow}>
@@ -241,7 +240,7 @@ export default function DreamMapScreen() {
         waves={universe.value.waves}
         drift={universe.value.drift}
         constellationGroups={constellation?.groups}
-        focusedConstellation={selectedDreamId?null:focusedConstellation}
+        focusedConstellation={focusedConstellation}
         dreams={sceneDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
@@ -311,7 +310,7 @@ export default function DreamMapScreen() {
         <View style={styles.sheetBackdrop}><View style={styles.sheet}><Text style={styles.title}>Formations &amp; controls</Text><ScrollView style={{maxHeight:height*.55}}>
           {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} accessibilityState={{selected:focusedConstellation===g.key}} onPress={()=>{setSelectedDream(null);setFocusedConstellation(previous=>previous===g.key?null:g.key);setControlsExpanded(false);}} style={[styles.atlasButton,focusedConstellation===g.key&&styles.modeActive,{marginTop:8}]}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length} dreams</Text></Pressable>)}
           {typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)&&dreams.length>visibleDreams.length?<Pressable onPress={()=>{setControlsExpanded(false);router.push('/paywall');}} style={styles.atlasButton}><Text style={styles.atlasText}>Explore Pro formations</Text></Pressable>:null}
-          {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>setDiagnosticsOpen(v=>!v)} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {visibleDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}</Text>:null}</>:null}
+          {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>setDiagnosticsOpen(v=>!v)} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {sceneDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}</Text>:null}</>:null}
         </ScrollView><Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(false)} style={[styles.atlasButton,{marginTop:12}]}><Text style={styles.atlasText}>Return to map</Text></Pressable></View></View>
       </Modal>
       {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
