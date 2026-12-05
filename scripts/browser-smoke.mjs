@@ -175,6 +175,39 @@ try{
  const normalBootSeen=Date.now();await waitText('Dream Map');
  const normalElapsed=Date.now()-normalBootSeen;assert.ok(normalElapsed>=8700&&normalElapsed<20000,'Nine-second regular splash: '+normalElapsed+'ms');
  step('Nine-second regular splash measured '+normalElapsed+'ms');
+ // This is the isolated local CI origin and a disposable browser context.
+ await text('Profile').click();await text('Settings & appearance').click();
+ await text('Tester: Unlock Pro').click();
+ // OracleAlert uses the existing web confirmation/alert adapter.
+ const dismiss=async()=>{const ok=text('OK');if(await ok.isVisible())await ok.click();};
+ await dismiss();
+ await text('Seed demo universe').click();
+ const confirm=page.getByRole('button',{name:'Seed demo universe',exact:true}).filter({visible:true});
+ if(await confirm.count()>1)await confirm.last().click();
+ await dismiss();
+ await page.waitForTimeout(1000);await dismiss();
+ await label('Back').click();await text('Map').click();
+ await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
+ await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ await text('Constellations').click();await page.waitForTimeout(1500);await capture('demo-formations');
+ await page.getByText(/Explore formations/).filter({visible:true}).first().click();
+ const group=page.getByRole('button',{name:/^Explore .* constellation$/}).filter({visible:true}).first();
+ await group.click();await page.waitForTimeout(1200);await capture('demo-formation-focus');
+ await label('Recentre map').click();
+ await text('Timeline').click();await waitText('River of Time');await capture('demo-timeline');
+ await text('Insights').click();await text('Resonance').click();await waitText('Resonance field');
+ const relationship=page.getByRole('button',{name:/^Explore relationship /}).filter({visible:true}).first();
+ await relationship.click();await capture('demo-resonance');
+ await text('Rule links on').click();await waitText('Rule links off');
+ await text('Emotions').click();await text('Elapsed time').click();await capture('demo-emotions');
+ await text('Profile').click();await text('Settings & appearance').click();
+ await text('Tester: Return to Free').click();await dismiss();
+ await label('Back').click();await text('Insights').click();await text('Resonance').click();
+ await waitText('Reveal relationships between patterns');
+ assert.equal(await text('Resonance field').count(),0,'free tier cannot render the Pro graph');
+ await text('Map').click();await label('Timeline, Pro feature').waitFor();
+ step('Fictional 12-dream vault, Pro features and Free entitlement restoration');
+
  await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/insights.png',fullPage:true});
  assert.deepEqual(errors,[],'uncaught browser exceptions');
  step('All smoke checks passed');
