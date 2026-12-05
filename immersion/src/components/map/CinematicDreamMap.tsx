@@ -23,7 +23,7 @@ interface Props {
   material?: UniverseMaterial;
   waves?: boolean;
   drift?: boolean;
-  constellationGroups?: {key:string;label:string;ids:string[]}[];
+  constellationGroups?: {key:string;label:string;ids:string[]}[] | undefined;
   focusedConstellation?: string|null;
   dreams: DreamRecord[];
   connections: DreamConnection[];
