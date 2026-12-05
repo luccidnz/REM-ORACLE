@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, StyleSheet, View,useWindowDimensions } from 'react-native';
-import { Canvas } from '@react-three/fiber/native';
+import { Canvas,useFrame } from '@react-three/fiber/native';
+import {bindFrameProbe} from './FrameProbe';
+import type {FrameMetrics} from '@/core/map/frameMetrics';
 import { FogExp2 } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
@@ -17,6 +19,7 @@ import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
+const FrameProbe=bindFrameProbe(useFrame);
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
@@ -35,10 +38,11 @@ interface Props {
   themeKey: MapThemeKey;
   onSelectDream: (dream: DreamRecord) => void;
   onClearSelection?: () => void;
+  onPerformanceSample?:((m:FrameMetrics)=>void)|undefined;
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection, onRendererStatus,onPerformanceSample, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -207,6 +211,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          {onPerformanceSample?<FrameProbe active={active} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
     </View>

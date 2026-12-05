@@ -189,6 +189,11 @@ try{
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ await page.waitForTimeout(4000);
+ await text('Controls').click();await text('Map diagnostics').click();
+ const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
+ if(await sample.isVisible()){const report=await sample.innerText();assert.match(report,/p95 [\d.]+ ms/);assert.match(report,/Draw calls: \d+/);step('Local graphics metrics (CI software renderer): '+report.replace(/\n/g,' | '));}else{await waitText('No frame sample yet. Explore the map before opening diagnostics.').catch(()=>{});step('No sufficient frame sample in CI; device measurements still required');}
+ await capture('demo-graphics-diagnostics');await text('Return to map').click();
  await text('Constellations').click();await page.waitForTimeout(1500);await capture('demo-formations');
  await page.getByText(/Explore formations/).filter({visible:true}).first().click();
  const group=page.getByRole('button',{name:/^Explore .* constellation$/}).filter({visible:true}).first();
