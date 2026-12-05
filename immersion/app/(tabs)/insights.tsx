@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -20,6 +20,9 @@ import { useEntitlements } from '@/stores/useSettingsStore';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
 
 export default function InsightsScreen() {
+  const {width,fontScale}=useWindowDimensions();
+  const wideNavigation=width>=400&&fontScale<=1;
+  const largeText=fontScale>1.45;
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
   const entitlements = useEntitlements();
@@ -66,7 +69,7 @@ export default function InsightsScreen() {
   return (
     <Screen>
       <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
-      <View style={[styles.sectionNav,styles.primaryNav]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,section===tab.key&&styles.navActive]}><Text style={styles.navText}>{tab.label}</Text></Pressable>)}</View>
+      <View testID="observatory-navigation" style={[styles.sectionNav,styles.primaryNav,wideNavigation&&{flexWrap:'nowrap'}]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,{flexBasis:wideNavigation?0:largeText?'46%':'30%'},section===tab.key&&styles.navActive]}><Text style={[styles.navText,styles.primaryText,wideNavigation&&{fontSize:11}]}>{tab.label}</Text></Pressable>)}</View>
       {section==='overview'?<>
       <View style={styles.stats}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
@@ -156,7 +159,7 @@ export default function InsightsScreen() {
 }
 
 const styles = StyleSheet.create({
-  primaryNav:{gap:4},primaryChip:{flexGrow:1,paddingHorizontal:8,alignItems:'center'},
+  primaryNav:{gap:4},primaryChip:{flexGrow:1,minWidth:0,paddingHorizontal:4,alignItems:'center',paddingVertical:4},primaryText:{textAlign:'center',flexShrink:1},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   historyNotice: { marginTop: 14, minHeight: 76, padding: 15, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)', backgroundColor: 'rgba(255,200,107,0.06)', flexDirection: 'row', alignItems: 'center', gap: 12 },

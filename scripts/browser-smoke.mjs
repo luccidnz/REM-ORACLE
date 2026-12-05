@@ -194,9 +194,10 @@ try{
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
  if(await sample.isVisible()){const report=await sample.innerText();assert.match(report,/p95 [\d.]+ ms/);assert.match(report,/Draw calls: \d+/);step('Local graphics metrics (CI software renderer): '+report.replace(/\n/g,' | '));}else{await waitText('No frame sample yet. Explore the map before opening diagnostics.').catch(()=>{});step('No sufficient frame sample in CI; device measurements still required');}
  await capture('demo-graphics-diagnostics');await text('Return to map').click();
+ await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
  await text('Constellations').click();
  const mapLabels=page.getByTestId('formation-map-label').filter({visible:true});await mapLabels.first().waitFor({timeout:20000});
- await capture('demo-formations');
+ await page.waitForTimeout(500);await capture('demo-formations');
  const formationLabel=await mapLabels.first().getAttribute('aria-label');await mapLabels.first().click();
  assert.ok(formationLabel?.startsWith('Focus '));await label('Recentre map').click();
  step('Projected formation label selects its formation');
@@ -205,7 +206,15 @@ try{
  await group.click();await page.waitForTimeout(1200);await capture('demo-formation-focus');
  await label('Recentre map').click();
  await text('Timeline').click();await waitText('River of Time');await capture('demo-timeline');
- await text('Insights').click();await text('Resonance').click();await waitText('Resonance field');
+ await text('Insights').click();
+ const tabs=page.getByTestId('observatory-tab').filter({visible:true});
+ assert.equal(await tabs.count(),5);
+ const wideRows=await tabs.evaluateAll(els=>els.map(e=>Math.round(e.getBoundingClientRect().top)));
+ assert.equal(new Set(wideRows).size,1,'five Observatory tabs on one row at standard width');
+ await page.setViewportSize({width:320,height:640});
+ await page.waitForFunction(()=>{const els=[...document.querySelectorAll('[data-testid=observatory-tab]')].filter(e=>e.getBoundingClientRect().width>0);return els.length===5&&new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size===2;});
+ await capture('observatory-narrow');await page.setViewportSize({width:412,height:840});
+ await text('Resonance').click();await waitText('Resonance field');
  const relationship=page.getByRole('button',{name:/^Explore relationship /}).filter({visible:true}).first();
  await relationship.click();
  const ruleRows=page.getByTestId('resonance-rule-row').filter({visible:true});
