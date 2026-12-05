@@ -1,5 +1,5 @@
 import { useCallback,useMemo,useRef,useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image,Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -51,6 +51,7 @@ export default function DreamDetailScreen() {
 
   const palette = MOOD_PALETTE[dream.analysis.dominantMood];
   const signature = orbAppearance(dream.id);
+  const signatureName={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'}[signature.family];
 
   const updateFlagsSafely = async (flags: { isPinned?: boolean; isFavourite?: boolean }) => {
     if(busyRef.current)return;busyRef.current=true;setBusy(true);
@@ -91,15 +92,18 @@ export default function DreamDetailScreen() {
     } contentStyle={styles.content}>
       <LinearGradient colors={[`${palette.primary}28`, '#101022', '#0D0E1D']} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }}
         style={[styles.hero, { borderColor: `${palette.glow}42` }]}>
+        <Image source={require('../../assets/branding/veil.jpg')} accessible={false} resizeMode="cover" style={styles.heroArt}/>
+        <LinearGradient colors={['#0A0C1AE8',`${signature.primary}30`,'#0C1021F5']} locations={[0,.45,1]} style={StyleSheet.absoluteFill}/>
         <View style={styles.heroRow}>
-          <MoodSeal dreamId={dream.id} size={60} />
+          <View accessible={false} style={[styles.signatureFrame,{borderColor:signature.glow+'70'}]}><MoodSeal dreamId={dream.id} size={72}/></View>
           <View style={styles.heroMeta}>
+            <Text style={[styles.heroKicker,{color:signature.glow}]}>MEMORY RECORD</Text>
             <Text style={styles.date}>{formatDreamDate(dream.dreamDate)}</Text>
             <Text style={[styles.heroMood, { color: palette.glow }]}>{palette.label}{dream.isLucid ? ' · Lucid' : ''}</Text>
           </View>
         </View>
         <Text accessibilityRole="header" style={styles.title}>{dream.title}</Text>
-        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signature.family} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signatureName} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
       </LinearGradient>
 
       <SectionLabel style={styles.section}>In your words</SectionLabel>
@@ -134,6 +138,7 @@ export default function DreamDetailScreen() {
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
       <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <TagPill key={symbol.canonical} label={symbol.label} />)}</View>
 
+      {dream.analysis.themes.length>0?<><SectionLabel style={styles.section}>Themes to explore</SectionLabel><View style={styles.wrap}>{dream.analysis.themes.map(theme=><TagPill key={theme.key} label={theme.label} accent={palette.glow}/>)}</View><Text style={{...typography.caption,color:colours.textMuted,marginTop:8}}>Possible threads in the wording, not fixed meanings.</Text></>:null}
       {dream.analysis.symbols.length>0?<GlassCard style={{marginTop:10,padding:14}}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:showEvidence}} onPress={()=>setShowEvidence(v=>!v)} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8}}>
           <Text style={{...typography.bodyStrong,color:colours.text,flex:1}}>How the oracle found these symbols</Text><Text style={{color:colours.violetBright}}>{showEvidence?'−':'+'}</Text>
@@ -184,10 +189,13 @@ const styles = StyleSheet.create({
   header: { height: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(3,3,10,0.7)' },
   circleButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  smallCircleButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
+  smallCircleButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
   delete: { borderColor: 'rgba(255,107,125,0.28)' },
   content: { paddingTop: 20 },
-  hero: { borderRadius: radius.lg, padding: 22, borderWidth: 1 },
+  hero: { borderRadius: radius.lg, padding: 22, borderWidth: 1,overflow:'hidden' },
+  heroArt:{position:'absolute',top:0,left:0,width:'100%',height:'100%',opacity:.82},
+  signatureFrame:{width:88,height:88,borderRadius:21,borderWidth:1,backgroundColor:'#0B0B19B8',alignItems:'center',justifyContent:'center'},
+  heroKicker:{...typography.overline,fontSize:10,letterSpacing:1.7,marginBottom:5},
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
   heroMeta: { flex: 1 },
   heroMood: { ...typography.caption, marginTop: 4 },
