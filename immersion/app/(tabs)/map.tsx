@@ -128,7 +128,7 @@ export default function DreamMapScreen() {
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, sceneDreams.length), [mapQuality, sceneDreams.length]);
 
   const visibleIds = useMemo(() => new Set(sceneDreams.map((dream) => dream.id)), [sceneDreams]);
-  useEffect(()=>{if(selectedDreamId&&!visibleIds.has(selectedDreamId)&&sceneDreams.length>0)setSelectedDream(null);},[selectedDreamId,visibleIds,sceneDreams.length,setSelectedDream]);
+  useEffect(()=>{if(selectedDreamId&&!visibleIds.has(selectedDreamId)&&dreams.length>0)setSelectedDream(null);},[selectedDreamId,visibleIds,dreams.length,setSelectedDream]);
   const visibleConnections = useMemo(
     () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
@@ -143,10 +143,10 @@ export default function DreamMapScreen() {
     }
     if (mode === 'constellations' && visibleDreams.length) {
       const count=constellation?.groups.length??0;
-      return `${count} recurring ${count===1?'constellation':'constellations'} · ${visibleConnections.length} ${visibleConnections.length===1?'thread':'threads'}`;
+      return formation?`${sceneDreams.length} ${sceneDreams.length===1?'dream':'dreams'} in formation · ${visibleConnections.length} ${visibleConnections.length===1?'thread':'threads'}`:`${count} recurring ${count===1?'constellation':'constellations'} · ${visibleConnections.length} ${visibleConnections.length===1?'thread':'threads'}`;
     }
     return `${visibleDreams.length} ${visibleDreams.length === 1 ? 'dream' : 'dreams'} · ${visibleConnections.length} ${visibleConnections.length === 1 ? 'thread' : 'threads'}`;
-  }, [mode, visibleDreams, visibleConnections.length,constellation]);
+  }, [mode, visibleDreams, visibleConnections.length,constellation,formation,sceneDreams.length]);
 
   const selectedDream = useMemo(() => sceneDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, sceneDreams]);
   useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);

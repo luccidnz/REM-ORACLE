@@ -77,11 +77,13 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     resumeTimer.current = setTimeout(() => {
       resumeTimer.current = null;
-      if (!selectedDreamId && !focusedConstellation) control.current.autoDrift = drift && !reduceMotion;
+      if (active && !selectedDreamId && !focusedConstellation) control.current.autoDrift = drift && !reduceMotion;
     }, delay);
-  }, [clearAutoResume, selectedDreamId,drift,reduceMotion,focusedConstellation]);
+  }, [clearAutoResume, selectedDreamId,drift,reduceMotion,focusedConstellation,active]);
 
   useEffect(() => () => clearAutoResume(), [clearAutoResume]);
+  // Old timer closures must not restore drift after preferences, focus or activity change.
+  useEffect(()=>{clearAutoResume();if(!active)control.current.autoDrift=false;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation,clearAutoResume]);
 
   useEffect(() => {
     onRendererStatus?.('waiting');
@@ -95,8 +97,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     control.current.target = overview.target;
     control.current.distance = overview.distance;
-    control.current.autoDrift = drift && !reduceMotion;
-  }, [clearAutoResume,overview,drift,reduceMotion]);
+    control.current.autoDrift = active && drift && !reduceMotion && !focusedConstellation && !selectedDreamId;
+  }, [clearAutoResume,overview,drift,reduceMotion,active,focusedConstellation,selectedDreamId]);
 
   useEffect(() => {
     const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
@@ -114,7 +116,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
   }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation]);
-  useEffect(()=>{control.current.autoDrift=drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[drift,reduceMotion,selectedDreamId,focusedConstellation]);
+  useEffect(()=>{control.current.autoDrift=active&&drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;
