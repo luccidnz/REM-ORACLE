@@ -1,0 +1,42 @@
+name: REM ORACLE Android debug acceptance
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Assemble exact source
+        run: bash scripts/prepare-source.sh
+      - name: Install dependencies
+        working-directory: REM-ORACLE
+        run: npm install --no-audit --no-fund
+      - name: Core regression and TypeScript
+        working-directory: REM-ORACLE
+        run: npm run core:test && npm run typecheck
+      - name: Generate Android native project
+        working-directory: REM-ORACLE
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Compile Android debug APK
+        working-directory: REM-ORACLE/android
+        env:
+          CI: '1'
+        run: bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Preserve debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-android-debug
+          path: REM-ORACLE/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

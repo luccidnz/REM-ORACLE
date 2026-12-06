@@ -105,6 +105,14 @@ try{
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
  for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
+ // Landscape smoke uses the same disposable vault and does not imply native rotation support.
+ await page.setViewportSize({width:840,height:412});
+ const landscapeHeader=await region('map-header'),landscapeScene=await region('map-scene'),landscapeFooter=await region('map-footer');
+ assert.ok(landscapeHeader.y+landscapeHeader.height<=landscapeScene.y+1,'landscape header overlaps scene');
+ assert.ok(landscapeScene.width>=836,'landscape full-width scene');
+ assert.ok(landscapeScene.y+landscapeScene.height<=landscapeFooter.y+1,'landscape footer overlaps scene');
+ assert.ok(landscapeFooter.x+landscapeFooter.width<=841,'landscape footer clipped');
+ await capture('layout-landscape');
  await page.setViewportSize({width:412,height:840});
  await text('Quiet view').click();
  await label('Zoom in').click();
