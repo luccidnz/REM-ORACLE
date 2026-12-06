@@ -28,7 +28,7 @@ import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, radius, shadows, typography } from '@/theme/tokens';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
-import type {FrameMetrics} from '@/core/map/frameMetrics';
+import {currentFrameSample,type FrameMetrics,type ScopedFrameSample} from '@/core/map/frameMetrics';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
 import { TESTER_TOOLS_ENABLED } from '@/config/runtimeProfile';
 import { MAP_THEMES } from '@/components/map/theme';
@@ -71,9 +71,8 @@ export default function DreamMapScreen() {
   const [rendererStatus, setRendererStatus] = useState<DreamMapRendererStatus>('waiting');
   const [rendererDetail, setRendererDetail] = useState<string | null>(null);
   const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
-  const lastFrameMetrics=useRef<FrameMetrics|null>(null);
+  const lastFrameMetrics=useRef<ScopedFrameSample|null>(null);
   const [frameSnapshot,setFrameSnapshot]=useState<FrameMetrics|null>(null);
-  const recordFrameMetrics=useCallback((sample:FrameMetrics)=>{lastFrameMetrics.current=sample;},[]);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [atlasConnected,setAtlasConnected]=useState(false);
   const [controlsExpanded,setControlsExpanded]=useState(false);
@@ -134,6 +133,8 @@ export default function DreamMapScreen() {
     () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
   );
+  const performanceScope=useMemo(()=>JSON.stringify([mode,mapTheme,renderProfile.effectiveQuality,universe.value.material,universe.value.waves,universe.value.drift,reduceMotion,focusedConstellation,selectedDreamId,sceneDreams.map(d=>[d.id,d.position.x,d.position.y,d.position.z]),visibleConnections.map(e=>[e.fromDreamId,e.toDreamId,e.score])]),[mode,mapTheme,renderProfile.effectiveQuality,universe.value.material,universe.value.waves,universe.value.drift,reduceMotion,focusedConstellation,selectedDreamId,sceneDreams,visibleConnections]);
+  const recordFrameMetrics=useCallback((sample:FrameMetrics)=>{lastFrameMetrics.current={scope:performanceScope,sample};},[performanceScope]);
   const modeCaption = useMemo(() => {
     if (mode === 'timeline' && visibleDreams.length) {
       const dates=visibleDreams.map(d=>d.dreamDate).sort();
@@ -261,6 +262,7 @@ export default function DreamMapScreen() {
         onSelectDream={selectDream}
         onClearSelection={() => setSelectedDream(null)}
         onRendererStatus={updateRendererStatus}
+        performanceScope={performanceScope}
         onPerformanceSample={TESTER_TOOLS_ENABLED?recordFrameMetrics:undefined}
       />:null}
           {visibleDreams.length === 0 && rendererStatus !== 'error' ? (
@@ -289,7 +291,7 @@ export default function DreamMapScreen() {
       {(mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'||TESTER_TOOLS_ENABLED&&!quiet)?<View testID="map-camera-strip" style={styles.cameraStrip}>
       {!quiet&&mode!=='timeline'&&visibleDreams.length>0&&width>=360&&fontScale<=1.2?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
         {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
-      {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>setControlsExpanded(true)} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
+      {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>{setDiagnosticsOpen(false);setControlsExpanded(true);}} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
       </View>:null}
       {!quiet?<View testID="map-footer" style={styles.bottomPanel}>
         <ScrollView style={{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
@@ -328,7 +330,7 @@ export default function DreamMapScreen() {
           {formation?<><Pressable accessibilityRole="button" onPress={()=>{setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);setControlsExpanded(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>All formations</Text></Pressable>{formation.allIds.length>formation.ids.length?<Pressable accessibilityRole="switch" accessibilityState={{checked:secondaryMembers}} onPress={()=>{setSelectedDream(null);setSecondaryMembers(v=>!v);setControlsExpanded(false);}} style={[styles.atlasButton,{marginTop:8}]}><Text style={styles.atlasText}>{secondaryMembers?'Show primary members only':'Include overlapping motif dreams'}</Text></Pressable>:null}<Text style={styles.hintText}>Primary placements remain stable in this view. Overlapping membership uses the same dreams, not copies.</Text></>:null}
           {constellation?.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Explore '+g.label+' constellation'} accessibilityState={{selected:focusedConstellation===g.key}} onPress={()=>{setSelectedDream(null);setFocusedConstellation(previous=>previous===g.key?null:g.key);setSecondaryMembers(false);setControlsExpanded(false);}} style={[styles.atlasButton,focusedConstellation===g.key&&styles.modeActive,{marginTop:8}]}><Text style={styles.atlasText}>{g.label} · {g.form} · {g.ids.length} primary{g.allIds.length>g.ids.length?' + '+(g.allIds.length-g.ids.length)+' overlapping':''}</Text></Pressable>)}
           {typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)&&dreams.length>visibleDreams.length?<Pressable onPress={()=>{setControlsExpanded(false);router.push('/paywall');}} style={styles.atlasButton}><Text style={styles.atlasText}>Explore Pro formations</Text></Pressable>:null}
-          {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>{setFrameSnapshot(lastFrameMetrics.current);setDiagnosticsOpen(v=>!v);}} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {sceneDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}{'\n\n'}{frameSnapshot?'Last frame sample: '+frameSnapshot.nodes+' dreams · '+frameSnapshot.quality+' · '+frameSnapshot.count+' intervals (sustained sample)\n'+frameSnapshot.approxFps+' approx FPS · mean '+frameSnapshot.meanMs+' ms · p95 '+frameSnapshot.p95Ms+' ms · max '+frameSnapshot.maxMs+' ms\nDraw calls: '+frameSnapshot.calls+' · triangles: '+frameSnapshot.triangles+'\nGeometry objects: '+frameSnapshot.geometries+' · textures: '+frameSnapshot.textures+'\nFrame intervals, not GPU execution time. Local diagnostics only.':'No frame sample yet. Explore the map before opening diagnostics.'}</Text>:null}</>:null}
+          {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>{setFrameSnapshot(mode==='timeline'?null:currentFrameSample(lastFrameMetrics.current,performanceScope));setDiagnosticsOpen(v=>!v);}} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {sceneDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}{'\n\n'}{frameSnapshot?'Last frame sample: '+frameSnapshot.nodes+' dreams · '+frameSnapshot.quality+' · '+frameSnapshot.count+' intervals (sustained sample)\n'+frameSnapshot.approxFps+' approx FPS · mean '+frameSnapshot.meanMs+' ms · p95 '+frameSnapshot.p95Ms+' ms · max '+frameSnapshot.maxMs+' ms\nDraw calls: '+frameSnapshot.calls+' · triangles: '+frameSnapshot.triangles+'\nGeometry objects: '+frameSnapshot.geometries+' · textures: '+frameSnapshot.textures+'\nFrame intervals, not GPU execution time. Local diagnostics only.':'No frame sample yet. Explore the map before opening diagnostics.'}</Text>:null}</>:null}
         </ScrollView><Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(false)} style={[styles.atlasButton,{marginTop:12}]}><Text style={styles.atlasText}>Return to map</Text></Pressable></View></View>
       </Modal>
       {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}

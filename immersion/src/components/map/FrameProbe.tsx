@@ -2,11 +2,11 @@ import {useRef,useEffect} from 'react';
 import type {useFrame as frameHook} from '@react-three/fiber';
 import {summariseFrameIntervals,type FrameMetrics} from '@/core/map/frameMetrics';
 export function bindFrameProbe(useFrame:typeof frameHook){
- return function FrameProbe({active,nodes,quality,onSample}:{active:boolean;nodes:number;quality:string;onSample:(m:FrameMetrics)=>void}){
+ return function FrameProbe({active,nodes,quality,scope,onSample}:{active:boolean;nodes:number;quality:string;scope:string;onSample:(m:FrameMetrics)=>void}){
   const batch=useRef<number[]>([]);
   const skipFirst=useRef(true);
   const elapsed=useRef(0);
-  useEffect(()=>{batch.current=[];elapsed.current=0;skipFirst.current=true;},[active,nodes,quality]);
+  useEffect(()=>{batch.current=[];elapsed.current=0;skipFirst.current=true;},[active,nodes,quality,scope]);
   useFrame(({gl},delta)=>{
    if(!active)return;
    if(skipFirst.current){skipFirst.current=false;return;}

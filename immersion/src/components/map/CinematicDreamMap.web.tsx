@@ -43,10 +43,11 @@ interface Props {
   onClearSelection?: () => void;
   onFocusFormation?:(key:string)=>void;
   onPerformanceSample?:((m:FrameMetrics)=>void)|undefined;
+  performanceScope?:string;
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -220,7 +221,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample?<FrameProbe active={active} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
+          {onPerformanceSample?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
