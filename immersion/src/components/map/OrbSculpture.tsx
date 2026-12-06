@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
 import { Color, DoubleSide, Group } from 'three';
 import type { DreamRecord } from '@/core/models';
-import { sculptureScale } from '@/core/map/mapExploration';
+import { sculptureScale,sculptureDetail } from '@/core/map/mapExploration';
 import { orbAppearance, orbFamilies } from '@/core/map/orbAppearance';
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
@@ -29,7 +29,8 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     useEffect(()=>{waveAge.current=0;},[resonance,selected,resonanceSource]);
     const body = useRef<Group>(null);
     const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
-    const geometry = useMemo(() => createOrbGeometry(shape, quality), [shape, quality]);
+    const detail=sculptureDetail(quality,sceneCount,selected);
+    const geometry = useMemo(() => createOrbGeometry(shape, detail), [shape, detail]);
     useEffect(() => () => geometry.dispose(), [geometry]);
     const uniforms = useMemo(() => ({
       uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },

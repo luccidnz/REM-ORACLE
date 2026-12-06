@@ -1,9 +1,11 @@
 import type {OrbAppearance} from './orbAppearance.js';
 type P=[number,number,number];
-export type AstralMesh={positions:number[];uvs:number[];sheets:number[];indices:number[]};
+export type AstralMesh={positions:number[];uvs:number[];sheets:number[];indices:number[];seams:[number,number][]};
 const tau=Math.PI*2;
 export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='balanced'):AstralMesh{
- const positions:number[]=[],uvs:number[]=[],sheets:number[]=[],indices:number[]=[];
+ const positions:number[]=[],uvs:number[]=[],sheets:number[]=[],indices:number[]=[],seams:[number,number][]=[];
+ const character=.5+.5*Math.sin(a.phase*2.37+a.tilt*4.1);
+ const asymmetry=.5+.5*Math.cos(a.phase*1.71+a.spread*3.2);
  const steps=quality==='high'?32:quality==='balanced'?22:14;
  const sides=quality==='high'?10:quality==='balanced'?8:6;
  const vertex=(p:P,u:number,v:number,s:number)=>{positions.push(p[0]*a.spread,p[1]*a.stretch,p[2]);uvs.push(u,v);sheets.push(s);return positions.length/3-1;};
@@ -25,14 +27,17 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
      const b=unit(cross(tangent,n));previous=n;
      return {p,n,b,r:radius(u)};
    });
+   const base=positions.length/3;
    grid(sheet,steps,sides,(u,v)=>{
      const {p,n,b,r}=frames[Math.round(u*steps)]!,angle=tau*v;
      return p.map((x,k)=>x+r*(n[k]!*Math.cos(angle)+b[k]!*Math.sin(angle))) as P;
    });
+   // UVs stay split, but the geometric normals at the closed seam must agree.
+   for(let i=0;i<=steps;i++)seams.push([base+i*(sides+1),base+i*(sides+1)+sides]);
  };
  const crystal=(sheet:number,centre:P,rx:number,ry:number,rz:number,angle:number,n:number)=>{
    // Closed faceted bipyramid; duplicate face vertices deliberately for hard normals.
-   const ring=(i:number):P=>{const t=angle+tau*i/n,k=1+.11*Math.sin(i*2.7+a.phase);return [centre[0]+Math.cos(t)*rx*k,centre[1]+ry*.12*Math.sin(i*2.2+a.phase),centre[2]+Math.sin(t)*rz*k];};
+   const ring=(index:number):P=>{const i=index%n,t=angle+tau*i/n,k=1+.11*Math.sin(i*2.7+a.phase);return [centre[0]+Math.cos(t)*rx*k,centre[1]+ry*.12*Math.sin(i*2.2+a.phase),centre[2]+Math.sin(t)*rz*k];};
    const top:P=[centre[0]+rx*.27,centre[1]+ry,centre[2]-rz*.2],bottom:P=[centre[0]-rx*.13,centre[1]-ry*.64,centre[2]+rz*.16];
    for(let i=0;i<n;i++){const p=ring(i),q=ring(i+1);for(const [tip,x,y] of [[top,p,q],[bottom,q,p]] as P[][]){const b=vertex(tip!,.95,.5,sheet);vertex(x!,.24,0,sheet);vertex(y!,.24,1,sheet);indices.push(b,b+1,b+2);}}
  };
@@ -41,21 +46,21 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    for(let s=0;s<3;s++)grid(s,steps,sides,(u,v)=>{const t=(u-.5)*2.5,angle=s*tau/3+.48*Math.sin(u*4+a.phase),w=(v-.5)*1.48*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.6);return [Math.cos(angle)*w+.32*Math.sin(t*1.9+a.phase),t+.17*Math.sin(v*Math.PI),Math.sin(angle)*w+.19*Math.sin(v*6+t*2+s)];});
    break;
   case 'helix':
-   for(let s=0;s<3;s++)tube(s,u=>{const t=u*tau*1.48+a.phase+s*tau/3,r=.58+.14*Math.sin(u*Math.PI);return [r*Math.cos(t),(u-.5)*2.45,r*Math.sin(t)];},u=>.07+.085*Math.pow(Math.sin(Math.PI*u),.6));
+   for(let s=0;s<3;s++)tube(s,u=>{const t=u*tau*(1.24+.46*character)+a.phase+s*tau/3,r=.52+(.13+.14*asymmetry)*Math.sin(u*Math.PI);return [r*Math.cos(t),(u-.5)*2.45,r*Math.sin(t)];},u=>.065+(.065+.045*character)*Math.pow(Math.sin(Math.PI*u),.6));
    break;
   case 'calyx':
-   crystal(0,[0,-.04,0],.48,1.27,.43,a.phase,6);
-   for(let i=0;i<5;i++){const t=tau*i/5+a.phase;crystal(i+1,[.64*Math.cos(t),-.18+.25*Math.sin(t*2),.64*Math.sin(t)],.29,.72+.22*Math.cos(t),.29,t,5);}
+   crystal(0,[0,-.04,0],.43+.10*character,1.15+.24*asymmetry,.43,a.phase,6);
+   for(let i=0;i<5;i++){const t=tau*i/5+a.phase;crystal(i+1,[(.53+.15*asymmetry)*Math.cos(t),-.18+.25*Math.sin(t*2),(.53+.15*asymmetry)*Math.sin(t)],.29,.72+.22*Math.cos(t),.29,t,5);}
    break;
   case 'rift':
-   for(let i=0;i<5;i++){const t=tau*i/5+a.phase;crystal(i,[.83*Math.cos(t),.68*Math.sin(t*2+.6),.62*Math.sin(t)],.27+.10*Math.sin(t+1),.51+.18*Math.cos(t),.34,t,4);}
+   for(let i=0;i<5;i++){const t=tau*i/5+a.phase;crystal(i,[(.72+.16*character)*Math.cos(t),.68*Math.sin(t*2+.6+a.tilt),(.55+.17*asymmetry)*Math.sin(t)],.27+.10*Math.sin(t+1),.51+.18*Math.cos(t),.34,t,4);}
    tube(5,u=>[.22*Math.sin(u*8+a.phase),(u-.5)*1.4,.23*Math.cos(u*8+a.phase)],u=>.045+.025*Math.sin(u*Math.PI));
    break;
   case 'drift':
-   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*2.8,r=.10+u*.93;return [Math.cos(t)*r+.52*u,(u-.5)*1.8+.16*Math.sin(t*2),Math.sin(t)*r];},u=>.016+.23*Math.pow(1-u,1.4));
+   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character),r=.10+u*(.83+.19*asymmetry);return [Math.cos(t)*r+.52*u,(u-.5)*1.8+.16*Math.sin(t*2),Math.sin(t)*r];},u=>.016+.23*Math.pow(1-u,1.4));
    break;
  }
- return {positions,uvs,sheets,indices};
+ return {positions,uvs,sheets,indices,seams};
 }
 // Project actual mesh features rather than using a different family silhouette.
 export function astralLines(a:OrbAppearance,max=100){
@@ -98,4 +103,9 @@ export function astralLines(a:OrbAppearance,max=100){
    segments.push(...out,...evenly(b.detail,quota-out.length));
  }
  return segments;
+}
+
+// Merge only explicitly paired seam normals; preserve crystal facet edges and UVs.
+export function smoothAstralSeams(normals:Float32Array|number[],seams:readonly (readonly [number,number])[]){
+ for(const [a,b] of seams){const i=a*3,j=b*3,x=normals[i]!+normals[j]!,y=normals[i+1]!+normals[j+1]!,z=normals[i+2]!+normals[j+2]!,d=Math.hypot(x,y,z);if(!Number.isFinite(d)||d<1e-8)continue;normals[i]=normals[j]=x/d;normals[i+1]=normals[j+1]=y/d;normals[i+2]=normals[j+2]=z/d;}return normals;
 }

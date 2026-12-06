@@ -64,3 +64,13 @@ export function threadEmphasis(score:number,selected:boolean,incident:boolean){
  const strength=Math.max(0,Math.min(1,Number.isFinite(score)?score:0));
  return (selected?(incident?1.50:.13):.52)*(.65+.35*strength);
 }
+
+// Limit per-sculpture tessellation in dense overviews. The focused dream
+// retains the requested effective quality; no dream or connection is removed.
+export function sculptureDetail(quality:'high'|'balanced'|'battery',count:number,selected:boolean){
+ if(selected||quality==='battery')return quality;
+ const n=Number.isFinite(count)?Math.max(0,count):0;
+ if(n>=100)return 'battery';
+ if(n>=36&&quality==='high')return 'balanced';
+ return quality;
+}
