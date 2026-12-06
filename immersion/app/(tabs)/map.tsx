@@ -11,7 +11,7 @@ import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map
 import { LinearGradient } from 'expo-linear-gradient';
 import { DreamPortal } from '@/components/map/DreamPortal';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
-import { ambienceGain,type Soundscape } from '@/core/map/universePreferences';
+import { ambienceGain,ambienceEnvelope,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
 import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
@@ -100,13 +100,26 @@ export default function DreamMapScreen() {
   const soundBusyRef=useRef(false);
   const [soundBusy,setSoundBusy]=useState(false);
   const fadeTimer=useRef<ReturnType<typeof setInterval>|null>(null);
-  const desiredGain=useRef(ambienceGain(universe.value.volume));desiredGain.current=ambienceGain(universe.value.volume);
-  const stopFade=useCallback(()=>{if(fadeTimer.current!==null){clearInterval(fadeTimer.current);fadeTimer.current=null;}},[]);
+  const desiredVolume=useRef(universe.value.volume);desiredVolume.current=universe.value.volume;
+  const fadeGeneration=useRef(0);
+  const playingOwner=useRef<typeof player|null>(null);
+  const stopFade=useCallback(()=>{fadeGeneration.current++;if(fadeTimer.current!==null){clearInterval(fadeTimer.current);fadeTimer.current=null;}},[]);
   const startAmbience=useCallback(()=>{
-    stopFade();player.loop=true;player.volume=0;player.play();
-    let step=0;fadeTimer.current=setInterval(()=>{try{step++;player.volume=desiredGain.current*Math.min(1,step/12);if(step>=12)stopFade();}catch{stopFade();}},55);
+    if(playingOwner.current===player&&player.playing)return;
+    stopFade();
+    if(playingOwner.current&&playingOwner.current!==player){try{playingOwner.current.pause();}catch{/* old player disposed */}}
+    playingOwner.current=null;player.loop=true;player.volume=0;player.play();playingOwner.current=player;
+    const generation=fadeGeneration.current,started=Date.now();
+    const timer=setInterval(()=>{
+      if(generation!==fadeGeneration.current||playingOwner.current!==player){clearInterval(timer);return;}
+      try{const progress=Math.min(1,(Date.now()-started)/660);player.volume=ambienceEnvelope(desiredVolume.current,progress);if(progress>=1)stopFade();}catch{stopFade();}
+    },55);
+    fadeTimer.current=timer;
   },[player,stopFade]);
-  const pauseAmbience=useCallback(()=>{stopFade();try{player.pause();}catch{/* player disposed */}},[player,stopFade]);
+  const pauseAmbience=useCallback(()=>{
+    if(playingOwner.current===player){stopFade();playingOwner.current=null;}
+    try{player.pause();}catch{/* player disposed */}
+  },[player,stopFade]);
 
   const nodeLimit = entitlements.limits['map.nodes'];
   const constellationLimit = entitlements.limits['map.constellationFocus'];
@@ -185,9 +198,9 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    if(fadeTimer.current===null)player.volume = ambienceGain(universe.value.volume);
+    if(fadeTimer.current===null)player.volume = soundEnabled?ambienceGain(universe.value.volume):0;
     void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
-  }, [player,universe.value.volume]);
+  }, [player,universe.value.volume,soundEnabled]);
 
   useFocusEffect(useCallback(() => {
     try {if (universe.ready && soundEnabled && sceneActive && !portalId) startAmbience();}catch{/* autoplay can be restricted by the browser */}
