@@ -369,6 +369,24 @@ try{
  const calls=Number(/Draw calls: (\d+)/.exec(largeMetrics)?.[1]);assert.ok(calls<40,'dense overview should reduce previous 56 draw calls; actual '+calls);
  step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
  await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+ // Exercise focus and repeated selection without dropping the dense overview.
+ for(const title of ['QA memory 01','QA memory 25']){
+   await text('Dream Atlas').click();await label('Search map dreams').fill(title);await label('Focus '+title).click();
+   const focus=page.getByTestId('dream-focus').filter({visible:true}).first();
+   await focus.getByText(title,{exact:true}).waitFor({timeout:20000});
+   await page.waitForTimeout(6500);
+   await label('Controls').click();await text('Map diagnostics').click();await largeReport.waitFor();
+   let report=await largeReport.innerText();
+   for(let i=0;i<2&&!/Last frame sample: 50 dreams/.test(report);i++){
+     await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});await page.waitForTimeout(8000);
+     await label('Controls').click();await text('Map diagnostics').click();await largeReport.waitFor();report=await largeReport.innerText();
+   }
+   assert.match(report,/Rendered nodes: 50/);assert.match(report,/No renderer error/);assert.match(report,/Last frame sample: 50 dreams/);
+   step('50-dream focus '+title+': '+report.replace(/\n/g,' | '));
+   await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+   await capture('dense-focus-'+title.slice(-2));await label('Close dream focus').click();
+ }
+ await label('Recentre map').click();
  await text('Profile').click();await text('Settings & appearance').click();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
