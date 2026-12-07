@@ -299,6 +299,10 @@ try{
  await waitText('Remember one fragment of your dream.');
  await capture('morning-echo-preview');
  assert.equal(await text('Save reminder').count(),0,'browser must not claim native scheduling');
+ assert.equal(await text('Send one test notification').count(),0,'browser must not send native test notifications');
+ const echoCard=page.getByTestId('morning-echo-card').filter({visible:true}).first();
+ const echoBounds=await echoCard.evaluate(el=>{const box=el.parentElement.parentElement.getBoundingClientRect(),heading=el.querySelector('div')?.getBoundingClientRect();return {left:heading?heading.left-box.left:0};});
+ assert.ok(echoBounds.left>=10,'Morning Echo heading must have card padding');
  const original=await exportVault();
  assert.equal(original.data.dreams.length,12);
  assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
