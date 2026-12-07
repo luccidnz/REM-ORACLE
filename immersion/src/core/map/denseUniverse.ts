@@ -10,4 +10,4 @@ export function denseUniversePlan<T extends {id:string}>(dreams:readonly T[],sel
  return {individual,batches};
 }
 export type FaceRange={first:number;end:number;id:string};
-export function batchFaceOwner(ranges:readonly FaceRange[],face:number|undefined){if(face===undefined||!Number.isInteger(face)||face<0)return null;return ranges.find(r=>face>=r.first&&face<r.end)?.id??null;}
+export function batchFaceOwner(ranges:readonly FaceRange[],face:number|null|undefined){if(face==null||!Number.isInteger(face)||face<0)return null;return ranges.find(r=>face>=r.first&&face<r.end)?.id??null;}
