@@ -105,7 +105,30 @@ try{
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
  for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
+ // Landscape smoke uses the same disposable vault and does not imply native rotation support.
+ await page.setViewportSize({width:840,height:412});
+ // Wait for React Native's responsive layout to commit, then measure all regions
+ // in one DOM read. Independent locator reads can straddle a resize.
+ await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
+ const landscape=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
+   const root=row.parentElement;
+   const snapshot=()=>Object.fromEntries(['map-header','map-scene','map-camera-strip','map-footer'].map(id=>{const b=root.querySelector('[data-testid="'+id+'"]').getBoundingClientRect();return [id,{x:b.x,y:b.y,width:b.width,height:b.height}];}));
+   let old='',stable=0,result=snapshot();
+   for(let i=0;i<60;i++){await new Promise(resolve=>requestAnimationFrame(resolve));result=snapshot();const next=JSON.stringify(result);stable=next===old?stable+1:0;old=next;if(stable>=4)break;}
+   return result;
+ });
+ const landscapeHeader=landscape['map-header'],landscapeScene=landscape['map-scene'],landscapeFooter=landscape['map-footer'],landscapeCamera=landscape['map-camera-strip'];
+ step('Settled landscape bounds '+JSON.stringify(landscape));
+ assert.ok(landscapeHeader.y+landscapeHeader.height<=landscapeScene.y+1,'landscape header overlaps scene');
+ assert.ok(landscapeScene.width>=836,'landscape full-width scene');
+ assert.ok(landscapeScene.height>=100,'landscape scene retains usable height with selected dream');
+ assert.ok(landscapeScene.y+landscapeScene.height<=landscapeCamera.y+1,'landscape camera overlaps scene');
+ assert.ok(landscapeCamera.y+landscapeCamera.height<=landscapeFooter.y+1,'landscape footer overlaps camera');
+ assert.ok(landscapeFooter.x+landscapeFooter.width<=841,'landscape footer clipped');
+ await capture('layout-landscape');
+ step('Selected dream retains full-width, usable landscape viewport');
  await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await text('Quiet view').click();
  await label('Zoom in').click();
  await label('Zoom out').click();
@@ -143,8 +166,20 @@ try{
  await muteSound.click();await playSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
  step('Actual soundscape plays at bounded gain and mutes');
+ await text('Mist Forest').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='mist-forest');
+ assert.equal(await page.evaluate(()=>[...window.__oracleMedia].some(a=>!a.paused)),false,'preset change while muted remains silent');
+ await text('Tidal Veil').click();
+ await playSound.click();await muteSound.waitFor();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&/tidal.?veil/i.test(a.currentSrc||a.src)));
  await capture('studio');
  await text('Return to universe').click();
+ await text('Journal').click();await waitText('Dream Journal');
+ await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
+ await text('Map').click();await waitText('Dream Map');
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&/tidal.?veil/i.test(a.currentSrc||a.src)));
+ await label('Mute dream ambience').click();await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
+ step('Soundscape remains muted on preset changes and pauses outside the Map');
  step('Search Atlas and change material');
  await text('Constellations').click();
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});

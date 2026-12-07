@@ -43,10 +43,11 @@ interface Props {
   onClearSelection?: () => void;
   onFocusFormation?:(key:string)=>void;
   onPerformanceSample?:((m:FrameMetrics)=>void)|undefined;
+  performanceScope?:string;
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample, material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -76,11 +77,13 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     clearAutoResume();
     resumeTimer.current = setTimeout(() => {
       resumeTimer.current = null;
-      if (!selectedDreamId && !focusedConstellation) control.current.autoDrift = drift && !reduceMotion;
+      if (active && !selectedDreamId && !focusedConstellation) control.current.autoDrift = drift && !reduceMotion;
     }, delay);
-  }, [clearAutoResume, selectedDreamId,drift,reduceMotion,focusedConstellation]);
+  }, [clearAutoResume, selectedDreamId,drift,reduceMotion,focusedConstellation,active]);
 
   useEffect(() => () => clearAutoResume(), [clearAutoResume]);
+  // Old timer closures must not restore drift after preferences, focus or activity change.
+  useEffect(()=>{clearAutoResume();if(!active)control.current.autoDrift=false;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation,clearAutoResume]);
 
   useEffect(() => {
     onRendererStatus?.('waiting');
@@ -89,18 +92,20 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
+  const lastFormation=useRef<string|null>(null);
   const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
     control.current.target = overview.target;
     control.current.distance = overview.distance;
-    control.current.autoDrift = drift && !reduceMotion;
-  }, [clearAutoResume,overview,drift,reduceMotion]);
+    control.current.autoDrift = active && drift && !reduceMotion && !focusedConstellation && !selectedDreamId;
+  }, [clearAutoResume,overview,drift,reduceMotion,active,focusedConstellation,selectedDreamId]);
 
   useEffect(() => {
     const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
     if(lastFrame.current===key)return;
     lastFrame.current=key;
+    if(lastFormation.current!==focusedConstellation){lastFormation.current=focusedConstellation;if(focusedConstellation){control.current.yaw=.25;control.current.pitch=.12;}}
     if (!selectedDreamId) {
       if(groupFrame){clearAutoResume();control.current.target=groupFrame.target;control.current.distance=groupFrame.distance;control.current.autoDrift=false;}
       else resetView();
@@ -113,7 +118,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
   }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation]);
-  useEffect(()=>{control.current.autoDrift=drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[drift,reduceMotion,selectedDreamId,focusedConstellation]);
+  useEffect(()=>{control.current.autoDrift=active&&drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;
@@ -220,7 +225,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample?<FrameProbe active={active} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
+          {onPerformanceSample?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}

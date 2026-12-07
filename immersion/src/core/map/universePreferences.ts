@@ -23,3 +23,7 @@ export function parseUniversePreferences(raw:string|null):UniversePreferences {
     };
   }catch{return {...DEFAULT_UNIVERSE};}
 }
+
+// Bounded smooth gain envelope. Silence is immediate on mute or navigation;
+// only startup uses the fade, so no old player can continue under a new sound.
+export function ambienceEnvelope(volume:number,progress:number){const t=Number.isFinite(progress)?Math.max(0,Math.min(1,progress)):0;return ambienceGain(volume)*t*t*(3-2*t);}

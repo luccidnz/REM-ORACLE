@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
 import { Color, DoubleSide, Group } from 'three';
+import { bindDreamPresence } from './DreamPresence';
 import type { DreamRecord } from '@/core/models';
-import { sculptureScale } from '@/core/map/mapExploration';
+import { sculptureScale,sculptureDetail } from '@/core/map/mapExploration';
 import { orbAppearance, orbFamilies } from '@/core/map/orbAppearance';
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
@@ -23,13 +24,15 @@ interface Props {
 
 // Both Fiber hosts run the same sculpture; only the renderer-bound hook differs.
 export function bindDreamOrb(useFrame: typeof frameHook) {
+  const DreamPresence=bindDreamPresence(useFrame);
   return function DreamOrb({ dream, selected, reduceMotion, quality, onPress,resonance=0,resonanceSource=null,material='original',sceneCount=50 }: Props) {
     const root = useRef<Group>(null);
     const waveAge=useRef(0);
     useEffect(()=>{waveAge.current=0;},[resonance,selected,resonanceSource]);
     const body = useRef<Group>(null);
     const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
-    const geometry = useMemo(() => createOrbGeometry(shape, quality), [shape, quality]);
+    const detail=sculptureDetail(quality,sceneCount,selected);
+    const geometry = useMemo(() => createOrbGeometry(shape, detail), [shape, detail]);
     useEffect(() => () => geometry.dispose(), [geometry]);
     const uniforms = useMemo(() => ({
       uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
@@ -72,6 +75,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
             <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} transparent={shape.family==='veil'} depthWrite={shape.family!=='veil'} />
           </mesh>
         </group>
+        {selected&&quality!=='battery'?<DreamPresence dreamId={dream.id} quality={quality} reduceMotion={reduceMotion}/>:null}
         {/* Negative space within each sculpture is tappable as part of the dream. */}
         <mesh visible={false} onClick={select}>
           <sphereGeometry args={[1.8, 12, 8]} />

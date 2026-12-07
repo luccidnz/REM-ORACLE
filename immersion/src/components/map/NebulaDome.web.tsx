@@ -7,7 +7,9 @@ const vertexShader = `
   varying vec3 vPosition;
   void main() {
     vPosition = position;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // Infinite sky: camera rotation only. Never fly outside the atmosphere.
+    vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+    gl_Position = clip.xyww;
   }
 `;
 
@@ -64,7 +66,10 @@ function createFragmentShader(octaves: number): string {
       float dust=smoothstep(.48,.83,cloud)*(.25+.75*filament);
       float darkLane=1.0-smoothstep(.015,.16,abs(latitude-.10*sin(p.x*3.7)));
       vec3 base=mix(vec3(.009,.012,.032),uVoid,.40);
-      vec3 colour = mix(base, nebula, veil * .17 + ribbon * (.025 + .16 * cloud));
+      float folds = .5+.5*sin(p.x*3.7-p.z*2.1+3.4*cloud);
+      float haze = smoothstep(.28,.76,cloud)*(.55+.45*folds);
+      vec3 colour = mix(base, nebula, veil * .15 + ribbon * (.035 + .18 * cloud));
+      colour += mix(uPrimary,uSecondary,folds)*haze*.035;
       colour += uSecondary * ribbon * ribbon * veil * (.045+.10*dust);
       float brokenCloud=smoothstep(.28,.79,cloud)*(.38+.62*filament);
       colour += mix(uPrimary,uSecondary,.35)*brokenCloud*ribbon*.055;
@@ -95,9 +100,9 @@ export function NebulaDome({ reduceMotion = false, theme, nebulaOctaves, widthSe
     uniforms.uTime.value = reduceMotion ? 0 : state.clock.elapsedTime;
   });
   return (
-    <mesh scale={120}>
+    <mesh frustumCulled={false} renderOrder={-100}>
       <sphereGeometry args={[1, widthSegments, heightSegments]} />
-      <shaderMaterial vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms} side={BackSide} depthWrite={false} />
+      <shaderMaterial vertexShader={vertexShader} fragmentShader={fragmentShader} uniforms={uniforms} side={BackSide} depthWrite={false} depthTest={false} />
     </mesh>
   );
 }

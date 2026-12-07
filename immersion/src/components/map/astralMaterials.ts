@@ -4,11 +4,14 @@ export const orbVertex = `
   varying vec2 vUv;
   varying float vSheet;
   varying vec3 vN;
+  varying vec3 vView;
   void main() {
     vUv = uv;
     vSheet = sheet;
     vN = normalMatrix * normal;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    vView = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
   }
 `;
 
@@ -16,6 +19,7 @@ export const orbFragment = `
   varying vec2 vUv;
   varying float vSheet;
   varying vec3 vN;
+  varying vec3 vView;
   uniform vec3 uBody;
   uniform vec3 uRim;
   uniform vec3 uAccent;
@@ -32,6 +36,7 @@ export const orbFragment = `
     float w = 2.0 * vUv.y - 1.0;
     vec3 n = normalize(vN + vec3(0.0,0.0,.001));
     if (!gl_FrontFacing) n = -n;
+    vec3 viewDir = normalize(vView + vec3(0.0,0.0,.0001));
     float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
 
     // Each family is a different material, not a different tint of the same object.
@@ -124,7 +129,7 @@ export const orbFragment = `
     else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
     else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);
-    float fresnel=pow(1.0-abs(n.z),2.6);
+    float fresnel=pow(1.0-clamp(abs(dot(n,viewDir)),0.0,1.0),2.6);
     float internal=.5+.5*sin(t*19.0+w*7.0+vSheet*2.4-uTime*.42+uPhase);
     colour += mix(uRim,uAccent,.32)*fresnel*(.10+.16*internal+.17*uFocus);
     // A soft, non-metallic luminous floor improves small-signature legibility.
@@ -132,7 +137,11 @@ export const orbFragment = `
     colour += uRim*fresnel*.065;
     // Broad, continuous inner illumination instead of thin metallic striping.
     float inner=pow(max(0.0,.5+.5*sin(t*5.0+w*2.0+uPhase-uTime*.18)),2.0);
-    float softSpec=pow(max(0.0,dot(n,normalize(vec3(-.25,.32,.91)))),14.0);
+    vec3 halfDir=normalize(viewDir+normalize(vec3(-.35,.48,.85)));
+    float softSpec=pow(max(0.0,dot(n,halfDir)),14.0);
+    float spectral=.5+.5*sin(5.5*fresnel+uPhase+vSheet*.38);
+    vec3 optical=mix(uAccent,uRim,spectral);
+    colour += optical*fresnel*fresnel*(uFamily<.5?.10:uFamily<2.5?.16:.055);
     float depthTint=.5+.5*sin(3.0*n.x+2.0*n.y+uPhase);
     vec3 core=mix(uBody,uAccent,.18+.25*depthTint);
     colour += core*inner*(.10+.13*face)+uRim*softSpec*(uFamily>1.5&&uFamily<2.5?.23:.09);
