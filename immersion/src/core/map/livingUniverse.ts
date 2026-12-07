@@ -1,3 +1,4 @@
+import { dateValue,compareCalendarDays } from './riverOfTime.js';
 import { hashString } from '../../utils/hash.js';
 
 type Motif = { key: string; label: string };
@@ -109,17 +110,19 @@ export function directResonance(edges:readonly EdgeLike[], selected:string|null)
 export function compareDreams(a:DreamLike,b:DreamLike) {
   const am=motifs(a),bm=motifs(b),ak=new Set(am.map(m=>m.key)),bk=new Set(bm.map(m=>m.key));
   return {shared:am.filter(m=>bk.has(m.key)),onlyA:am.filter(m=>!bk.has(m.key)),onlyB:bm.filter(m=>!ak.has(m.key)),
-    daysApart:Math.abs(Date.parse(a.dreamDate)-Date.parse(b.dreamDate))/86400000};
+    daysApart:calendarSpan(a.dreamDate,b.dreamDate)};
 }
-export function chronology(a:DreamLike,b:DreamLike){return a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
+function calendarSpan(a:string,b:string){const av=dateValue(a),bv=dateValue(b);return av===null||bv===null?NaN:Math.abs(av-bv)/86400000;}
+export function chronology(a:DreamLike,b:DreamLike){return compareCalendarDays(a.dreamDate,b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id);}
 // Chronological evidence, not a spiritual or psychological diagnosis. Scope is
 // exactly the supplied insight window, including when membership is restricted.
 export function motifTimelines<T extends DreamLike>(dreams:readonly T[]){
  const lookup=new Map(dreams.map(d=>[d.id,d]));
  return recurringMotifs(dreams).map(group=>{
   const entries=[...group.ids].map(id=>lookup.get(id)).filter((d):d is T=>d!==undefined).sort(chronology);
-  const first=entries[0]!,last=entries[entries.length-1]!;
-  const span=compareDreams(first,last).daysApart;
+  const dated=entries.filter(d=>dateValue(d.dreamDate)!==null);
+  const first=dated[0],last=dated.at(-1);
+  const span=first&&last?compareDreams(first,last).daysApart:NaN;
   const moods=[...new Set(entries.map(d=>d.analysis.dominantMood))];
   return {key:group.key,label:group.label,entries,daysApart:Number.isFinite(span)?span:null,moods};
  });
@@ -130,7 +133,7 @@ export function describeDreamSpan(days:number|null){
  return Math.round(days)+' '+(Math.round(days)===1?'day':'days')+' apart';
 }
 export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
-  const sorted=dreams.slice().sort(chronology);
+  const sorted=[...new Map(dreams.filter(d=>dateValue(d.dreamDate)!==null).map(d=>[d.id,d])).values()].sort(chronology);
   const byId=new Map(sorted.map(d=>[d.id,d]));
   const order=new Map(sorted.map((d,i)=>[d.id,i]));
   const oldest=sorted[0];
@@ -148,8 +151,8 @@ export function archaeology<T extends DreamLike>(dreams:readonly T[]) {
 }
 export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const items:{key:string;title:string;body:string;ids:string[]}[]=[];
-  if(dreams.length) {
-    const first=dreams.slice().sort(chronology)[0]!;
+  const first= dreams.filter(d=>dateValue(d.dreamDate)!==null).slice().sort(chronology)[0];
+  if(first) {
     items.push({key:'first',title:'First light',body:'The earliest recorded dream in this view.',ids:[first.id]});
   }
   const lucid=dreams.filter(d=>d.isLucid);
