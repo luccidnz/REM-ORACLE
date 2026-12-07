@@ -11,6 +11,7 @@ import { useDreamStore } from '@/stores/useDreamStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, radius, typography } from '@/theme/tokens';
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
+import {MorningEchoNavigation} from '@/components/system/MorningEchoNavigation';
 import { ReleaseWatcher } from '@/components/system/ReleaseWatcher';
 
 if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
@@ -62,6 +63,7 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <StatusBar style="light" />
         <ReleaseWatcher />
+        <MorningEchoNavigation />
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colours.void }, animation: reducedMotion ? 'none' : 'fade' }}>
           <Stack.Screen name="index" />
           <Stack.Screen name="onboarding" />

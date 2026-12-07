@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { Screen } from '@/components/ui/Screen';
+import {MorningEchoSettings} from '@/components/ui/MorningEchoSettings';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { OracleButton } from '@/components/ui/OracleButton';
 import { SectionLabel } from '@/components/ui/Typography';
@@ -159,6 +160,9 @@ export default function SettingsScreen() {
         <SettingSwitch icon="phone-portrait-outline" title="Haptic feedback" body="Subtle tactile response for meaningful actions." value={settings.hapticsEnabled} onChange={(value) => safeUpdate('hapticsEnabled', value)} />
         <SettingSwitch icon="accessibility-outline" title="Reduce motion" body="Keep the nine-second opening still and minimise drifting, pulsing and camera easing." value={settings.reduceMotion} onChange={(value) => safeUpdate('reduceMotion', value)} last />
       </GlassCard>
+
+      <SectionLabel style={styles.section}>Dream Recall</SectionLabel>
+      <MorningEchoSettings />
 
       <SectionLabel style={styles.section}>Dream Map Quality</SectionLabel>
       <GlassCard>
