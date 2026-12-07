@@ -16,7 +16,7 @@ import { useUniversePreferences } from '@/components/map/useUniversePreferences'
 import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
 import {formationColour} from '@/core/map/formationLabels';
-import { directResonance,livingConstellations,formationMembers } from '@/core/map/livingUniverse';
+import { directResonance,livingConstellations,formationMembers,focusFormationLayout } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
@@ -136,8 +136,8 @@ export default function DreamMapScreen() {
   const constellation = useMemo(()=>mode==='constellations'?livingConstellations(eligibleDreams,typeof constellationLimit==='number'&&Number.isFinite(constellationLimit)?constellationLimit:8):null,[eligibleDreams,mode,constellationLimit]);
   const visibleDreams=useMemo(()=>constellation?.dreams??projectDreamsForView(eligibleDreams,mode),[constellation,eligibleDreams,mode]);
   const formation=constellation?.groups.find(g=>g.key===focusedConstellation);
-  const sceneDreams=useMemo(()=>formationMembers(visibleDreams,formation,secondaryMembers),[formation,secondaryMembers,visibleDreams]);
-  const sceneGroups=useMemo(()=>formation&&secondaryMembers?[{...formation,ids:formation.allIds}]:constellation?.groups,[formation,secondaryMembers,constellation]);
+  const sceneDreams=useMemo(()=>{const members=formationMembers(visibleDreams,formation,secondaryMembers);return formation?focusFormationLayout(members,formation.key):members;},[formation,secondaryMembers,visibleDreams]);
+  const sceneGroups=useMemo(()=>formation?[{...formation,ids:sceneDreams.map(d=>d.id)}]:constellation?.groups,[formation,sceneDreams,constellation]);
   useEffect(()=>{if(focusedConstellation&&!formation){setFocusedConstellation(null);setSecondaryMembers(false);}},[focusedConstellation,formation]);
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, sceneDreams.length), [mapQuality, sceneDreams.length]);
 

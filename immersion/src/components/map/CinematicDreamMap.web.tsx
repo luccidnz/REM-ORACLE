@@ -92,6 +92,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
+  const lastFormation=useRef<string|null>(null);
   const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
@@ -104,6 +105,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
     if(lastFrame.current===key)return;
     lastFrame.current=key;
+    if(lastFormation.current!==focusedConstellation){lastFormation.current=focusedConstellation;if(focusedConstellation){control.current.yaw=.25;control.current.pitch=.12;}}
     if (!selectedDreamId) {
       if(groupFrame){clearAutoResume();control.current.target=groupFrame.target;control.current.distance=groupFrame.distance;control.current.autoDrift=false;}
       else resetView();

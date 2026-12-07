@@ -170,3 +170,21 @@ export function formationMembers<T extends {id:string}>(dreams:readonly T[],grou
  const permitted=new Set(includeSecondary?group.allIds:group.ids);
  return [...new Map(dreams.filter(d=>permitted.has(d.id)).map(d=>[d.id,d])).values()];
 }
+
+// A dedicated exploration arrangement for an isolated formation. Overview
+// silhouettes and stored coordinates are unchanged. Membership has already
+// been filtered by the caller's entitlement and motif selection.
+export function focusFormationLayout<T extends DreamLike>(dreams:readonly T[],key:string){
+ const ordered=[...new Map(dreams.map(d=>[d.id,d])).values()].sort(recordingOrder);
+ const count=ordered.length;if(count<2)return ordered;
+ const phase=(hashString(key)%360)*Math.PI/180;
+ const spacing=count<=36?2.8:2.2;
+ const positions=new Map<string,DreamLike['position']>();
+ const place=(d:T,r:number,angle:number)=>positions.set(d.id,{x:Math.cos(angle)*r,y:Math.sin(angle)*r,z:((hashString(d.id)%101)/100-.5)*.32});
+ if(count<=6){const radius=spacing/(2*Math.sin(Math.PI/count));ordered.forEach((d,i)=>place(d,radius,phase+2*Math.PI*i/count));}
+ else{
+  place(ordered[0]!,0,0);let offset=1,ring=1;
+  while(offset<count){const n=Math.min(ring*6,count-offset),radius=ring*spacing;for(let k=0;k<n;k++)place(ordered[offset+k]!,radius,phase+ring*.31+2*Math.PI*k/n);offset+=n;ring++;}
+ }
+ return ordered.map(d=>({...d,position:positions.get(d.id)!}));
+}
