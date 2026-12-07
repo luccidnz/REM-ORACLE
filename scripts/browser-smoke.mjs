@@ -5,6 +5,7 @@ import {readFile,stat,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
 const require=createRequire(process.env.PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
 const root=resolve('dist');
@@ -61,7 +62,8 @@ try{
  await label('Dream title').fill('Recovered smoke memory');
  await label('Dream memory').fill('A fictional unfinished memory for recovery testing.');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.private-draft.v1')||'null')?.title==='Recovered smoke memory');
- page.on('dialog',dialog=>dialog.accept());
+ const dialogMessages=[];
+ page.on('dialog',dialog=>{dialogMessages.push(dialog.message());void dialog.accept();});
  await page.reload({waitUntil:'domcontentloaded'});
  await waitText('Recovered unfinished dream');
  assert.equal(await label('Dream title').inputValue(),'Recovered smoke memory');
@@ -283,7 +285,65 @@ try{
  assert.equal(await lucidRows.getByText('Train Through the Sleeping City',{exact:true}).count(),0,'non-lucid dream excluded from Journal rows');
  step('Profile lucid shortcut filters actual journal entries');
  await text('Profile').click();await label('Explore symbols in your permitted Insights window').click();await waitText('Symbol Observatory');
+ // Backup acceptance uses only this disposable, local CI origin.
  await text('Profile').click();await text('Settings & appearance').click();
+ const exportVault=async()=>{
+   const [download]=await Promise.all([page.waitForEvent('download',{timeout:20000}),text('Export JSON backup (audio excluded)').click()]);
+   const bytes=await readFile(await download.path());
+   const data=JSON.parse(bytes.toString('utf8'));
+   assert.ok(Array.isArray(data.dreams),'backup has dream records');
+   return {bytes,data};
+ };
+ const original=await exportVault();
+ assert.equal(original.data.dreams.length,12);
+ assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
+ const identities=dreams=>dreams.map(d=>[d.id,d.title,d.content,d.dreamDate,Boolean(d.isLucid)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+ const originalIdentity=identities(original.data.dreams);
+ const importVault=async(bytes,name,expected)=>{
+   const initial=dialogMessages.length;
+   const chooser=page.waitForEvent('filechooser',{timeout:20000});
+   await text('Import & rebuild from backup').click();
+   const choose=text('Choose backup');
+   if(await choose.isVisible())await choose.click();
+   await (await chooser).setFiles({name,mimeType:'application/json',buffer:Buffer.from(bytes)});
+   let found=false;
+   for(let i=0;i<100;i++){
+     if(dialogMessages.slice(initial).some(m=>m.includes(expected))||await page.getByText(expected,{exact:false}).filter({visible:true}).first().isVisible()){found=true;break;}
+     await page.waitForTimeout(100);
+   }
+   assert.ok(found,'Expected backup result: '+expected);
+   await dismiss();
+ };
+ await importVault(Buffer.from('{"invalid":'),'invalid-oracle.json','Import failed');
+ const afterInvalid=await exportVault();
+ assert.deepEqual(identities(afterInvalid.data.dreams),originalIdentity,'malformed import must leave vault intact');
+ step('Malformed backup rejected without changing fictional vault');
+ await label('Back').click();await text('Map').click();await create('Backup replacement sentinel','Fictional entry used only to verify the restore workflow.');
+ await label('Go back').click();await waitText('Dream Map');
+ await text('Profile').click();await text('Settings & appearance').click();
+ const withSentinel=await exportVault();assert.equal(withSentinel.data.dreams.length,13);
+ await importVault(original.bytes,'original-oracle.json','Vault restored');
+ const restored=await exportVault();
+ assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
+ step('Real JSON export, replacement and restore verified');
+ // Larger fictional fixture derived from the actual exported format rather than
+ // bypassing the import service, vault storage or entitlement rules.
+ const fixture={...original.data,dreams:Array.from({length:50},(_,i)=>{
+   const d=original.data.dreams[i%original.data.dreams.length];
+   const day=new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10);
+   return {...d,id:randomUUID(),title:'QA memory '+String(i+1).padStart(2,'0'),dreamDate:day,createdAt:day+'T12:00:00.000Z',updatedAt:day+'T12:00:00.000Z',position:{x:Math.cos(i*2.399963)*Math.sqrt(i+1),y:Math.sin(i*2.399963)*Math.sqrt(i+1),z:(i%7-3)*.6}};
+ })};
+ await importVault(Buffer.from(JSON.stringify(fixture)),'fifty-fictional-oracle.json','Vault restored');
+ await label('Back').click();await text('Map').click();await page.getByText(/50 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
+ await label('Recentre map').click();await page.waitForTimeout(6500);
+ await capture('50-dream-universe');
+ await label('Controls').click();await text('Map diagnostics').click();
+ const largeReport=page.getByText(/Rendered nodes: 50/).filter({visible:true}).first();await largeReport.waitFor({timeout:30000});
+ const largeMetrics=await largeReport.innerText();assert.match(largeMetrics,/No renderer error/);step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
+ await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+ await text('Profile').click();await text('Settings & appearance').click();
+ await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  await text('Tester: Return to Free').click();await dismiss();
  await label('Back').click();await text('Insights').click();await text('Resonance').click();
  await waitText('Reveal relationships between patterns');
