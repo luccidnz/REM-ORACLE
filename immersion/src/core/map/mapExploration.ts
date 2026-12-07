@@ -75,3 +75,10 @@ export function sculptureDetail(quality:'high'|'balanced'|'battery',count:number
  if(n>=36&&quality==='high')return 'balanced';
  return quality;
 }
+
+// Dense maps retain every semantic edge, but their combined luminance should
+// not overwhelm the sculptures. A focused edge remains at full prominence.
+export function overviewThreadGain(nodes:number,edges:number,selected:boolean){
+ if(selected||!Number.isFinite(nodes)||!Number.isFinite(edges)||nodes<=0||edges<=0)return 1;
+ return Math.max(.28,Math.min(1,Math.sqrt(24/Math.max(24,nodes,edges*.6))));
+}

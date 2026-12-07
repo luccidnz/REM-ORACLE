@@ -1,4 +1,5 @@
 export const ECHO_PREFIX='rem-oracle.morning-echo.v1.';
+export const ECHO_TEST_ID=ECHO_PREFIX+'test';
 export const ECHO_TITLE='The Morning Echo';
 export const ECHO_MESSAGE='Before the waking world settles in, what remains of your dreams? Even a fragment is worth remembering.';
 export type EchoPreferences={enabled:boolean;hour:number;minute:number;days:number[];sound:boolean;message:string};
@@ -33,5 +34,8 @@ export async function replaceEchoSchedule(scheduler:EchoScheduler,value:EchoPref
  catch(error){await clearEchoSchedule(scheduler).catch(()=>undefined);throw error;}
 }
 
-export function shouldOpenEcho(input:{ready:boolean;onboarded:boolean;pathname:string;identifier:string;kind:unknown;defaultAction:boolean}){return input.ready&&input.onboarded&&input.pathname!=='/'&&input.pathname!=='/onboarding'&&input.defaultAction&&isEchoId(input.identifier)&&input.kind==='morning-echo';}
+export function shouldOpenEcho(input:{ready:boolean;onboarded:boolean;pathname:string;identifier:string;kind:unknown;defaultAction:boolean}){return input.ready&&input.onboarded&&input.pathname!=='/'&&input.pathname!=='/onboarding'&&input.defaultAction&&isEchoNotification(input.identifier,input.kind);}
 export function matchingEchoSchedule(value:EchoPreferences,ids:readonly string[]){const expected=echoPlan(value).map(p=>p.identifier).sort();const actual=ids.filter(isEchoId).sort();return actual.length===expected.length&&actual.every((id,i)=>id===expected[i]);}
+
+export function isEchoNotification(identifier:string,kind:unknown){return (isEchoId(identifier)&&kind==='morning-echo')||(identifier===ECHO_TEST_ID&&kind==='morning-echo-test');}
+export function echoTestContent(value:EchoPreferences){const p=parseEcho(JSON.stringify(value));return {title:ECHO_TITLE+' · test',body:p.message,sound:p.sound?'default' as const:false as const,data:{kind:'morning-echo-test',sound:p.sound}};}

@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber/native';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { connectionColourForReasons } from '@/core/map/renderPolicy';
 
-import { threadEmphasis } from '@/core/map/mapExploration';
+import { threadEmphasis,overviewThreadGain } from '@/core/map/mapExploration';
 import { threadLift } from './astralMaterials';
 
 const ARC_SEGMENTS = 5;
@@ -31,7 +31,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
       const a = dreamMap.get(connection.fromDreamId)!;
       const b = dreamMap.get(connection.toDreamId)!;
       const semantic = new Color(connection.reasons.length ? connectionColourForReasons(connection.reasons) : colour);
-      const emphasis=threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId);
+      const emphasis=threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId)*overviewThreadGain(dreams.length,visible.length,Boolean(selectedId));
       const dx = b.position.x - a.position.x;
       const dy = b.position.y - a.position.y;
       const dz = b.position.z - a.position.z;
@@ -50,7 +50,7 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
     result.setAttribute('position', new BufferAttribute(positions, 3));
     result.setAttribute('color', new BufferAttribute(colours, 3));
     return result;
-  }, [visible, dreamMap, colour,selectedId]);
+  }, [visible, dreamMap, colour,selectedId,dreams.length]);
   const material = useMemo(() => new LineBasicMaterial({ color: '#FFFFFF', vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, blending: AdditiveBlending }), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
