@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 import {Platform} from 'react-native';
 import * as Notifications from 'expo-notifications';
-import {defaultEcho,parseEcho,echoPlan,isEchoId,replaceEchoSchedule,clearEchoSchedule,ECHO_TITLE,type EchoPreferences,type EchoStatus,type EchoScheduler} from '@/core/reminders/morningEcho';
+import {parseEcho,matchingEchoSchedule,isEchoId,replaceEchoSchedule,clearEchoSchedule,ECHO_TITLE,type EchoPreferences,type EchoStatus,type EchoScheduler} from '@/core/reminders/morningEcho';
 const KEY='rem-oracle.morning-echo.preferences.v1';
 const QUIET='morning-echo-quiet-v1',SOUND='morning-echo-sound-v1';
 let tail:Promise<unknown>=Promise.resolve();
@@ -18,8 +18,8 @@ const scheduler:EchoScheduler={
 async function permitted(){const p=await Notifications.getPermissionsAsync();return p.granted||p.ios?.status===Notifications.IosAuthorizationStatus.PROVISIONAL;}
 async function status():Promise<EchoStatus>{
  const preferences=parseEcho(await Storage.getItem(KEY));
- const permission=await permitted(),scheduled=(await scheduler.list()).filter(isEchoId).length;
- return {preferences,permission,scheduled,available:true,notice:!preferences.enabled?(scheduled?'Reminder requests remain. Switch off and save to remove them.':'Morning Echo is off.'):!permission?'Notifications are blocked by device settings.':scheduled!==echoPlan(preferences).length?'Schedule incomplete. Save to repair it.':'Reminder scheduled. Device power settings and Do Not Disturb may affect delivery.'};
+ const permission=await permitted(),ids=await scheduler.list(),scheduled=ids.filter(isEchoId).length;
+ return {preferences,permission,scheduled,available:true,notice:!preferences.enabled?(scheduled?'Reminder requests remain. Switch off and save to remove them.':'Morning Echo is off.'):!permission?'Notifications are blocked by device settings.':!matchingEchoSchedule(preferences,ids)?'Schedule incomplete. Save to repair it.':'Reminder scheduled. Device power settings and Do Not Disturb may affect delivery.'};
 }
 export const loadEcho=()=>serial(status);
 export const saveEcho=(value:EchoPreferences)=>serial(async()=>{

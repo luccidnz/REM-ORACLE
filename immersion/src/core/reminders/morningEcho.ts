@@ -32,3 +32,6 @@ export async function replaceEchoSchedule(scheduler:EchoScheduler,value:EchoPref
  try{for(const item of echoPlan(value))await scheduler.schedule(item);}
  catch(error){await clearEchoSchedule(scheduler).catch(()=>undefined);throw error;}
 }
+
+export function shouldOpenEcho(input:{ready:boolean;onboarded:boolean;pathname:string;identifier:string;kind:unknown;defaultAction:boolean}){return input.ready&&input.onboarded&&input.pathname!=='/'&&input.pathname!=='/onboarding'&&input.defaultAction&&isEchoId(input.identifier)&&input.kind==='morning-echo';}
+export function matchingEchoSchedule(value:EchoPreferences,ids:readonly string[]){const expected=echoPlan(value).map(p=>p.identifier).sort();const actual=ids.filter(isEchoId).sort();return actual.length===expected.length&&actual.every((id,i)=>id===expected[i]);}
