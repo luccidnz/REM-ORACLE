@@ -1,6 +1,9 @@
 name: REM ORACLE Android debug acceptance
 on:
   workflow_dispatch:
+  push:
+    branches: ['feature/ascension-optical-depth']
+    paths: ['.github/workflows/android-debug.yml']
 permissions:
   contents: read
 jobs:
@@ -34,7 +37,7 @@ jobs:
         env:
           CI: '1'
         run: bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
-      - name: Preserve debug APK
+      - name: Preserve debug APK (development build; may require Metro)
         uses: actions/upload-artifact@v4
         with:
           name: rem-oracle-android-debug

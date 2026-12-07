@@ -107,15 +107,28 @@ try{
  for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
  // Landscape smoke uses the same disposable vault and does not imply native rotation support.
  await page.setViewportSize({width:840,height:412});
- const landscapeHeader=await region('map-header'),landscapeScene=await region('map-scene'),landscapeFooter=await region('map-footer');
+ // Wait for React Native's responsive layout to commit, then measure all regions
+ // in one DOM read. Independent locator reads can straddle a resize.
+ await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
+ const landscape=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
+   const root=row.parentElement;
+   const snapshot=()=>Object.fromEntries(['map-header','map-scene','map-camera-strip','map-footer'].map(id=>{const b=root.querySelector('[data-testid="'+id+'"]').getBoundingClientRect();return [id,{x:b.x,y:b.y,width:b.width,height:b.height}];}));
+   let old='',stable=0,result=snapshot();
+   for(let i=0;i<60;i++){await new Promise(resolve=>requestAnimationFrame(resolve));result=snapshot();const next=JSON.stringify(result);stable=next===old?stable+1:0;old=next;if(stable>=4)break;}
+   return result;
+ });
+ const landscapeHeader=landscape['map-header'],landscapeScene=landscape['map-scene'],landscapeFooter=landscape['map-footer'],landscapeCamera=landscape['map-camera-strip'];
+ step('Settled landscape bounds '+JSON.stringify(landscape));
  assert.ok(landscapeHeader.y+landscapeHeader.height<=landscapeScene.y+1,'landscape header overlaps scene');
  assert.ok(landscapeScene.width>=836,'landscape full-width scene');
  assert.ok(landscapeScene.height>=100,'landscape scene retains usable height with selected dream');
- assert.ok(landscapeScene.y+landscapeScene.height<=landscapeFooter.y+1,'landscape footer overlaps scene');
+ assert.ok(landscapeScene.y+landscapeScene.height<=landscapeCamera.y+1,'landscape camera overlaps scene');
+ assert.ok(landscapeCamera.y+landscapeCamera.height<=landscapeFooter.y+1,'landscape footer overlaps camera');
  assert.ok(landscapeFooter.x+landscapeFooter.width<=841,'landscape footer clipped');
  await capture('layout-landscape');
  step('Selected dream retains full-width, usable landscape viewport');
  await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await text('Quiet view').click();
  await label('Zoom in').click();
  await label('Zoom out').click();
