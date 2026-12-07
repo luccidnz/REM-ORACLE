@@ -46,6 +46,13 @@
           "image": "./assets/branding/rem-oracle-emblem.png",
           "imageWidth": 230
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#A59AE8",
+          "enableBackgroundRemoteNotifications": false
+        }
       ]
     ],
     "experiments": {

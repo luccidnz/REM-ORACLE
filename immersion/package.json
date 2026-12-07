@@ -62,7 +62,8 @@
     "zustand": "^5.0.8",
     "expo-font": "~57.0.4",
     "expo-constants": "~57.0.25",
-    "expo-linking": "~57.0.14"
+    "expo-linking": "~57.0.14",
+    "expo-notifications": "~57.0.25"
   },
   "devDependencies": {
     "@types/react": "~19.2.0",

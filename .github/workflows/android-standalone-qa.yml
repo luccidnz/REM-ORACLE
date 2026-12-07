@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['feature/ascension-native-qa']
-    paths: ['.github/workflows/android-standalone-qa.yml','scripts/prepare-native-qa.mjs']
+    paths: ['.github/workflows/android-standalone-qa.yml','scripts/prepare-native-qa.mjs','immersion/**']
 permissions:
   contents: read
 jobs:

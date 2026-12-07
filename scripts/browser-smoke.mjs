@@ -294,6 +294,12 @@ try{
    assert.ok(Array.isArray(data.dreams),'backup has dream records');
    return {bytes,data};
  };
+ await waitText('The Morning Echo');
+ await waitText('Native Android and iOS scheduling only. This browser preview does not send notifications.');
+ await label('Reminder time').fill('06:45');await label('Reminder wording').fill('Remember one fragment of your dream.');
+ await waitText('Remember one fragment of your dream.');
+ await capture('morning-echo-preview');
+ assert.equal(await text('Save reminder').count(),0,'browser must not claim native scheduling');
  const original=await exportVault();
  assert.equal(original.data.dreams.length,12);
  assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
