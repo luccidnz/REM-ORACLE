@@ -297,7 +297,7 @@ try{
  const original=await exportVault();
  assert.equal(original.data.dreams.length,12);
  assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
- const identities=dreams=>dreams.map(d=>[d.id,d.title,d.content,d.dreamDate,Boolean(d.isLucid)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+ const identities=dreams=>dreams.map(d=>[d.id,d.title,d.content,d.dreamDate,Boolean(d.isLucid),Boolean(d.isPinned),Boolean(d.isFavourite)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
  const originalIdentity=identities(original.data.dreams);
  const importVault=async(bytes,name,expected)=>{
    const initial=dialogMessages.length;
@@ -334,16 +334,39 @@ try{
    return {...d,id:randomUUID(),title:'QA memory '+String(i+1).padStart(2,'0'),dreamDate:day,createdAt:day+'T12:00:00.000Z',updatedAt:day+'T12:00:00.000Z',position:{x:Math.cos(i*2.399963)*Math.sqrt(i+1),y:Math.sin(i*2.399963)*Math.sqrt(i+1),z:(i%7-3)*.6}};
  })};
  await importVault(Buffer.from(JSON.stringify(fixture)),'fifty-fictional-oracle.json','Vault restored');
- await label('Back').click();await text('Map').click();await page.getByText(/50 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
- await label('Recentre map').click();await page.waitForTimeout(6500);
+ await label('Back').click();await text('Map').click();
+ // Map mode persists across tab visits and backup replacement. Explicitly
+ // enter the 3D Universe; a Timeline containing 50 entries is not a render test.
+ await label('Universe').click();
+ await page.getByText(/^50 dreams · \d+ threads$/).filter({visible:true}).first().waitFor({timeout:30000});
+ await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:30000});
+ await label('Recentre map').click();await page.waitForTimeout(8000);
  await capture('50-dream-universe');
  await label('Controls').click();await text('Map diagnostics').click();
  const largeReport=page.getByText(/Rendered nodes: 50/).filter({visible:true}).first();await largeReport.waitFor({timeout:30000});
- const largeMetrics=await largeReport.innerText();assert.match(largeMetrics,/No renderer error/);step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
+ let largeMetrics=await largeReport.innerText();
+ // Opening controls pauses rendering; resume briefly if the first sustained
+ // sample was not yet collected on a slow software-rendered CI runner.
+ for(let i=0;i<3&&!/Last frame sample: 50 dreams/.test(largeMetrics);i++){
+   await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+   await page.waitForTimeout(8000);
+   await label('Controls').click();await text('Map diagnostics').click();
+   await largeReport.waitFor();largeMetrics=await largeReport.innerText();
+ }
+ assert.match(largeMetrics,/Renderer: ready/);
+ assert.match(largeMetrics,/Mode: universe/);
+ assert.match(largeMetrics,/Vault nodes: 50/);
+ assert.match(largeMetrics,/Rendered nodes: 50/);
+ assert.match(largeMetrics,/No renderer error/);
+ assert.match(largeMetrics,/Last frame sample: 50 dreams/);
+ assert.match(largeMetrics,/p95 [\d.]+ ms/);
+ assert.match(largeMetrics,/Draw calls: [1-9]\d*/);
+ step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
  await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
  await text('Profile').click();await text('Settings & appearance').click();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
+ step('50-dream stress fixture removed and original fictional vault restored');
  await text('Tester: Return to Free').click();await dismiss();
  await label('Back').click();await text('Insights').click();await text('Resonance').click();
  await waitText('Reveal relationships between patterns');

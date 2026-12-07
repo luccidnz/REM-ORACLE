@@ -9,7 +9,7 @@ permissions:
 jobs:
   android-debug:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,15 +32,15 @@ jobs:
         env:
           CI: '1'
         run: npx expo prebuild --platform android --no-install --clean
-      - name: Compile Android debug APK
-        timeout-minutes: 32
+      - name: Compile ARM64 Android debug APK
+        timeout-minutes: 47
         working-directory: REM-ORACLE/android
         env:
           CI: '1'
         run: |
           set -o pipefail
           mkdir -p "$GITHUB_WORKSPACE/android-qa"
-          timeout --kill-after=30s 30m bash ./gradlew :app:assembleDebug --no-daemon --stacktrace --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/android-qa/gradle.log"
+          timeout --kill-after=30s 45m bash ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/android-qa/gradle.log"
       - name: Preserve native compilation diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -48,9 +48,23 @@ jobs:
           name: rem-oracle-android-diagnostics
           path: android-qa/
           if-no-files-found: warn
+      - name: Verify ARM64 native library packaging
+        working-directory: REM-ORACLE/android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          apks = list(Path('app/build/outputs/apk/debug').glob('*.apk'))
+          assert apks, 'No debug APK generated'
+          for apk in apks:
+              with ZipFile(apk) as archive:
+                  architectures = {p.split('/')[1] for p in archive.namelist() if p.startswith('lib/') and p.endswith('.so')}
+                  assert architectures == {'arm64-v8a'}, (apk, architectures)
+                  print(apk, 'verified architecture:', architectures)
+          PY
       - name: Preserve debug APK (development build; may require Metro)
         uses: actions/upload-artifact@v4
         with:
-          name: rem-oracle-android-debug
+          name: rem-oracle-android-arm64-debug
           path: REM-ORACLE/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
