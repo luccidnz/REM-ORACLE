@@ -1,0 +1,98 @@
+name: REM ORACLE standalone ARM64 QA
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feature/ascension-native-qa']
+    paths: ['.github/workflows/android-standalone-qa.yml','scripts/prepare-native-qa.mjs']
+permissions:
+  contents: read
+jobs:
+  standalone-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Assemble exact source
+        run: bash scripts/prepare-source.sh
+      - name: Install dependencies
+        working-directory: REM-ORACLE
+        run: npm install --no-audit --no-fund
+      - name: Core regression and TypeScript
+        working-directory: REM-ORACLE
+        run: npm run core:test && npm run typecheck
+      - name: Isolate QA app identity and prepare Metro imports
+        run: node scripts/prepare-native-qa.mjs REM-ORACLE
+      - name: Generate isolated Android project
+        working-directory: REM-ORACLE
+        env:
+          CI: '1'
+        run: npx expo prebuild --platform android --no-install --clean
+      - name: Select generated debug signing for QA only
+        working-directory: REM-ORACLE/android
+        run: |
+          test -f app/debug.keystore
+          grep -Fq 'com.tohungatech.remoracle.qa' app/build.gradle
+          cat >> app/build.gradle <<'GRADLE'
+
+          // Release-mode bundle, temporary debug signing. Never a store release.
+          android {
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.debug
+                  }
+              }
+          }
+          GRADLE
+      - name: Compile bundled ARM64 QA APK
+        timeout-minutes: 52
+        working-directory: REM-ORACLE/android
+        env:
+          CI: '1'
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/android-qa"
+          timeout --kill-after=30s 50m bash ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --stacktrace --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/android-qa/gradle.log"
+      - name: Verify package, embedded bundle and signing
+        working-directory: REM-ORACLE/android
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          python3 - "$APK" <<'PY'
+          from zipfile import ZipFile
+          import sys
+          with ZipFile(sys.argv[1]) as apk:
+              architectures = {p.split('/')[1] for p in apk.namelist() if p.startswith('lib/') and p.endswith('.so')}
+              assert architectures == {'arm64-v8a'}, architectures
+              assert apk.getinfo('assets/index.android.bundle').file_size > 100000
+              print('Embedded JS bundle and ARM64 libraries verified')
+          PY
+          BUILD_TOOLS="$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" > "$GITHUB_WORKSPACE/android-qa/badging.txt"
+          grep -Fq "package: name='com.tohungatech.remoracle.qa'" "$GITHUB_WORKSPACE/android-qa/badging.txt"
+          ! grep -q '^application-debuggable' "$GITHUB_WORKSPACE/android-qa/badging.txt"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK" | tee "$GITHUB_WORKSPACE/android-qa/signing.txt"
+          grep -q 'CN=Android Debug' "$GITHUB_WORKSPACE/android-qa/signing.txt"
+          mkdir -p "$GITHUB_WORKSPACE/qa-apk"
+          cp "$APK" "$GITHUB_WORKSPACE/qa-apk/REM-ORACLE-QA-arm64.apk"
+          sha256sum "$GITHUB_WORKSPACE/qa-apk/REM-ORACLE-QA-arm64.apk" > "$GITHUB_WORKSPACE/android-qa/apk-sha256.txt"
+      - name: Preserve standalone QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-standalone-arm64-qa
+          path: qa-apk/*.apk
+          if-no-files-found: error
+      - name: Preserve native diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-standalone-qa-diagnostics
+          path: android-qa/
+          if-no-files-found: warn
