@@ -155,3 +155,8 @@ export const orbFragment = `
 export function threadLift(length: number, progress: number) {
   return 4 * progress * (1 - progress) * Math.min(length * 0.075, 0.42);
 }
+
+// Static overview batches retain the exact family shader and per-ID palette.
+const batchVaryings=`varying vec3 vBody; varying vec3 vRim; varying vec3 vAccent; varying vec4 vMeta;`;
+export const batchOrbVertex=orbVertex.replace('attribute float sheet;',`attribute float sheet; attribute vec3 aBody; attribute vec3 aRim; attribute vec3 aAccent; attribute vec4 aMeta; ${batchVaryings}`).replace('vUv = uv;','vBody=aBody; vRim=aRim; vAccent=aAccent; vMeta=aMeta; vUv = uv;');
+export const batchOrbFragment=orbFragment.replace('uniform vec3 uBody;',batchVaryings+'\n#define uBody vBody').replace('uniform vec3 uRim;','#define uRim vRim').replace('uniform vec3 uAccent;','#define uAccent vAccent').replace('uniform float uPhase;','#define uPhase vMeta.x').replace('uniform float uLucid;','#define uLucid vMeta.y').replace('uniform float uFamily;','#define uFamily vMeta.z').replace('uniform float uKept;','#define uKept vMeta.w');

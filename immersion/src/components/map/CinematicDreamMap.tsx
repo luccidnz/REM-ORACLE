@@ -11,6 +11,8 @@ import { CameraRig } from './CameraRig';
 import { DreamConnections } from './DreamConnections';
 import { DreamMapErrorBoundary } from './DreamMapErrorBoundary';
 import { DreamOrb } from './DreamOrb';
+import {bindDenseSculptures} from './DenseSculptures';
+import {denseUniversePlan} from '@/core/map/denseUniverse';
 import { NebulaDome } from './NebulaDome';
 import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
@@ -22,6 +24,7 @@ import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
+const DenseSculptures=bindDenseSculptures(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
@@ -64,6 +67,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [rendererRetry, setRendererRetry] = useState(0);
   const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
+  const sculpturePlan=useMemo(()=>denseUniversePlan(dreams,selectedDreamId,renderProfile.effectiveQuality),[dreams,selectedDreamId,renderProfile.effectiveQuality]);
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
 
   const clearAutoResume = useCallback(() => {
@@ -219,7 +223,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
-          {dreams.map((dream) => (
+          {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+i} dreams={batch} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
+          {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />

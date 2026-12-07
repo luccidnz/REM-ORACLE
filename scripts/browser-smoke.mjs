@@ -5,7 +5,6 @@ import {readFile,stat,mkdir} from 'node:fs/promises';
 import {resolve,extname,sep} from 'node:path';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
 const require=createRequire(process.env.PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
 const root=resolve('dist');
@@ -337,7 +336,7 @@ try{
  const fixture={...original.data,dreams:Array.from({length:50},(_,i)=>{
    const d=original.data.dreams[i%original.data.dreams.length];
    const day=new Date(Date.UTC(2026,0,1+i)).toISOString().slice(0,10);
-   return {...d,id:randomUUID(),title:'QA memory '+String(i+1).padStart(2,'0'),dreamDate:day,createdAt:day+'T12:00:00.000Z',updatedAt:day+'T12:00:00.000Z',position:{x:Math.cos(i*2.399963)*Math.sqrt(i+1),y:Math.sin(i*2.399963)*Math.sqrt(i+1),z:(i%7-3)*.6}};
+   return {...d,id:'a5ce0000-0000-4000-8000-'+String(i+1).padStart(12,'0'),title:'QA memory '+String(i+1).padStart(2,'0'),dreamDate:day,createdAt:day+'T12:00:00.000Z',updatedAt:day+'T12:00:00.000Z',position:{x:Math.cos(i*2.399963)*Math.sqrt(i+1),y:Math.sin(i*2.399963)*Math.sqrt(i+1),z:(i%7-3)*.6}};
  })};
  await importVault(Buffer.from(JSON.stringify(fixture)),'fifty-fictional-oracle.json','Vault restored');
  await label('Back').click();await text('Map').click();
@@ -367,6 +366,7 @@ try{
  assert.match(largeMetrics,/Last frame sample: 50 dreams/);
  assert.match(largeMetrics,/p95 [\d.]+ ms/);
  assert.match(largeMetrics,/Draw calls: [1-9]\d*/);
+ const calls=Number(/Draw calls: (\d+)/.exec(largeMetrics)?.[1]);assert.ok(calls<40,'dense overview should reduce previous 56 draw calls; actual '+calls);
  step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
  await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
  await text('Profile').click();await text('Settings & appearance').click();
