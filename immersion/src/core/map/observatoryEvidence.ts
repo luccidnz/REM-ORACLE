@@ -1,3 +1,4 @@
+import {dateValue,compareCalendarDays} from './riverOfTime.js';
 import {SYMBOL_RULES} from '../analysis/lexicons.js';
 type Entry={id:string;dreamDate:string;createdAt?:string;analysis:{symbols:readonly {canonical:string;label:string;evidence?:readonly string[]}[];themes:readonly {key:string;label:string}[]}};
 type Motif={key:string;label:string;kind:'symbol'|'theme';canonical:string;ids:Set<string>};
@@ -39,18 +40,20 @@ export function observatoryEvidence(dreams:readonly Entry[],includeRelationships
  return {total:distinct.length,motifs,relationships};
 }
 export function elapsedPosition(date:string,first:string,last:string){
- const a=Date.parse(first),b=Date.parse(last),t=Date.parse(date);
- if(![a,b,t].every(Number.isFinite))return null;
+ const a=dateValue(first),b=dateValue(last),t=dateValue(date);
+ if(a===null||b===null||t===null)return null;
  return b<=a?.5:Math.max(0,Math.min(1,(t-a)/(b-a)));
 }
 
 // One ordered evidence set drives both emotional chart and its accessible list.
 export function chronologicalEvidence<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],ids?:ReadonlySet<string>){
- return [...new Map(dreams.filter(d=>!ids||ids.has(d.id)).map(d=>[d.id,d])).values()].sort((a,b)=>a.dreamDate.localeCompare(b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id));
+ return [...new Map(dreams.filter(d=>!ids||ids.has(d.id)).map(d=>[d.id,d])).values()].sort((a,b)=>compareCalendarDays(a.dreamDate,b.dreamDate)||(a.createdAt??'').localeCompare(b.createdAt??'')||a.id.localeCompare(b.id));
 }
 export function intensityValue(value:number){return Number.isFinite(value)&&value>=0&&value<=1?Math.round(value*100):null;}
 
 export function relationshipLabel(pair:{dependency?:string;ruleLinked:boolean}){return pair.dependency==='shared'?'Shared rule dependency':pair.ruleLinked?'Direct rule dependency':'Observed co-occurrence';}
 
 // Relative to latest valid date in the already-entitled input, not today.
-export function emotionalWindow<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],days:number|null){const ordered=chronologicalEvidence(dreams);if(days===null)return ordered;const valid=ordered.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d.dreamDate)&&Number.isFinite(Date.parse(d.dreamDate))&&new Date(Date.parse(d.dreamDate)).toISOString().slice(0,10)===d.dreamDate);const end=Date.parse(valid.at(-1)?.dreamDate??'');if(!Number.isFinite(end)||!Number.isFinite(days)||days<1)return [];return valid.filter(d=>Date.parse(d.dreamDate)>=end-(Math.floor(days)-1)*86400000);}
+export function emotionalWindow<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],days:number|null){const ordered=chronologicalEvidence(dreams);if(days===null)return ordered;const valid=ordered.filter(d=>dateValue(d.dreamDate)!==null);const end=dateValue(valid.at(-1)?.dreamDate??'');if(end===null||!Number.isFinite(days)||days<1)return [];return valid.filter(d=>dateValue(d.dreamDate)!>=end-(Math.floor(days)-1)*86400000);}
+
+export function emotionalChartDates<T extends {date:string}>(entries:readonly T[]){const dated=entries.filter(e=>dateValue(e.date)!==null);return {first:dated[0]?.date??'',last:dated.at(-1)?.date??'',unknown:entries.length-dated.length};}

@@ -2,7 +2,7 @@ name: REM ORACLE Android debug acceptance
 on:
   workflow_dispatch:
   push:
-    branches: ['feature/ascension-optical-depth']
+    branches: ['feature/ascension-vault-integrity']
     paths: ['.github/workflows/android-debug.yml']
 permissions:
   contents: read
@@ -33,10 +33,21 @@ jobs:
           CI: '1'
         run: npx expo prebuild --platform android --no-install --clean
       - name: Compile Android debug APK
+        timeout-minutes: 32
         working-directory: REM-ORACLE/android
         env:
           CI: '1'
-        run: bash ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          mkdir -p "$GITHUB_WORKSPACE/android-qa"
+          timeout --kill-after=30s 30m bash ./gradlew :app:assembleDebug --no-daemon --stacktrace --console=plain 2>&1 | tee "$GITHUB_WORKSPACE/android-qa/gradle.log"
+      - name: Preserve native compilation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-android-diagnostics
+          path: android-qa/
+          if-no-files-found: warn
       - name: Preserve debug APK (development build; may require Metro)
         uses: actions/upload-artifact@v4
         with:
