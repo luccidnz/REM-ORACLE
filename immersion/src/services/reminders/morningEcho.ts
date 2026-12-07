@@ -45,7 +45,7 @@ export const saveEcho=(value:EchoPreferences)=>serial(async()=>{
 });
 export const echoSupported=true;
 Notifications.setNotificationHandler({handleNotification:async notification=>{
- const echo=isEchoId(notification.request.identifier)&&notification.request.content.data.kind==='morning-echo';
- const sound=echo&&notification.request.content.data.sound===true;
+ const echo=isEchoId(notification.request.identifier)&&notification.request.content.data?.kind==='morning-echo';
+ const sound=echo&&notification.request.content.data?.sound===true;
  return {shouldShowBanner:false,shouldShowList:echo,shouldPlaySound:sound,shouldSetBadge:false};
 }});

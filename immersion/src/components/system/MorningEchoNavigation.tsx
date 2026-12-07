@@ -14,7 +14,7 @@ export function MorningEchoNavigation(){
  useEffect(()=>{
   if(!response)return;
   const request=response.notification.request;
-  if(!shouldOpenEcho({ready:Boolean(root?.key),onboarded,pathname,identifier:request.identifier,kind:request.content.data.kind,defaultAction:response.actionIdentifier===Notifications.DEFAULT_ACTION_IDENTIFIER}))return;
+  if(!shouldOpenEcho({ready:Boolean(root?.key),onboarded,pathname,identifier:request.identifier,kind:request.content.data?.kind,defaultAction:response.actionIdentifier===Notifications.DEFAULT_ACTION_IDENTIFIER}))return;
   const event=request.identifier+':'+response.notification.date;
   if(handled.current===event)return;handled.current=event;
   if(pathname!=='/dream/new')router.push('/dream/new');
