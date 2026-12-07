@@ -110,9 +110,11 @@ try{
  const landscapeHeader=await region('map-header'),landscapeScene=await region('map-scene'),landscapeFooter=await region('map-footer');
  assert.ok(landscapeHeader.y+landscapeHeader.height<=landscapeScene.y+1,'landscape header overlaps scene');
  assert.ok(landscapeScene.width>=836,'landscape full-width scene');
+ assert.ok(landscapeScene.height>=100,'landscape scene retains usable height with selected dream');
  assert.ok(landscapeScene.y+landscapeScene.height<=landscapeFooter.y+1,'landscape footer overlaps scene');
  assert.ok(landscapeFooter.x+landscapeFooter.width<=841,'landscape footer clipped');
  await capture('layout-landscape');
+ step('Selected dream retains full-width, usable landscape viewport');
  await page.setViewportSize({width:412,height:840});
  await text('Quiet view').click();
  await label('Zoom in').click();

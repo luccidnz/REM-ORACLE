@@ -83,6 +83,7 @@ export default function DreamMapScreen() {
   const command=(kind:CameraCommand['kind'])=>setCameraCommand(previous=>({kind,sequence:(previous?.sequence??0)+1}));
   const {height,width,fontScale}=useWindowDimensions();
   const compactDock=width>=300&&fontScale<=1.2;
+  const compactLandscape=width>=600&&width>height&&height<560;
 
   const [studioOpen,setStudioOpen]=useState(false);
   useEffect(()=>{if(studio==='open'){setStudioOpen(true);router.setParams({studio:undefined});}},[studio]);
@@ -243,14 +244,16 @@ export default function DreamMapScreen() {
     <SafeAreaView style={styles.root} edges={['top','left','right']}>
       <View testID="map-header" style={styles.topPanel}>
       {quiet?<View style={styles.headerActions}><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><Text style={styles.atlasText}>Show map controls</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable></View>:<>
-        <View style={styles.header}>
+        <View style={compactLandscape?styles.landscapeHeaderRow:undefined}>
+        <View style={[styles.header,compactLandscape&&styles.landscapeHeader]}>
           <View style={styles.headerCopy}><Text style={styles.title}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
           <View style={styles.headerActions}>
             <Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={soundEnabled?colours.cyan:colours.textMuted}/></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Record a dream" onPress={()=>router.push('/dream/new')} style={styles.add}><WebSafeIcon name="add" size={30} color={colours.white}/></Pressable>
           </View>
         </View>
-        <View style={styles.modeTabs}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
+        <View style={[styles.modeTabs,compactLandscape&&styles.landscapeModes]}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
+        </View>
         {mode==='timeline'?<View style={styles.contextRow}><Text style={styles.contextText}>From today</Text>{WINDOWS.map(entry=><Pressable key={entry.label} accessibilityRole="button" accessibilityState={{selected:windowDays===entry.value}} onPress={()=>setWindowDays(entry.value)} style={[styles.window,windowDays===entry.value&&styles.windowActive]}><Text style={[styles.windowText,windowDays===entry.value&&styles.windowTextActive]}>{entry.label}</Text></Pressable>)}</View>:null}
         {mode==='constellations'?<><Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(true)} style={styles.contextButton}><Text style={styles.atlasText}>{formation?formation.label+' · '+sceneDreams.length+' dreams'+(secondaryMembers?' · overlapping':''):'Explore formations · '+(constellation?.groups.length??0)}</Text><WebSafeIcon name="chevron-forward" size={16} color={colours.cyan}/></Pressable>{!formation&&constellation?.groups.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{flexGrow:0}} contentContainerStyle={{gap:6,paddingBottom:2}}>{constellation.groups.map(g=><Pressable key={g.key} accessibilityRole="button" accessibilityLabel={'Focus formation '+g.label} onPress={()=>{setSelectedDream(null);setFocusedConstellation(g.key);setSecondaryMembers(false);}} style={[styles.formationChip,{borderColor:formationColour(g.key)}]}><Text style={styles.atlasText}>{g.label} · {g.ids.length}</Text></Pressable>)}</ScrollView>:null}</>:null}
       </>}
@@ -306,8 +309,8 @@ export default function DreamMapScreen() {
         {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
       {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>{setDiagnosticsOpen(false);setControlsExpanded(true);}} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
       </View>:null}
-      {!quiet?<View testID="map-footer" style={styles.bottomPanel}>
-        <ScrollView style={{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
+      {!quiet?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter]}>
+        <ScrollView style={compactLandscape?{maxHeight:86,flex:1,minWidth:0}:{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
         {!quiet&&selectedDream ? (
           <View testID="dream-focus" style={styles.focusCard}>
             <MoodSeal dreamId={selectedDream.id} size={36} />
@@ -333,7 +336,7 @@ export default function DreamMapScreen() {
             </View>
           </View> ) : null}
         </ScrollView>
-        <View style={[styles.dock,compactDock&&styles.compactDock]}>
+        <View style={[styles.dock,compactDock&&styles.compactDock,compactLandscape&&styles.landscapeDock]}>
           {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(sceneDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
           <Pressable accessibilityRole="button" accessibilityLabel="Universe Studio" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>{compactDock?'Studio':'Universe Studio'}</Text></Pressable>
         </View>
@@ -354,6 +357,7 @@ export default function DreamMapScreen() {
 }
 
 const styles = StyleSheet.create({
+  landscapeHeaderRow:{flexDirection:'row',alignItems:'center',gap:12},landscapeHeader:{flex:1,minWidth:0,paddingBottom:2},landscapeModes:{flex:1,minWidth:0},landscapeFooter:{flexDirection:'row',alignItems:'center',gap:8},landscapeDock:{flex:1,minWidth:0},
   root: { flex: 1, backgroundColor: colours.void },
   topPanel:{paddingHorizontal:10,paddingTop:2,paddingBottom:4,backgroundColor:'#0D1021'},modeTabs:{flexDirection:'row',gap:4},modeTab:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,paddingHorizontal:3},contextRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4,marginTop:4},contextText:{...typography.caption,color:colours.textMuted,flex:1},contextButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:8},sceneRow:{flex:1,minHeight:0,flexDirection:'row',backgroundColor:'#080B18'},scene:{flex:1,minWidth:0,position:'relative',overflow:'hidden'},cameraStrip:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:5,paddingHorizontal:6,paddingVertical:3,backgroundColor:'#0D1021'},cameraHint:{...typography.caption,color:colours.textMuted,flex:1,minWidth:80},cameraDock:{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:4},compactDock:{flexWrap:'nowrap'},formationChip:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:10,justifyContent:'center',backgroundColor:'#101729'},bottomPanel:{backgroundColor:'#0D1021',paddingHorizontal:8,paddingTop:4,paddingBottom:4},dock:{flexDirection:'row',flexWrap:'wrap',gap:3,justifyContent:'center'},dockButton:{flexGrow:1,flexBasis:60,minHeight:48,alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:2},dockText:{...typography.caption,fontSize:11,color:colours.text,textAlign:'center'},sheetBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'},sheet:{backgroundColor:'#15182A',padding:18,borderTopLeftRadius:22,borderTopRightRadius:22},
   quietHeader:{alignSelf:'flex-start',margin:18},cameraRail:{position:'absolute',right:12,gap:6},cameraButton:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#0B1025D9',alignItems:'center',justifyContent:'center'},cameraGlyph:{color:colours.text,fontSize:23,lineHeight:28},
