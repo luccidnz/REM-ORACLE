@@ -30,6 +30,8 @@ const wait=v=>text(v).waitFor({state:'visible',timeout:60000});
 async function launch(){
  context=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:412,height:840},isMobile:true,hasTouch:true,reducedMotion:'reduce',acceptDownloads:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  page=context.pages()[0]||await context.newPage();page.setDefaultTimeout(30000);
+ page.on('dialog',dialog=>{console.log('[vault upgrade] browser dialog: '+dialog.message());void dialog.accept();});
+ page.on('pageerror',error=>console.error('[vault upgrade] page error: '+error.message));
 }
 async function openApp(allowOnboarding){
  await page.goto(base,{waitUntil:'domcontentloaded'});
@@ -38,9 +40,19 @@ async function openApp(allowOnboarding){
  await wait('Dream Map');
  assert.equal(await page.evaluate(()=>crossOriginIsolated),true);
 }
-async function exportVault(){
+async function exportVault({enableTesterPro=false}={}){
+ await text('Journal').click();await wait('Dream Journal');
+ await wait('Upgrade sentinel ocean');await wait('Upgrade sentinel forest');
+ await wait('2 recorded dreams');
  await text('Profile').click();await text('Settings & appearance').click();
- const [download]=await Promise.all([page.waitForEvent('download'),text('Export JSON backup (audio excluded)').click()]);
+ if(enableTesterPro){
+  await text('Tester: Unlock Pro').click();
+  const ok=text('OK');if(await ok.isVisible())await ok.click();
+ }
+ const exportButton=text('Export JSON backup (audio excluded)');
+ await exportButton.waitFor({state:'visible',timeout:15000});
+ console.log('[vault upgrade] two journal entries verified; exporting vault');
+ const [download]=await Promise.all([page.waitForEvent('download',{timeout:30000}),exportButton.click()]);
  const data=JSON.parse(await readFile(await download.path(),'utf8'));assert.ok(Array.isArray(data.dreams));return data.dreams;
 }
 const identity=records=>records.map(d=>({id:d.id,title:d.title,content:d.content,dreamDate:d.dreamDate,createdAt:d.createdAt,updatedAt:d.updatedAt,isLucid:Boolean(d.isLucid),isFavourite:Boolean(d.isFavourite),isPinned:Boolean(d.isPinned),audioUri:d.audioUri??null})).sort((a,b)=>a.id.localeCompare(b.id));
@@ -58,7 +70,7 @@ try{
  await label('Locate dream on map').click();await wait('Dream Map');
  await create('Upgrade sentinel forest','Fictional dream: walked through a forest under silver moonlight.');
  await label('Locate dream on map').click();await wait('Dream Map');
- const before=identity(await exportVault());assert.equal(before.length,2);assert.equal(new Set(before.map(d=>d.id)).size,2);
+ const before=identity(await exportVault({enableTesterPro:true}));assert.equal(before.length,2);assert.equal(new Set(before.map(d=>d.id)).size,2);
  console.log('[vault upgrade] previous build exported two saved records');
  await context.close();context=null;
  // Establish persistence on the old version before changing any assets.
