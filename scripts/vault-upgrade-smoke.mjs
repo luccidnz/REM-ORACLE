@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
 const require=createRequire(process.env.PLAYWRIGHT_PACKAGE||import.meta.url);
 const {chromium}=require('playwright');
+assert.equal(process.argv.slice(2).length,2,'Two build directories required');
 const [previous,candidate]=process.argv.slice(2).map(p=>resolve(p));
 assert.ok(previous&&candidate&&previous!==candidate,'Provide two different hosted build directories');
 let root=previous;
@@ -54,15 +55,18 @@ async function inspect(){
 try{
  await launch();await openApp(true);
  await create('Upgrade sentinel ocean','Fictional dream: crossed a bridge over peaceful ocean water.');
- await text('Map').click();await wait('Dream Map');
+ await label('Locate dream on map').click();await wait('Dream Map');
  await create('Upgrade sentinel forest','Fictional dream: walked through a forest under silver moonlight.');
+ await label('Locate dream on map').click();await wait('Dream Map');
  const before=identity(await exportVault());assert.equal(before.length,2);assert.equal(new Set(before.map(d=>d.id)).size,2);
+ console.log('[vault upgrade] previous build exported two saved records');
  await context.close();context=null;
  root=candidate;
  // The diagnostic runs before any candidate SQLite startup.
  await launch();
  const first=await inspect();const second=await inspect();
  assert.deepEqual(second,first,'Diagnostic scans must not modify OPFS metadata');
+ console.log('[vault upgrade] metadata scans completed without changes');
  await openApp(false);
  const after=identity(await exportVault());assert.deepEqual(after,before,'Existing narratives and record identity must survive the version upgrade');
  await context.close();context=null;
