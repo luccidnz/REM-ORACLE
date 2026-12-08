@@ -61,14 +61,25 @@ try{
  const before=identity(await exportVault());assert.equal(before.length,2);assert.equal(new Set(before.map(d=>d.id)).size,2);
  console.log('[vault upgrade] previous build exported two saved records');
  await context.close();context=null;
+ // Establish persistence on the old version before changing any assets.
+ await launch();await openApp(false);
+ assert.deepEqual(identity(await exportVault()),before,'Previous release must survive its own browser restart');
+ await context.close();context=null;
+ console.log('[vault upgrade] previous build survived full restart');
  root=candidate;
  // The diagnostic runs before any candidate SQLite startup.
  await launch();
+ await page.goto(base+'/vault-guardian.html',{waitUntil:'domcontentloaded'});
+ // Synthetic legacy directory: never touch real tester data. Candidate startup must preserve it.
+ await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('.ahp-vault-guardian-synthetic',{create:true});const file=await dir.getFileHandle('preserve.txt',{create:true});const writer=await file.createWritable();await writer.write('fictional legacy recovery sentinel');await writer.close();});
  const first=await inspect();const second=await inspect();
+ assert.ok(first.some(e=>e.path==='/.ahp-vault-guardian-synthetic/preserve.txt'&&e.bytes>0),'Diagnostic must detect legacy sentinel');
  assert.deepEqual(second,first,'Diagnostic scans must not modify OPFS metadata');
  console.log('[vault upgrade] metadata scans completed without changes');
  await openApp(false);
  const after=identity(await exportVault());assert.deepEqual(after,before,'Existing narratives and record identity must survive the version upgrade');
+ const legacy=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('.ahp-vault-guardian-synthetic');return (await (await dir.getFileHandle('preserve.txt')).getFile()).text();});
+ assert.equal(legacy,'fictional legacy recovery sentinel','Candidate startup must preserve the legacy directory contents');
  await context.close();context=null;
  await launch();await openApp(false);assert.deepEqual(identity(await exportVault()),before,'Vault must survive another full browser restart');
  console.log('[vault upgrade] passed: same-origin upgrade + restart retained both fictional records');
