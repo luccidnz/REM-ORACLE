@@ -25,6 +25,7 @@ export default function InsightsScreen() {
   const largeText=fontScale>1.45;
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
+  const vaultError = useDreamStore((state) => state.error);
   const entitlements = useEntitlements();
   const historyDays = entitlements.limits['insights.historyDays'];
   const deepUnlocked = entitlements.limits['insights.deepPatterns'] === true;
@@ -78,7 +79,16 @@ export default function InsightsScreen() {
         <StatCard value={visibleConnections.length} label="Links" />
       </View>
 
-      {!deepUnlocked && dreams.length > visibleDreams.length ? (
+      {vaultError ? (
+        <View accessibilityRole="alert" style={styles.historyNotice}><WebSafeIcon name="warning-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Vault read unavailable</Text><Text style={styles.historyBody}>These counts cannot be verified. Do not clear your existing storage.</Text></View></View>
+      ) : null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Open complete dream journal" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}>
+        <WebSafeIcon name="albums-outline" size={20} color={colours.amber}/>
+        <View style={{flex:1}}><Text style={styles.historyTitle}>{vaultError?'Open journal to retry':`Complete journal · ${dreams.length} ${dreams.length===1?'dream':'dreams'}`}</Text><Text style={styles.historyBody}>The journal includes all saved dates, not only the Insights window.</Text></View>
+        <WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/>
+      </Pressable>
+
+      {!vaultError && !deepUnlocked && dreams.length > visibleDreams.length ? (
         <Pressable style={styles.historyNotice} onPress={() => router.push('/paywall')}>
           <WebSafeIcon name="time-outline" size={20} color={colours.amber} />
           <View style={{ flex: 1 }}><Text style={styles.historyTitle}>30-day insight window</Text><Text style={styles.historyBody}>{dreams.length - visibleDreams.length} older dreams remain in your vault. Pro reveals the full long-range arc.</Text></View>

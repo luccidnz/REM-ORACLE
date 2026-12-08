@@ -218,6 +218,25 @@ export default function NewDreamScreen() {
       setFormError(null);
       const dream = await createDream(parsed.data);
       savedRef.current = true;
+      // createDream can return after a failed hydrate. Never discard the recovery
+      // draft or announce success unless the reloaded vault contains this record.
+      const vault = useDreamStore.getState();
+      const verified = vault.dreams.find(record => record.id === dream.id);
+      if (vault.error || !verified || verified.title !== dream.title || verified.content !== dream.content || verified.dreamDate !== dream.dreamDate || verified.isLucid !== dream.isLucid) {
+        try {
+          await saveDraft(encodeRecoverableDraft({title,content,dreamDate,isLucid}));
+        } catch {
+          OracleAlert.alert('Recovery copy unavailable','The vault could not be verified and the recovery copy could not be written. Copy your dream text before closing this screen.');
+          setFormError('Save could not be verified. Copy your dream text before leaving. Do not submit it again.');
+          setAllowLeave(true);
+          return;
+        }
+        await restorePlaybackMode();
+        OracleAlert.alert('Dream save unverified','Your recovery draft has been retained. The journal could not confirm the saved entry. Do not submit it again until the vault has been checked.');
+        leaveRequested.current=true;
+        setAllowLeave(true);
+        return;
+      }
       // A failed recovery cleanup must not make a successful vault insert look failed.
       try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The dream is safe, but its recovery copy could not be cleared. Check your next draft before saving.');}
       await restorePlaybackMode();

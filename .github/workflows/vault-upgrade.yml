@@ -1,0 +1,50 @@
+name: Vault Guardian upgrade acceptance
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ['21b59afe69b169db2d2ae56ac79487da4bc55a7e', 'bd8142691ecc114d862eeeb0b08d41d9b2f1d51e']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build previous release
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/previous-rem" "${{ matrix.previous }}"
+          cd "$RUNNER_TEMP/previous-rem"
+          bash cloudflare-build.sh
+      - name: Audit baseline storage implementation (source only)
+        run: |
+          bash scripts/prepare-source.sh "$RUNNER_TEMP/vault-source-audit"
+          cd "$RUNNER_TEMP/vault-source-audit"
+          find src -type f | grep -Ei 'database|DreamStore|ReleaseWatcher|BackupService|migration|schema' || true
+          for f in src/db/database.ts src/db/database.web.ts src/stores/useDreamStore.ts src/components/system/ReleaseWatcher.tsx src/components/system/ReleaseWatcher.web.tsx; do
+            if [ -f "$f" ]; then
+              echo "::group::Storage implementation: $f"
+              grep -nEi -C 3 'openDatabase|databaseName|directory|deleteDatabase|DROP TABLE|DELETE FROM|user_version|migrat|hydrate|set\(|reload|clear\(|persist|storage|catch|replaceAll' "$f" || true
+              echo "::endgroup::"
+            fi
+          done
+      - name: Build exact candidate
+        run: |
+          bash cloudflare-build.sh
+          test -s dist/vault-guardian.html
+          test -s dist/vault-guardian.js
+      - name: Install browser test runner
+        run: |
+          npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Verify previous vault survives upgrade
+        run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/vault-upgrade-smoke.mjs "$RUNNER_TEMP/previous-rem/dist" "$GITHUB_WORKSPACE/dist"

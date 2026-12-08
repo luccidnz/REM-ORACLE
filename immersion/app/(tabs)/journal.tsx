@@ -27,6 +27,7 @@ const FILTERS: Array<{ key: JournalFilter; label: string; icon: keyof typeof Ion
 export default function JournalScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const hydrate = useDreamStore((state) => state.hydrate);
+  const vaultError = useDreamStore((state) => state.error);
   const [query, setQuery] = useState('');
   const params=useLocalSearchParams<{query?:string;filter?:string}>();
   const [filter, setFilter] = useState<JournalFilter>('all');
@@ -43,9 +44,11 @@ export default function JournalScreen() {
   return (
     <Screen scroll={false} contentStyle={styles.screen}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}><Text style={styles.title}>Dream Journal</Text><Text style={styles.subtitle}>{dreams.length} recorded {dreams.length === 1 ? 'dream' : 'dreams'}</Text></View>
-        <Pressable style={styles.add} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
+        <View style={{ flex: 1 }}><Text style={styles.title}>Dream Journal</Text><Text style={styles.subtitle}>{vaultError ? 'Vault could not be verified' : `${dreams.length} recorded ${dreams.length === 1 ? 'dream' : 'dreams'}`}</Text></View>
+        <Pressable style={[styles.add,vaultError&&{opacity:0.5}]} disabled={Boolean(vaultError)} accessibilityState={{disabled:Boolean(vaultError)}} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
       </View>
+
+      {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
 
       <View style={styles.searchShell}>
         <WebSafeIcon name="search-outline" size={20} color={colours.textFaint} />
@@ -84,7 +87,9 @@ export default function JournalScreen() {
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={hasFilters
+        ListEmptyComponent={vaultError
+          ? <EmptyState title="Vault unavailable" body="An unsuccessful read is not proof that your dreams are gone. Keep your existing storage intact." action="Retry safely" onAction={()=>{void hydrate();}} />
+          : hasFilters
           ? <EmptyState title="No matching dreams" body="Try another symbol, feeling, phrase, or journal filter." action="Clear filters" onAction={() => { setQuery(''); setFilter('all'); }} />
           : <EmptyState title="The journal is quiet" body="Start with the colour, face or place that stayed with you. Your first entry will light an orb on the Dream Map." action="Record a dream" onAction={() => router.push('/dream/new')} />}
         renderItem={({ item }) => {
