@@ -25,6 +25,18 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/previous-rem" "${{ matrix.previous }}"
           cd "$RUNNER_TEMP/previous-rem"
           bash cloudflare-build.sh
+      - name: Audit baseline storage implementation (source only)
+        run: |
+          bash scripts/prepare-source.sh "$RUNNER_TEMP/vault-source-audit"
+          cd "$RUNNER_TEMP/vault-source-audit"
+          find src -type f | grep -Ei 'database|DreamStore|ReleaseWatcher|BackupService|migration|schema' || true
+          for f in src/db/database.ts src/db/database.web.ts src/stores/useDreamStore.ts src/components/system/ReleaseWatcher.tsx src/components/system/ReleaseWatcher.web.tsx; do
+            if [ -f "$f" ]; then
+              echo "::group::Storage implementation: $f"
+              grep -nEi -C 3 'openDatabase|databaseName|directory|deleteDatabase|DROP TABLE|DELETE FROM|user_version|migrat|hydrate|set\(|reload|clear\(|persist|storage|catch|replaceAll' "$f" || true
+              echo "::endgroup::"
+            fi
+          done
       - name: Build exact candidate
         run: |
           bash cloudflare-build.sh
