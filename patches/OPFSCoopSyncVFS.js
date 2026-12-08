@@ -115,7 +115,7 @@ export class OPFSCoopSyncVFS extends FacadeVFS {
     const root = await this.options.getRoot();
     // @ts-ignore
     for await (const entry of root.values()) {
-      if (entry.kind === 'directory' && entry.name.startsWith('.ahp-')) {
+      if (entry.kind === 'directory' && entry.name.startsWith('.rem-oracle-tmp-')) {
         // A lock with the same name as the directory protects it from
         // being deleted.
         await navigator.locks.request(entry.name, { ifAvailable: true }, async lock => {
@@ -138,7 +138,9 @@ export class OPFSCoopSyncVFS extends FacadeVFS {
     }
 
     // Create our temporary directory.
-    const tmpDirName = `.ahp-${Math.random().toString(36).slice(2)}`;
+    // Preserve all legacy .ahp-* directories until their contents are verified.
+    // Only our explicitly versioned scratch directories may be garbage collected.
+    const tmpDirName = `.rem-oracle-tmp-${crypto.randomUUID()}`;
     this.releaser = await new Promise(resolve => {
       navigator.locks.request(tmpDirName, () => {
         return new Promise(release => {
