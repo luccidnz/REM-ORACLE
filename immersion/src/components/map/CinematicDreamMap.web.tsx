@@ -73,6 +73,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const resolution=useRef(initialResolution());
   const [appliedScale,setAppliedScale]=useState(1);
   useEffect(()=>{resolution.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
+  useEffect(()=>{resolution.current={...resolution.current,slow:0,fast:0};},[active,performanceScope]);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
     if(typeof document!=='undefined'&&document.hidden)return;
     onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
