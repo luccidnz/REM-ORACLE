@@ -62,7 +62,7 @@ async function create(title,content){
 async function inspect(){
  await page.goto(base+'/vault-guardian.html',{waitUntil:'domcontentloaded'});await text('Inspect local storage').click();
  await page.waitForFunction(()=>document.getElementById('result')?.textContent?.startsWith('{'));
- const report=JSON.parse(await page.locator('#result').textContent());assert.equal(report.origin,base);assert.equal(report.opfs.status,'enumerated');assert.equal(report.opfs.truncated,false);assert.deepEqual(report.opfs.errors,[]);return report.opfs.entries.sort((a,b)=>a.path.localeCompare(b.path));
+ const report=JSON.parse(await page.locator('#result').textContent());assert.equal(report.version,2);assert.equal(report.webStorage.status,'enumerated');assert.equal(report.webStorage.privateDraftPresent,true);assert.equal(report.webStorage.privateDraftCharacters,'FICTIONAL_DRAFT_SENTINEL'.length);assert.ok(!JSON.stringify(report).includes('FICTIONAL_DRAFT_SENTINEL'),'Report must never expose draft content');assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.private-draft.v1')),'FICTIONAL_DRAFT_SENTINEL','Diagnostic must leave recovery draft unchanged');assert.equal(report.origin,base);assert.equal(report.opfs.status,'enumerated');assert.equal(report.opfs.truncated,false);assert.deepEqual(report.opfs.errors,[]);return report.opfs.entries.sort((a,b)=>a.path.localeCompare(b.path));
 }
 try{
  await launch();await openApp(true);
@@ -84,7 +84,9 @@ try{
  await page.goto(base+'/vault-guardian.html',{waitUntil:'domcontentloaded'});
  // Synthetic legacy directory: never touch real tester data. Candidate startup must preserve it.
  await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('.ahp-vault-guardian-synthetic',{create:true});const file=await dir.getFileHandle('preserve.txt',{create:true});const writer=await file.createWritable();await writer.write('fictional legacy recovery sentinel');await writer.close();});
+ await page.evaluate(()=>localStorage.setItem('rem-oracle.private-draft.v1','FICTIONAL_DRAFT_SENTINEL'));
  const first=await inspect();const second=await inspect();
+ await page.evaluate(()=>localStorage.removeItem('rem-oracle.private-draft.v1'));
  assert.ok(first.some(e=>e.path==='/.ahp-vault-guardian-synthetic/preserve.txt'&&e.bytes>0),'Diagnostic must detect legacy sentinel');
  assert.deepEqual(second,first,'Diagnostic scans must not modify OPFS metadata');
  console.log('[vault upgrade] metadata scans completed without changes');
