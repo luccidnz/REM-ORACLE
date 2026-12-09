@@ -1,5 +1,5 @@
 import appConfig from '../../app.json';
-import { Image, Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View,useWindowDimensions, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import type { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { colours, radius, spacing, typography } from '@/theme/tokens';
 
 export default function ProfileScreen() {
   const dreams = useDreamStore((state) => state.dreams);
+  const vaultError = useDreamStore((state) => state.error);
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
   const {width,fontScale}=useWindowDimensions();
@@ -43,12 +44,25 @@ export default function ProfileScreen() {
         <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
       <View style={[styles.stats,stackStats&&{flexDirection:'column'}]}>
-        <StatCard value={dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
-        <StatCard value={`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
-        <StatCard value={symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
+        <StatCard value={vaultError?'—':dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
+        <StatCard value={vaultError?'—':`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
+        <StatCard value={vaultError?'—':symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
       </View>
 
-      <Text style={styles.statNote}>Whole local vault · symbol exploration follows your Insights access.</Text>
+      <Text style={styles.statNote}>{vaultError?'Vault counts are unavailable until the read succeeds.':'Whole local vault · symbol exploration follows your Insights access.'}</Text>
+      <GlassCard style={{marginTop:12}}>
+        <View style={styles.vaultHeading}>
+          <WebSafeIcon name="shield-checkmark-outline" size={24} color={vaultError?colours.amber:colours.violetBright}/>
+          <View style={{flex:1}}>
+            <Text style={styles.menuLabel}>Vault health</Text>
+            <Text style={styles.menuDetail}>{vaultError?'Read could not be verified':dreams.length?'Records available in this session':'No records currently visible'}</Text>
+          </View>
+        </View>
+        <Text style={styles.vaultNote}>{vaultError?'Keep your existing storage intact and retry from the Journal.': 'Local records are not a separate backup. Keep a copy outside this device or browser.'}</Text>
+        <MenuRow icon="albums-outline" label="Inspect dream journal" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}/>
+        {Platform.OS==='web'?<MenuRow icon="search-outline" label="Read-only storage diagnostics" detail="Inspect storage metadata without opening SQLite" onPress={()=>{window.open('/vault-guardian.html','_blank','noopener,noreferrer');}}/>:null}
+        <MenuRow icon="save-outline" label="Backup options" onPress={()=>router.push('/settings')} last/>
+      </GlassCard>
       {tier === 'free' ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/paywall')} style={styles.proPress}>
           <LinearGradient colors={['#392B39', '#221B2D', '#171522']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.proCard}>
@@ -92,6 +106,8 @@ function MenuRow({ icon, label, detail, onPress, last }: { icon: keyof typeof Io
 }
 
 const styles = StyleSheet.create({
+  vaultHeading:{flexDirection:'row',alignItems:'center',gap:12,padding:16},
+  vaultNote:{...typography.caption,color:colours.textMuted,paddingHorizontal:16,paddingBottom:10},
   chamber: { alignItems: 'center', overflow: 'hidden', borderRadius: radius.lg, borderWidth: 1, borderColor: colours.border, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14, marginTop: 12 },
   chamberArt: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
   brandBannerImage: { width: '100%', maxWidth: 318, height: 76 },
