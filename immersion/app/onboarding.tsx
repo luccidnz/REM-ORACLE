@@ -9,7 +9,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 
 const pages = [
   { title: 'Your dreams become a universe', body: 'Each dream takes shape as a unique sculpture. Follow the living threads between familiar faces, feelings and places; enter a dream through its portal.', accent: '#bba2fb', wash: '#25163e' },
-  { title: 'Private by design', body: 'Your words and the patterns they form stay in a vault on this device. The Local Oracle works offline, without an account or tracking.', accent: '#95e5ce', wash: '#0e3436' },
+  { title: 'Private by design', body: 'Your words and patterns stay in a vault on this device. Enable optional Vault Echo checkpoints in Settings and keep a free external JSON backup. Clearing browser or app storage can remove your dreams.', accent: '#95e5ce', wash: '#0e3436' },
   { title: 'Meaning without false certainty', body: 'Rediscover earlier dreams, compare recurring symbols and explore your own patterns. Their meaning is yours. A reflection is never a diagnosis or prediction.', accent: '#f3cf99', wash: '#40303e' },
 ] as const;
 
