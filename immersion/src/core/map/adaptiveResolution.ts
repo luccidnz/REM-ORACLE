@@ -11,3 +11,10 @@ export function adaptResolution(state:ResolutionState,approxFps:number):Resoluti
  return {...state,slow,fast};
 }
 export function scaledDpr(base:number,scale:number){return Math.min(base,Math.max(.65,base*scale));}
+
+// Native GL surfaces have platform-controlled pixel density. Reduce only
+// ambient effects, never the set of dream sculptures or their connections.
+export function nativeAtmosphereBudget(octaves:number,pulses:number,scale:number){
+ const factor=Math.max(.55,Math.min(1,Number.isFinite(scale)?scale:1));
+ return {octaves:Math.max(1,Math.min(octaves,Math.ceil(octaves*factor))),pulses:Math.max(0,Math.floor(pulses*factor))};
+}
