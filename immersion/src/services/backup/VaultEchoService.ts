@@ -38,6 +38,7 @@ function verifiedRecords(raw:string){
 }
 // All service calls must run under the repository's serialized operation lock.
 export const VaultEchoService={
+  noteReadFailure(){warning='Recovery checkpoint could not be refreshed because the vault read was not verified.';},
   async status(){
     try{
       if(!echoStorage.supported())return {enabled:false,available:false,checkpoint:null,warning:'Recovery checkpoints are unavailable on this platform.'};
