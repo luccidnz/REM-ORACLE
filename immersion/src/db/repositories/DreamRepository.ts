@@ -242,6 +242,39 @@ export const DreamRepository = {
     });
   },
 
+  // Accept only records already validated by the backup decoder. Existing IDs
+  // always win, including flags, narrative and locally attached voice notes.
+  async mergeMissing(records: DreamRecord[]): Promise<{added:number;skipped:number;total:number}> {
+    const db=await getReadyDatabase();
+    return serialOperation(db,async()=>{
+      const existing=await readDreams(db);
+      const seen=new Set(existing.map(d=>d.id));
+      const missing:DreamRecord[]=[];
+      for(const record of records){
+        if(seen.has(record.id))continue;
+        seen.add(record.id);
+        // Portable backups cannot restore device-bound audio references.
+        missing.push(refreshSavedReading({...record,audioUri:null}));
+      }
+      if(missing.length){
+        await db.withTransactionAsync(async()=>{
+          for(const dream of missing){
+            await db.runAsync(
+              `INSERT INTO dreams(id,title,content,dream_date,created_at,updated_at,is_lucid,audio_uri,analysis_json,position_x,position_y,position_z,cluster_id,is_pinned,is_favourite)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+              [dream.id,dream.title,dream.content,dream.dreamDate,dream.createdAt,dream.updatedAt,dream.isLucid?1:0,null,JSON.stringify(dream.analysis),dream.position.x,dream.position.y,dream.position.z,dream.clusterId,dream.isPinned?1:0,dream.isFavourite?1:0]
+            );
+          }
+          await writeGraph(db,await readDreams(db));
+        });
+      }
+      const confirmed=await readDreams(db);
+      const ids=new Set(confirmed.map(d=>d.id));
+      if(confirmed.length!==existing.length+missing.length||[...seen].some(id=>!ids.has(id)))throw new Error('Merged vault readback could not be confirmed');
+      return {added:missing.length,skipped:records.length-missing.length,total:confirmed.length};
+    });
+  },
+
   async replaceAll(records: DreamRecord[]): Promise<void> {
     const db = await getReadyDatabase();
     await serialOperation(db,async()=>{
