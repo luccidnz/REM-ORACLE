@@ -193,6 +193,13 @@ try{
  await waitText('Browser smoke river');
  await capture('journal');
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');
+ await label('Search the dream journal').fill('title:"browser smoke river"');
+ await waitText('Browser smoke river');
+ assert.equal(await text('Browser smoke ocean').count(),0,'exact title field scope');
+ await label('Search the dream journal').fill('title:qa-no-such-dream-293');
+ await waitText('No matching dreams');
+ await label('Clear search').click();await waitText('Browser smoke river');
+ step('Field-specific journal query and clearing verified');
  await text('Insights').click();
  await waitText('Organic Discoveries');
  await text('Archaeology').click();await waitText('Dream Archaeology');
@@ -203,6 +210,8 @@ try{
  step('Entitled motif search and clear verified');
  await label('Trace Water').click();
  await waitText('TRACE · WATER');
+ await page.getByText(/recorded dates/).first().waitFor({state:'visible'});
+ await waitText('Recorded recurrence only. Unrecorded nights and dreams outside this window are unknown.');
  await capture('motif-timeline');
  step('Journal search and insights');
  await page.reload({waitUntil:'domcontentloaded'});
