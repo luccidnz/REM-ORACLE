@@ -17,7 +17,6 @@ const features = [
   ['git-network-outline', 'Deeper pattern linking', 'Trace recurring motifs and archaeology comparisons across your full history.'],
   ['time-outline', 'Timeline travel', 'Explore your orbs through different windows of time.'],
   ['sparkles-outline', 'Three more atmospheres', 'Enter Aurora Temple, Black Mirror and Ember Gate.'],
-  ['shield-checkmark-outline', 'Portable vault', 'Export a local JSON backup of your dreams and analysis.'],
   ['mic-outline', 'Unlimited voice notes', 'Keep a private recording with each dream on this device.'],
 ] as const;
 
@@ -75,6 +74,7 @@ export default function PaywallScreen() {
           ))}
         </GlassCard>
 
+        <Text style={styles.terms}>Basic JSON dream backups are free for everyone. Pro expands your exploration, not ownership of your dreams.</Text>
         <View style={styles.plans}>
           <PlanCard selected={selected === 'yearly'} title="Yearly" onPress={() => setSelected('yearly')} />
           <PlanCard selected={selected === 'monthly'} title="Monthly" onPress={() => setSelected('monthly')} />

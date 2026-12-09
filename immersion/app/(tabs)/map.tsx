@@ -53,6 +53,7 @@ const WINDOWS = [
 
 export default function DreamMapScreen() {
   const dreams = useDreamStore((state) => state.dreams);
+  const vaultError=useDreamStore((state)=>state.error);
   const connections = useDreamStore((state) => state.connections);
   const selectedDreamId = useDreamStore((state) => state.selectedDreamId);
   const setSelectedDream = useDreamStore((state) => state.setSelectedDream);
@@ -204,9 +205,9 @@ export default function DreamMapScreen() {
   }, [player,universe.value.volume,soundEnabled]);
 
   useFocusEffect(useCallback(() => {
-    try {if (universe.ready && soundEnabled && sceneActive && !portalId) startAmbience();}catch{/* autoplay can be restricted by the browser */}
+    try {if (universe.ready && soundEnabled && sceneActive && !portalId && !vaultError) startAmbience();}catch{/* autoplay can be restricted by the browser */}
     return pauseAmbience;
-  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape]));
+  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape,vaultError]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);
@@ -240,6 +241,20 @@ export default function DreamMapScreen() {
     finally{soundBusyRef.current=false;setSoundBusy(false);}
   };
 
+  if(vaultError)return <SafeAreaView style={styles.root} edges={['top','left','right']}>
+    <ScrollView contentContainerStyle={styles.emptyWrap}>
+      <View accessibilityRole="alert" style={styles.emptyCard}>
+        <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.emptyArt}/>
+        <LinearGradient colors={['rgba(8,9,24,.75)','#0C0D20']} style={StyleSheet.absoluteFill}/>
+        <View style={styles.emptyContent}>
+          <WebSafeIcon name="shield-checkmark-outline" size={32} color={colours.amber}/>
+          <Text style={styles.emptyTitle}>Dream universe unavailable</Text>
+          <Text style={styles.emptyBody}>We couldn't verify the local vault. This is not evidence of an empty universe. Keep your existing storage intact.</Text>
+          <Pressable accessibilityRole="button" style={styles.emptyAction} onPress={()=>router.push('/(tabs)/journal')}><Text style={styles.emptyActionText}>Open journal to retry</Text></Pressable>
+        </View>
+      </View>
+    </ScrollView>
+  </SafeAreaView>;
   return (
     <SafeAreaView style={styles.root} edges={['top','left','right']}>
       <View testID="map-header" style={styles.topPanel}>

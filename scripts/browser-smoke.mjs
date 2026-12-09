@@ -308,11 +308,11 @@ try{
  assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
  const identities=dreams=>dreams.map(d=>[d.id,d.title,d.content,d.dreamDate,Boolean(d.isLucid),Boolean(d.isPinned),Boolean(d.isFavourite)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
  const originalIdentity=identities(original.data.dreams);
- const importVault=async(bytes,name,expected)=>{
+ const importVault=async(bytes,name,expected,merge=false)=>{
    const initial=dialogMessages.length;
    const chooser=page.waitForEvent('filechooser',{timeout:20000});
-   await text('Import & rebuild from backup').click();
-   const choose=text('Choose backup');
+   await text(merge?'Recover missing dreams from backup':'Import & rebuild from backup').click();
+   const choose=text(merge?'Choose recovery backup':'Choose backup');
    if(await choose.isVisible())await choose.click();
    await (await chooser).setFiles({name,mimeType:'application/json',buffer:Buffer.from(bytes)});
    let found=false;
@@ -331,10 +331,56 @@ try{
  await label('Go back').click();await waitText('Dream Map');
  await text('Profile').click();await text('Settings & appearance').click();
  const withSentinel=await exportVault();assert.equal(withSentinel.data.dreams.length,13);
+ const recoveryFixture={...original.data,dreams:[
+   {...original.data.dreams[0],title:'QA conflicting backup title'},
+   {...withSentinel.data.dreams.find(d=>d.title==='Backup replacement sentinel'),id:'a5ce0000-0000-4000-8000-000000009999',title:'QA recovered memory'}
+ ]};
+ const recoveryBytes=Buffer.from(JSON.stringify(recoveryFixture));
+ await importVault(recoveryBytes,'merge-recovery-oracle.json','Recovery complete',true);
+ const merged=await exportVault();
+ assert.equal(merged.data.dreams.length,14);
+ assert.deepEqual(identities(merged.data.dreams.filter(d=>d.id!=='a5ce0000-0000-4000-8000-000000009999')),identities(withSentinel.data.dreams),'merge must preserve every existing narrative and flag');
+ assert.equal(merged.data.dreams.find(d=>d.id==='a5ce0000-0000-4000-8000-000000009999').title,'QA recovered memory');
+ await importVault(recoveryBytes,'repeat-recovery-oracle.json','Recovery complete',true);
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(merged.data.dreams),'repeat recovery must be idempotent');
+ await importVault(Buffer.from('{"invalid":'),'malformed-recovery-oracle.json','Recovery failed',true);
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(merged.data.dreams),'invalid recovery must preserve the vault');
+ step('Non-destructive backup merge, conflict preservation, repeated recovery and malformed rejection verified');
  await importVault(original.bytes,'original-oracle.json','Vault restored');
  const restored=await exportVault();
  assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
  step('Real JSON export, replacement and restore verified');
+ // Opt-in checkpoints are exercised only with this disposable fictional vault.
+ const echoKey='rem-oracle.vault-echo.v1';
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'no hidden checkpoint before consent');
+ await text('Enable Vault Echo').click();
+ const enableEcho=text('Enable checkpoints');if(await enableEcho.isVisible())await enableEcho.click();
+ await dismiss();
+ await text('Disable Vault Echo').waitFor({timeout:15000});
+ const originalEcho=await page.evaluate(key=>localStorage.getItem(key),echoKey);
+ assert.ok(originalEcho,'checkpoint created after explicit consent');
+ const echoDreams=raw=>JSON.parse(JSON.parse(JSON.parse(raw).checkpoint).payload).dreams;
+ assert.deepEqual(identities(echoDreams(originalEcho)),originalIdentity);
+ // A deliberate replacement must remove omitted records from the checkpoint.
+ const subset={...original.data,dreams:original.data.dreams.slice(1)};
+ await importVault(Buffer.from(JSON.stringify(subset)),'echo-privacy-subset.json','Vault restored');
+ const subsetEcho=await page.evaluate(key=>localStorage.getItem(key),echoKey);
+ assert.deepEqual(identities(echoDreams(subsetEcho)),identities(subset.dreams),'intentional removal must not leave an older local checkpoint');
+ // Inject the previous fictional checkpoint to simulate a surviving second
+ // storage medium after unexpected database loss; never do this in production.
+ await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:echoKey,raw:originalEcho});
+ await text('Refresh checkpoint status').click();
+ await text('Recover missing dreams from Vault Echo').click();
+ const recoverEcho=text('Recover checkpoint');if(await recoverEcho.isVisible())await recoverEcho.click();
+ await waitText('Checkpoint recovery complete').catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Checkpoint recovery complete')));});
+ await dismiss();
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'explicit checkpoint recovery restores missing record only');
+ await text('Disable Vault Echo').click();
+ const disableEcho=text('Disable and erase checkpoint');if(await disableEcho.isVisible())await disableEcho.click();
+ await dismiss();await text('Enable Vault Echo').waitFor({timeout:15000});
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'disable removes the local checkpoint and consent');
+ step('Vault Echo consent, verified checkpoint, privacy invalidation, explicit recovery and disable verified');
+
  // Larger fictional fixture derived from the actual exported format rather than
  // bypassing the import service, vault storage or entitlement rules.
  const fixture={...original.data,dreams:Array.from({length:50},(_,i)=>{
@@ -396,6 +442,9 @@ try{
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
  await text('Tester: Return to Free').click();await dismiss();
+ await waitText('Browser storage protection');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Free backup must preserve the original fictional vault');
+ step('Free JSON backup export verified');
  await label('Back').click();await text('Insights').click();await text('Resonance').click();
  await waitText('Reveal relationships between patterns');
  assert.equal(await text('Resonance field').count(),0,'free tier cannot render the Pro graph');

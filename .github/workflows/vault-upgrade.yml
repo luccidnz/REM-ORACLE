@@ -37,6 +37,14 @@ jobs:
               echo "::endgroup::"
             fi
           done
+      - name: Inspect assembled backup service contracts (source only)
+        run: |
+          for f in "$RUNNER_TEMP"/vault-source-audit/src/services/backup/*.ts; do
+            if [ -f "$f" ]; then
+              printf '\n--- %s ---\n' "$f"
+              cat "$f"
+            fi
+          done
       - name: Build exact candidate
         run: |
           bash cloudflare-build.sh

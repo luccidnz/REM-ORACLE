@@ -1,7 +1,7 @@
 import appConfig from '../app.json';
 import {clearDraft} from '@/services/draft/draftStorage';
-import {useRef,useState} from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {useEffect,useRef,useState} from 'react';
+import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
 import { MAP_THEMES } from '@/components/map/theme';
+import { DreamRepository } from '@/db/repositories/DreamRepository';
 import { BackupService } from '@/services/backup/BackupService';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
 import { TESTER_TOOLS_ENABLED } from '@/config/runtimeProfile';
@@ -25,9 +26,19 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 export default function SettingsScreen() {
   const settings = useSettingsStore();
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
+  useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>undefined);return()=>{active=false;};},[]);
+  const refreshEchoStatus=async()=>{try{setEchoStatus(await DreamRepository.echoStatus());}catch{setEchoStatus(null);}};
   const vaultLock=useRef(false);
-  const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{vaultLock.current=false;setVaultBusy(false);}};
-  const dreams = useDreamStore((state) => state.dreams);
+  const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{await refreshEchoStatus();vaultLock.current=false;setVaultBusy(false);}};
+  const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
+  const [protecting,setProtecting]=useState(false);
+  useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
+  const protectStorage=async()=>{if(protecting||Platform.OS!=='web')return;setProtecting(true);try{if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');return;}await navigator.storage.persist();setProtection(await navigator.storage.persisted()?'granted':'unprotected');}catch{setProtection('unavailable');}finally{setProtecting(false);}};
+  const vaultError=useDreamStore((state)=>state.error);
+  const vaultReading=useDreamStore((state)=>state.loading||state.saving);
+  const mutationBlocked=Boolean(vaultError)||vaultReading;
+  const mayMutateVault=()=>{const state=useDreamStore.getState();if(state.error||state.loading||state.saving){OracleAlert.alert('Vault busy or unavailable','Wait for a verified journal read before changing the vault.');return false;}return true;};
   const hydrateDreams = useDreamStore((state) => state.hydrate);
   const clearVault = useDreamStore((state) => state.clearVault);
   const update = useSettingsStore((state) => state.update);
@@ -43,22 +54,75 @@ export default function SettingsScreen() {
   };
 
   const exportBackup = async () => {
-    if (settings.tier !== 'pro') {
-      router.push('/paywall');
-      return;
-    }
     try {
-      await runVaultAction(()=>BackupService.exportDreams(dreams).then(()=>undefined));
+      await runVaultAction(async()=>{
+        const records=await DreamRepository.list();
+        if(!records.length){OracleAlert.alert('No records available to export','The vault read returned zero dreams. If you expected records, stop and use the read-only storage diagnostic.');return;}
+        await BackupService.exportDreams(records);
+      });
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
     }
   };
 
-  const importBackup = () => {
+  // The store may report hydration errors without rejecting its promise.
+  const verifyVaultCount=async(expected:number)=>{
+    await hydrateDreams();
+    const state=useDreamStore.getState();
+    if(state.error||state.dreams.length!==expected){
+      OracleAlert.alert('Vault readback unverified','The operation finished, but the journal could not confirm the expected records. Keep your original backup and use Vault Guardian before retrying.');
+      return false;
+    }
+    return true;
+  };
+  const changeEcho=(forceDisable=false)=>{
     if(vaultLock.current)return;
+    const enabled=forceDisable||echoStatus?.enabled===true;
+    OracleAlert.alert(enabled?'Disable Vault Echo?':'Enable Vault Echo?',enabled?'The local recovery checkpoint will be erased. Your journal and external backup files will not be changed.':'Keep one additional, private text checkpoint on this device. It is not encrypted separately, excludes voice recordings, and can be lost if browser data or the device is erased. It is updated after verified journal changes and never restored automatically.',[
+      {text:'Cancel',style:'cancel'},
+      {text:enabled?'Disable and erase checkpoint':'Enable checkpoints',onPress:()=>{void runVaultAction(async()=>{
+        try{
+          if(enabled)await DreamRepository.disableEcho();
+          else{if(!mayMutateVault())return;await DreamRepository.enableEcho();}
+        }catch{OracleAlert.alert('Vault Echo unavailable','Checkpoint settings could not be verified. Keep a separate external backup.');}
+      });}},
+    ]);
+  };
+  const recoverCheckpoint=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    OracleAlert.alert('Recover from Vault Echo?', 'Restore missing dream IDs from your local checkpoint. Existing records stay intact. Voice recordings are not included.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Recover checkpoint',onPress:()=>{void runVaultAction(async()=>{
+        try{
+          const result=await DreamRepository.recoverEcho(mayMutateVault);
+          if(!result){OracleAlert.alert('No checkpoint available','There is no verified local recovery checkpoint.');return;}
+          if(!await verifyVaultCount(result.total))return;
+          OracleAlert.alert('Checkpoint recovery complete',result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+        }catch{OracleAlert.alert('Checkpoint recovery failed','The checkpoint could not be verified or restored. Keep your storage intact.');}
+      });}},
+    ]);
+  };
+  const recoverMissingDreams=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    OracleAlert.alert('Recover missing dreams?', 'Choose a REM ORACLE JSON backup. Only missing dream IDs will be restored. Current dreams, favourites, pins and local voice notes stay intact. Map positions may be recalculated. Imported voice recordings are not included.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Choose recovery backup',onPress:()=>{
+        void runVaultAction(async()=>{
+          try{
+            const result=await BackupService.pickAndMerge(mayMutateVault);
+            if(result===null)return;
+            if(!await verifyVaultCount(result.total))return;
+            OracleAlert.alert('Recovery complete',result.added===0?'No missing dreams found. Your current vault was preserved.':result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+          }catch(error){OracleAlert.alert('Recovery failed',error instanceof Error?error.message:'Unable to verify the selected backup.');}
+        });
+      }},
+    ]);
+  };
+  const importBackup = () => {
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert(
       'Replace the current vault?',
-      'Importing a backup replaces every dream currently stored on this device. Voice recordings are not contained in JSON backups.',
+      'Importing a backup replaces every dream currently stored on this device. Export a separate copy first if you need to keep these dreams. Voice recordings are not contained in JSON backups.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -66,9 +130,10 @@ export default function SettingsScreen() {
           onPress: () => {
             void runVaultAction(async () => {
               try {
-                const count = await BackupService.pickAndImport();
+                if(!mayMutateVault())return;
+                const count = await BackupService.pickAndImport(mayMutateVault);
                 if (count === null) return;
-                await hydrateDreams();
+                if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Vault restored', `${count} ${count === 1 ? 'dream' : 'dreams'} imported and the Dream Map rebuilt.`);
               } catch (error) {
                 OracleAlert.alert('Import failed', error instanceof Error ? error.message : 'The selected file is not a valid REM ORACLE backup.');
@@ -81,7 +146,7 @@ export default function SettingsScreen() {
   };
 
   const confirmClear = () => {
-    if(vaultLock.current)return;
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert('Erase the entire dream vault?', 'Every dream, connection, analysis, attached voice note and unfinished recovery draft on this device will be permanently deleted.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -90,8 +155,10 @@ export default function SettingsScreen() {
         onPress: () => {
           void runVaultAction(async () => {
             try {
+              if(!mayMutateVault())return;
               await clearDraft();
               await clearVault();
+              if(!await verifyVaultCount(0))return;
               OracleAlert.alert('Vault erased', 'The local dream vault has been cleared.');
             } catch (error) {
               OracleAlert.alert('Erase failed', error instanceof Error ? error.message : 'The local vault could not be erased.');
@@ -103,7 +170,7 @@ export default function SettingsScreen() {
   };
 
   const seedDemoUniverse = () => {
-    if(vaultLock.current)return;
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert(
       'Seed demo universe?',
       'This tester action replaces the current vault with the 12 fictional REM ORACLE demo dreams.',
@@ -114,9 +181,10 @@ export default function SettingsScreen() {
           onPress: () => {
             void runVaultAction(async () => {
               try {
+                if(!mayMutateVault())return;
                 const demo = require('../demo/rem-oracle-demo-universe.json');
-                const count = await BackupService.importJson(JSON.stringify(demo));
-                await hydrateDreams();
+                const count = await BackupService.importJson(JSON.stringify(demo),mayMutateVault);
+                if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Demo universe ready', `${count} test dreams loaded and the Dream Map rebuilt.`);
               } catch (error) {
                 OracleAlert.alert('Demo seed failed', error instanceof Error ? error.message : 'The bundled demo universe could not be loaded.');
@@ -210,10 +278,28 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Local-first vault</Text><Text style={styles.rowBody}>Dreams, analysis, map positions, and settings stay in the app database on this device.</Text></View>
         </View>
         <View style={styles.backupActions}>
-          <OracleButton label={settings.tier === 'pro' ? 'Export JSON backup (audio excluded)' : 'Unlock Pro backup export'} onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
-          <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy} secondary />
+          <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
+          <View style={styles.protectionCard}>
+            <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{!echoStatus?'Checking checkpoint status…':!echoStatus.available?'Checkpoint status unavailable':!echoStatus.enabled?'Off · optional additional text checkpoint':echoStatus.checkpoint?echoStatus.checkpoint.recordCount+' dreams · '+new Date(echoStatus.checkpoint.capturedAt).toLocaleString():'Enabled · no verified checkpoint yet'}</Text>
+            {echoStatus?.warning?<Text style={styles.backupNote}>{echoStatus.warning}</Text>:null}
+            {echoStatus?.available?<OracleButton label={echoStatus.enabled?'Disable Vault Echo':'Enable Vault Echo'} secondary disabled={vaultBusy||(!echoStatus.enabled&&mutationBlocked)} onPress={()=>changeEcho()}/>:null}
+            {echoStatus&&!echoStatus.available?<OracleButton label="Erase checkpoint and disable" secondary disabled={vaultBusy} onPress={()=>changeEcho(true)}/>:null}
+            {echoStatus?.checkpoint?<OracleButton label="Recover missing dreams from Vault Echo" secondary disabled={vaultBusy||mutationBlocked} onPress={recoverCheckpoint}/>:null}
+            <OracleButton label="Refresh checkpoint status" secondary disabled={vaultBusy} onPress={()=>{void refreshEchoStatus();}}/>
+            <Text style={styles.backupNote}>One optional local checkpoint, up to 1 million characters including metadata. No separate encryption or cloud upload. Export a private external backup for device loss or browser clearing.</Text>
+          </View>
+          <OracleButton label="Recover missing dreams from backup" onPress={recoverMissingDreams} disabled={vaultBusy||mutationBlocked} secondary/>
+          <Text style={styles.backupNote}>Recommended: recover missing dreams without overwriting your current records. Replacement is a separate destructive action.</Text>
+          <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||mutationBlocked} secondary />
+          {vaultError?<Text accessibilityRole="alert" style={[styles.backupNote,{color:colours.amber}]}>Vault read unavailable. Replacement, demo seeding and erasing are locked until a successful read. Keep your original storage intact.</Text>:null}
           {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
-          <Text style={styles.backupNote}>Backups contain dream text, local analysis, map positions, and metadata. Device-bound voice recordings are intentionally excluded.</Text>
+          <Text style={styles.backupNote}>Free for every dreamer. Backups contain private dream text, local analysis, map positions and metadata. Voice recordings are excluded. Store a copy outside this browser or device in a private location.</Text>
+          {Platform.OS==='web'?<View style={styles.protectionCard}>
+            <Text style={styles.rowTitle}>Browser storage protection</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{protection==='granted'?'Granted — reduces automatic browser eviction, but does not prevent manual deletion or device loss.':protection==='unprotected'?'Not granted — this browser may evict local storage. Request protection and keep an external backup.':protection==='checking'?'Checking browser protection…':'Protection status is unavailable. Keep an external backup.'}</Text>
+            {protection==='unprotected'?<OracleButton label="Request storage protection" secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
+          </View>:null}
         </View>
       </GlassCard>
 
@@ -223,7 +309,7 @@ export default function SettingsScreen() {
           <GlassCard strong>
             <View style={styles.testerWrap}>
               <Text style={styles.testerBody}>Only available in development/internal tester builds. These controls are not a real subscription flow.</Text>
-              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} disabled={vaultBusy} secondary />
+              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} disabled={vaultBusy||mutationBlocked} secondary />
               <OracleButton label="Tester: Unlock Pro" onPress={() => { void setTesterTier('pro'); }} secondary />
               <OracleButton label="Tester: Return to Free" onPress={() => { void setTesterTier('free'); }} secondary />
             </View>
@@ -237,7 +323,7 @@ export default function SettingsScreen() {
       </GlassCard>
 
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
-      <Pressable style={styles.dangerButton} disabled={vaultBusy} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
+      <Pressable style={styles.dangerButton} accessibilityRole="button" accessibilityState={{disabled:vaultBusy||mutationBlocked}} disabled={vaultBusy||mutationBlocked} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
       <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
     </Screen>
@@ -280,6 +366,7 @@ const styles = StyleSheet.create({
   themeTitle: { ...typography.bodyStrong, color: colours.text },
   themeBody: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
   infoRow: { flexDirection: 'row', gap: 13, padding: 18 },
+  protectionCard:{borderTopWidth:1,borderColor:colours.border,paddingTop:12,gap:8},
   backupActions: { padding: 16, paddingTop: 0, gap: 9 },
   backupNote: { ...typography.caption, color: colours.textMuted, lineHeight: 18, marginTop: 4 },
   testerWrap: { padding: 16, gap: 10 },
