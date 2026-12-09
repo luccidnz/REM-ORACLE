@@ -28,6 +28,16 @@ export function wakingImpression(text:string){
  return undefined;
 }
 
+// An explicitly narrated expectation and contrast is a useful reflection
+// anchor, not evidence that the dream predicts or reveals anything.
+export function expectationContrast(text:string){
+ for(const part of text.replace(/[’]/g,"'").split(/[.!?;]+/)){
+  const match=part.match(/\bI\s+(?:expected|thought|assumed|believed)\s+([^,]{3,110}?),?\s+but\s+([^,]{3,110})/i);
+  if(match?.[1]&&match[2])return {expected:match[1].trim(),contrast:match[2].trim()};
+ }
+ return null;
+}
+
 function evidenceName(symbol: DreamSymbol): string {
   return symbol.evidence[0] ?? symbol.label.toLowerCase();
 }
@@ -71,7 +81,7 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
   const gap = recallGap.test(text);
   const woke = waking.test(text);
   const residual = wakingImpression(text);
-  const moved = woke && embodied.test(text) && /\b(?:I|my)\b/i.test(text);
+  const moved = woke && embodied.test(text);
   const lowRecall = gap && symbols.length === 0 && !actions.test(text);
   const parts = text.split(/[.!?;,]+\s*|\s+(?:but|and then|and (?=(?:I|she|he|it|they|we)\b)|then(?= I\b))\s*/i)
     .map(s => s.trim().replace(/^(?:but |then )?(?:I (?:do )?remember (?:that |thinking that )?)/i, ''))
@@ -122,6 +132,11 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       const phrase=quote(agency[0],12);
       reflection.push(`Your account includes ${phrase}, which gives you a specific moment to revisit through the lens of choice or limitation. Was that how it felt in the dream?`);
       prompts.push(`What options seemed available to you in the moment you describe as ${phrase}?`);
+    }
+    const contrast=expectationContrast(text);
+    if(contrast){
+      reflection.push(`You describe an expectation, ${quote(contrast.expected,12)}, and a contrast, ${quote(contrast.contrast,12)}. That difference is worth exploring in your own terms, without assuming it has a universal meaning.`);
+      prompts.push(`What changed between ${quote(contrast.expected,8)} and ${quote(contrast.contrast,8)}?`);
     }
     const main = symbols[0];
     if (main) {
