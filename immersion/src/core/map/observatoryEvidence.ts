@@ -57,3 +57,12 @@ export function relationshipLabel(pair:{dependency?:string;ruleLinked:boolean}){
 export function emotionalWindow<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],days:number|null){const ordered=chronologicalEvidence(dreams);if(days===null)return ordered;const valid=ordered.filter(d=>dateValue(d.dreamDate)!==null);const end=dateValue(valid.at(-1)?.dreamDate??'');if(end===null||!Number.isFinite(days)||days<1)return [];return valid.filter(d=>dateValue(d.dreamDate)!>=end-(Math.floor(days)-1)*86400000);}
 
 export function emotionalChartDates<T extends {date:string}>(entries:readonly T[]){const dated=entries.filter(e=>dateValue(e.date)!==null);return {first:dated[0]?.date??'',last:dated.at(-1)?.date??'',unknown:entries.length-dated.length};}
+
+// Describe observed recurrence within the supplied (already entitled) records.
+// Same-day entries count individually, but gaps use distinct valid dates.
+export function motifRecurrence<T extends {id:string;dreamDate:string;createdAt?:string}>(dreams:readonly T[],ids:ReadonlySet<string>){
+ const entries=chronologicalEvidence(dreams,ids);
+ const dates=[...new Set(entries.map(d=>d.dreamDate).filter(d=>dateValue(d)!==null))];
+ const gaps=dates.slice(1).map((d,i)=>(dateValue(d)!-dateValue(dates[i]!)!)/86400000);
+ return {count:entries.length,datedCount:entries.filter(d=>dateValue(d.dreamDate)!==null).length,distinctDates:dates.length,first:dates[0]??null,last:dates.at(-1)??null,longestGap:gaps.length?Math.max(...gaps):null,latestGap:gaps.at(-1)??null};
+}
