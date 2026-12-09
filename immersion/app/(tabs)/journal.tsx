@@ -12,7 +12,7 @@ import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
-import { rediscoverDream } from '@/core/map/atlasDiscovery';
+import { rediscoverCycle } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
 import { colours, radius, shadows, typography } from '@/theme/tokens';
@@ -37,6 +37,7 @@ export default function JournalScreen() {
   useEffect(()=>{if(typeof params.query==='string'&&/^(?:symbolid|themeid):[a-z0-9_-]+$/i.test(params.query)){setQuery(params.query);setFilter('all');router.setParams({query:undefined});}},[params.query]);
   useEffect(()=>{const next=params.filter;if(next==='all'||next==='lucid'||next==='favourites'||next==='pinned'){setFilter(next);setQuery('');router.setParams({filter:undefined});}},[params.filter]);
   const lastRediscovery=useRef<string|null>(null);
+  const rediscoveryHistory=useRef<string[]>([]);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
   const visibleDreams=useMemo(()=>vaultError?[]:filterJournalDreams(dreams,query,filter,order),[dreams,query,filter,order,vaultError]);
@@ -83,7 +84,7 @@ export default function JournalScreen() {
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
       <FlatList
-        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/>{visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams,lastRediscovery.current); if (dream){lastRediscovery.current=dream.id;router.push(`/dream/${dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
+        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
