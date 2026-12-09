@@ -72,6 +72,22 @@ export default function SettingsScreen() {
     }
     return true;
   };
+  const recoverMissingDreams=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    OracleAlert.alert('Recover missing dreams?', 'Choose a REM ORACLE JSON backup. Only missing dream IDs will be restored. Current dreams, favourites, pins and local voice notes stay intact. Map positions may be recalculated. Imported voice recordings are not included.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Choose recovery backup',onPress:()=>{
+        void runVaultAction(async()=>{
+          try{
+            const result=await BackupService.pickAndMerge(mayMutateVault);
+            if(result===null)return;
+            if(!await verifyVaultCount(result.total))return;
+            OracleAlert.alert('Recovery complete',result.added===0?'No missing dreams found. Your current vault was preserved.':result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+          }catch(error){OracleAlert.alert('Recovery failed',error instanceof Error?error.message:'Unable to verify the selected backup.');}
+        });
+      }},
+    ]);
+  };
   const importBackup = () => {
     if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert(
@@ -233,6 +249,8 @@ export default function SettingsScreen() {
         </View>
         <View style={styles.backupActions}>
           <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
+          <OracleButton label="Recover missing dreams from backup" onPress={recoverMissingDreams} disabled={vaultBusy||mutationBlocked} secondary/>
+          <Text style={styles.backupNote}>Recommended: recover missing dreams without overwriting your current records. Replacement is a separate destructive action.</Text>
           <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||mutationBlocked} secondary />
           {vaultError?<Text accessibilityRole="alert" style={[styles.backupNote,{color:colours.amber}]}>Vault read unavailable. Replacement, demo seeding and erasing are locked until a successful read. Keep your original storage intact.</Text>:null}
           {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
