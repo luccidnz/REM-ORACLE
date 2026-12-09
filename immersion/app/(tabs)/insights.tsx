@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -26,6 +26,7 @@ export default function InsightsScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
   const vaultError = useDreamStore((state) => state.error);
+  const vaultLoading=useDreamStore(state=>state.loading);
   const entitlements = useEntitlements();
   const historyDays = entitlements.limits['insights.historyDays'];
   const deepUnlocked = entitlements.limits['insights.deepPatterns'] === true;
@@ -66,19 +67,21 @@ export default function InsightsScreen() {
   const activeMotif=evidence.motifs.find(m=>m.key===motif);
   const motifEntries=useMemo(()=>activeMotif?chronologicalEvidence(visibleDreams,activeMotif.ids):[],[activeMotif,visibleDreams]);
   const [motifKind,setMotifKind]=useState<'all'|'symbol'|'theme'>('all');
-  const shownMotifs=evidence.motifs.filter(m=>motifKind==='all'||m.kind===motifKind);
+  const [motifQuery,setMotifQuery]=useState('');
+  const shownMotifs=evidence.motifs.filter(m=>(motifKind==='all'||m.kind===motifKind)&&(!motifQuery.trim()||[m.label,m.canonical].some(v=>v.toLocaleLowerCase().includes(motifQuery.trim().toLocaleLowerCase()))));
 
   if(vaultError)return <Screen>
     <VeilHeader title="Oracle Insights" body="Your dream patterns will return when the local vault can be read."/>
     <View accessibilityRole="alert" style={styles.historyNotice}><WebSafeIcon name="warning-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Vault read unavailable</Text><Text style={styles.historyBody}>Analysis and counts cannot be verified. Keep your existing storage intact.</Text></View></View>
     <Pressable accessibilityRole="button" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}><WebSafeIcon name="albums-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Open journal to retry</Text><Text style={styles.historyBody}>Check the vault before continuing.</Text></View><WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/></Pressable>
   </Screen>;
+  if(vaultLoading)return <Screen><VeilHeader title="Oracle Insights" body="Checking the local dream vault…"/></Screen>;
   return (
     <Screen>
       <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
       <View testID="observatory-navigation" style={[styles.sectionNav,styles.primaryNav,wideNavigation&&{flexWrap:'nowrap'}]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,{flexBasis:wideNavigation?0:largeText?'46%':'30%'},section===tab.key&&styles.navActive]}><Text style={[styles.navText,styles.primaryText,wideNavigation&&{fontSize:11}]}>{tab.label}</Text></Pressable>)}</View>
       {section==='overview'?<>
-      <View style={styles.stats}>
+      <View style={[styles.stats,(width<350||largeText)&&{flexDirection:'column'}]}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
         <StatCard value={insights.recurringSymbols.length} label="Recurring symbols" />
         <StatCard value={visibleConnections.length} label="Links" />
@@ -116,12 +119,14 @@ export default function InsightsScreen() {
         <SectionLabel style={styles.section}>Symbol Observatory</SectionLabel>
         <Text style={styles.explain}>Occurrences count distinct dreams in this insight window, not mentions. Open a motif to see its timeline, mood labels and available wording evidence. Themes are local interpretation cues.</Text>
         <View style={styles.sectionNav}>{(['all','symbol','theme'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:motifKind===k}} onPress={()=>{setMotifKind(k);setMore(8);setMotif(null);}} style={[styles.navChip,motifKind===k&&styles.navActive]}><Text style={styles.navText}>{k==='all'?'All motifs':k==='symbol'?'Symbols only':'Themes only'}</Text></Pressable>)}</View>
+        <View style={styles.motifSearch}><WebSafeIcon name="search-outline" size={20} color={colours.textMuted}/><TextInput accessibilityLabel="Search motifs" placeholder="Find a symbol or theme…" placeholderTextColor={colours.textFaint} value={motifQuery} onChangeText={value=>{setMotifQuery(value);setMore(8);setMotif(null);}} style={styles.motifInput} autoCorrect={false}/>{motifQuery?<Pressable accessibilityRole="button" accessibilityLabel="Clear motif search" onPress={()=>{setMotifQuery('');setMore(8);setMotif(null);}} style={{width:44,height:44,justifyContent:'center',alignItems:'center'}}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted}/></Pressable>:null}</View>
+        <Text style={styles.explain}>{shownMotifs.length} matching motifs · {evidence.total} dreams in the permitted window</Text>
         <SectionLabel style={styles.section}>Motif Timelines</SectionLabel>
         <GlassCard><View style={styles.listBlock}>
         {shownMotifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityLabel={'Trace '+m.label} accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>{setEntryLimit(12);setMotif(k=>k===m.key?null:m.key);}}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
         {motif===m.key?<><Text style={[styles.countText,{marginBottom:8}]}>{'TRACE · '+m.label.toUpperCase()}</Text><Text style={[styles.rowSub,{marginBottom:8}]}>{motifEntries[0]?.dreamDate} → {motifEntries.at(-1)?.dreamDate} · earliest to latest</Text>{motifEntries.slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label}{m.kind==='symbol'?' · '+((d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', ')||'No retained wording evidence'):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</>:null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
         {shownMotifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
-        {!shownMotifs.length?<Text style={styles.empty}>No recognised motifs in this window yet.</Text>:null}
+        {!shownMotifs.length?<Text style={styles.empty}>{motifQuery?'No motifs match this search.':'No recognised motifs in this window yet.'}</Text>:null}
         </View></GlassCard>
       </>:null}
       {section==='archive'?<ArchaeologyPanel dreams={visibleDreams} section="archive"/>:null}
@@ -173,6 +178,7 @@ export default function InsightsScreen() {
 }
 
 const styles = StyleSheet.create({
+  motifSearch:{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,minHeight:48,borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B',marginTop:8},motifInput:{flex:1,minWidth:0,minHeight:44,color:colours.text,...typography.body},
   primaryNav:{gap:4},primaryChip:{flexGrow:1,minWidth:0,paddingHorizontal:4,alignItems:'center',paddingVertical:4},primaryText:{textAlign:'center',flexShrink:1},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
