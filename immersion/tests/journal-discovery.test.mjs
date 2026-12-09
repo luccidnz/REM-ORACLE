@@ -15,3 +15,13 @@ test('journal searches across dates, symbols, emotions and words without ignorin
  assert.equal(filterJournalDreams([a,b,c],'water','pinned','newest').length,1);
  assert.equal(filterJournalDreams([a,b,c],'water nonexistent','all','newest').length,0);
 });
+
+test('field-specific, flag and date search remains scoped to actual records',()=>{
+ const invalid=make('bad','2025-02-30',{title:'Moon river',isLucid:true});
+ assert.deepEqual(filterJournalDreams([a,b,c,invalid],'is:lucid title:"moon river"','all','newest').map(d=>d.id),['bad']);
+ assert.deepEqual(filterJournalDreams([a,b,c,invalid],'is:saved -is:pinned','all','newest').map(d=>d.id),['c']);
+ assert.deepEqual(filterJournalDreams([a,b,c,invalid],'after:2024-01-01','all','newest').map(d=>d.id),['b']);
+ assert.deepEqual(filterJournalDreams([a,b,c,invalid],'date:2025','all','newest').map(d=>d.id),['b']);
+ for(const order of ['newest','oldest'])assert.equal(filterJournalDreams([a,b,c,invalid],'','all',order).at(-1).id,'bad');
+ assert.equal(filterJournalDreams([a,b,c],'text:water','all','newest').length,0);
+});
