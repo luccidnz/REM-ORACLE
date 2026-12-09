@@ -287,7 +287,7 @@ Your draft is still here so you can try again.`);
             <Text style={styles.entryLabel}>Dream title</Text>
             <TextInput
               accessibilityLabel="Dream title"
-              editable={draftReady}
+              editable={draftReady&&!busy&&!saving&&!savedRef.current}
               value={title}
               onChangeText={setTitle}
               placeholder="Name the dream…"
@@ -301,7 +301,7 @@ Your draft is still here so you can try again.`);
               <WebSafeIcon name="calendar-outline" size={19} color={colours.violetBright} />
               <Text style={styles.dateLabel}>Dream date</Text>
               <TextInput
-                editable={draftReady}
+                editable={draftReady&&!busy&&!saving&&!savedRef.current}
                 value={dreamDate}
                 onChangeText={setDreamDate}
                 placeholder="YYYY-MM-DD"
@@ -329,7 +329,7 @@ Your draft is still here so you can try again.`);
             {memoryKey ? <Pressable accessibilityRole="button" onPress={() => contentRef.current?.focus()} style={{padding:12,marginHorizontal:12,marginTop:8,borderRadius:12,backgroundColor:'#24213A'}}><Text style={{...typography.caption,color:colours.violetBright}}>MEMORY CUE · {memoryKey}</Text><Text style={{...typography.caption,color:colours.textMuted,marginTop:4}}>Tap to write in your own words. This cue is not saved or analysed.</Text></Pressable> : null}
             <TextInput
               accessibilityLabel="Dream memory"
-              editable={draftReady}
+              editable={draftReady&&!busy&&!saving&&!savedRef.current}
               ref={contentRef}
               value={content}
               onChangeText={setContent}
@@ -347,7 +347,7 @@ Your draft is still here so you can try again.`);
             <View style={styles.optionRow}>
               <View style={[styles.optionIcon, { backgroundColor: 'rgba(86,232,255,0.11)' }]}><WebSafeIcon name="eye-outline" size={23} color={colours.cyan} /></View>
               <View style={styles.optionText}><Text style={styles.optionTitle}>Lucid Dream</Text><Text style={styles.optionBody}>Were you aware you were dreaming?</Text></View>
-              <Switch accessibilityLabel="Lucid dream" disabled={!draftReady||busy||saving} value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
+              <Switch accessibilityLabel="Lucid dream" disabled={!draftReady||busy||saving||savedRef.current} value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
             </View>
           </GlassCard>
 
@@ -369,7 +369,7 @@ Your draft is still here so you can try again.`);
           </GlassCard>
 
           {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
-          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||Boolean(savedDreamId)} style={styles.primary} />
+          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={styles.primary} />
           {hasRecoverableDraft({title,content,dreamDate,isLucid},todayIso())&&!audioUri&&!recorderState.isRecording?<Pressable accessibilityRole="button" disabled={busy||saving||!draftReady} onPress={()=>void keepForLater()} style={{minHeight:48,marginTop:10,borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,alignItems:'center',justifyContent:'center',backgroundColor:'#211A35'}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Keep draft for later</Text></Pressable>:null}
           <Text style={styles.boundary}>Unfinished text is kept locally for recovery until saved or discarded. Voice notes are not recovered.</Text>
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
