@@ -16,12 +16,14 @@ import { colours, radius, spacing, typography } from '@/theme/tokens';
 export default function ProfileScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const vaultError = useDreamStore((state) => state.error);
+  const vaultLoading=useDreamStore(state=>state.loading);
+  const vaultUnverified=Boolean(vaultError)||vaultLoading;
   const displayName = useSettingsStore((state) => state.displayName);
   const tier = useSettingsStore((state) => state.tier);
   const {width,fontScale}=useWindowDimensions();
   const stackStats=width<340||fontScale>1.25;
   const dreamerName = displayName.trim() || 'Dreamer';
-  const signature= vaultError?undefined:dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
+  const signature= vaultUnverified?undefined:dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
   const lucidCount=dreams.filter(d=>d.isLucid).length;
   const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
 
@@ -45,18 +47,18 @@ export default function ProfileScreen() {
         <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
       <View style={[styles.stats,stackStats&&{flexDirection:'column'}]}>
-        <StatCard value={vaultError?'—':dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={vaultError?'Open journal; dream count unavailable':'Open all '+dreams.length+' dreams'}/>
-        <StatCard value={vaultError?'—':`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={vaultError?'Open lucid dreams; count unavailable':'Open '+lucidCount+' lucid dreams'}/>
-        <StatCard value={vaultError?'—':symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
+        <StatCard value={vaultUnverified?'—':dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={vaultUnverified?'Open journal; dream count unavailable':'Open all '+dreams.length+' dreams'}/>
+        <StatCard value={vaultUnverified?'—':`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={vaultUnverified?'Open lucid dreams; count unavailable':'Open '+lucidCount+' lucid dreams'}/>
+        <StatCard value={vaultUnverified?'—':symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
       </View>
 
-      <Text style={styles.statNote}>{vaultError?'Vault counts are unavailable until the read succeeds.':'Whole local vault · symbol exploration follows your Insights access.'}</Text>
+      <Text style={styles.statNote}>{vaultUnverified?'Vault counts are unavailable until the read succeeds.':'Whole local vault · symbol exploration follows your Insights access.'}</Text>
       <GlassCard style={{marginTop:12}}>
         <View style={styles.vaultHeading}>
           <WebSafeIcon name="shield-checkmark-outline" size={24} color={vaultError?colours.amber:colours.violetBright}/>
           <View style={{flex:1}}>
             <Text style={styles.menuLabel}>Vault health</Text>
-            <Text style={styles.menuDetail}>{vaultError?'Read could not be verified':dreams.length?'Records available in this session':'No records currently visible'}</Text>
+            <Text style={styles.menuDetail}>{vaultError?'Read could not be verified':vaultLoading?'Checking journal…':dreams.length?'Records available in this session':'No records currently visible'}</Text>
           </View>
         </View>
         <View style={{paddingHorizontal:12,paddingBottom:12}}><VaultProtectionCard/></View>
@@ -78,7 +80,7 @@ export default function ProfileScreen() {
 
       <Text style={styles.section}>YOUR ORACLE</Text>
       <GlassCard style={{marginBottom:12}}>
-        <MenuRow icon="planet-outline" label="Explore your dream universe" detail={vaultError?'Vault read unavailable':`${dreams.filter(d=>d.isFavourite || d.isPinned).length} saved for revisiting`} onPress={() => router.push('/(tabs)/map')} />
+        <MenuRow icon="planet-outline" label="Explore your dream universe" detail={vaultUnverified?'Vault read unavailable':`${dreams.filter(d=>d.isFavourite || d.isPinned).length} saved for revisiting`} onPress={() => router.push('/(tabs)/map')} />
         <MenuRow icon="albums-outline" label="Return to the journal" detail="Search, pin and rediscover" onPress={() => router.push('/(tabs)/journal')} />
         <MenuRow icon="git-network-outline" label="Explore dream patterns" detail="Archaeology & organic discoveries" onPress={()=>router.push('/(tabs)/insights')} last />
       </GlassCard>
