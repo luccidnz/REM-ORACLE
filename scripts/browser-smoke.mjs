@@ -308,11 +308,11 @@ try{
  assert.equal(new Set(original.data.dreams.map(d=>d.id)).size,12);
  const identities=dreams=>dreams.map(d=>[d.id,d.title,d.content,d.dreamDate,Boolean(d.isLucid),Boolean(d.isPinned),Boolean(d.isFavourite)]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
  const originalIdentity=identities(original.data.dreams);
- const importVault=async(bytes,name,expected)=>{
+ const importVault=async(bytes,name,expected,merge=false)=>{
    const initial=dialogMessages.length;
    const chooser=page.waitForEvent('filechooser',{timeout:20000});
-   await text('Import & rebuild from backup').click();
-   const choose=text('Choose backup');
+   await text(merge?'Recover missing dreams from backup':'Import & rebuild from backup').click();
+   const choose=text(merge?'Choose recovery backup':'Choose backup');
    if(await choose.isVisible())await choose.click();
    await (await chooser).setFiles({name,mimeType:'application/json',buffer:Buffer.from(bytes)});
    let found=false;
@@ -331,6 +331,21 @@ try{
  await label('Go back').click();await waitText('Dream Map');
  await text('Profile').click();await text('Settings & appearance').click();
  const withSentinel=await exportVault();assert.equal(withSentinel.data.dreams.length,13);
+ const recoveryFixture={...original.data,dreams:[
+   {...original.data.dreams[0],title:'QA conflicting backup title'},
+   {...withSentinel.data.dreams.find(d=>d.title==='Backup replacement sentinel'),id:'a5ce0000-0000-4000-8000-000000009999',title:'QA recovered memory'}
+ ]};
+ const recoveryBytes=Buffer.from(JSON.stringify(recoveryFixture));
+ await importVault(recoveryBytes,'merge-recovery-oracle.json','Recovery complete',true);
+ const merged=await exportVault();
+ assert.equal(merged.data.dreams.length,14);
+ assert.deepEqual(identities(merged.data.dreams.filter(d=>d.id!=='a5ce0000-0000-4000-8000-000000009999')),identities(withSentinel.data.dreams),'merge must preserve every existing narrative and flag');
+ assert.equal(merged.data.dreams.find(d=>d.id==='a5ce0000-0000-4000-8000-000000009999').title,'QA recovered memory');
+ await importVault(recoveryBytes,'repeat-recovery-oracle.json','Recovery complete',true);
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(merged.data.dreams),'repeat recovery must be idempotent');
+ await importVault(Buffer.from('{"invalid":'),'malformed-recovery-oracle.json','Recovery failed',true);
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(merged.data.dreams),'invalid recovery must preserve the vault');
+ step('Non-destructive backup merge, conflict preservation, repeated recovery and malformed rejection verified');
  await importVault(original.bytes,'original-oracle.json','Vault restored');
  const restored=await exportVault();
  assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
