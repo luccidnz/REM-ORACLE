@@ -145,6 +145,30 @@ export const orbFragment = `
     float depthTint=.5+.5*sin(3.0*n.x+2.0*n.y+uPhase);
     vec3 core=mix(uBody,uAccent,.18+.25*depthTint);
     colour += core*inner*(.10+.13*face)+uRim*softSpec*(uFamily>1.5&&uFamily<2.5?.23:.09);
+    // A broad, world-facing mineral shadow and family-specific depth response.
+    // Preserve stable ID hues and the shared shader used by dense batches.
+    float volumeLight=.5+.5*dot(n,normalize(vec3(.31,.72,.54)));
+    float pockets=.5+.5*sin(t*9.0-w*4.0+2.6*sin(t*5.0+vSheet+uPhase));
+    if(uFamily<.5){
+      // Veil: luminous suspended folds, with quiet gaps between layers.
+      float fold=smoothstep(.19,.83,pockets);
+      colour=mix(colour*.69,colour+uAccent*.085,fold);
+    }else if(uFamily<1.5){
+      // Helix: opposing current channels inside the braided body.
+      float channel=pow(.5+.5*cos(t*13.0-w*9.0+uPhase+vSheet*1.7),5.0);
+      colour=colour*(.77+.28*volumeLight)+mix(uAccent,uRim,.36)*channel*.16;
+    }else if(uFamily<2.5){
+      // Calyx: deep cloudy mineral strata, with muted facet transitions.
+      float cloud=smoothstep(.24,.78,pockets);
+      colour=mix(colour*.72,colour+uBody*.09,cloud)*(.85+.25*volumeLight);
+    }else if(uFamily<3.5){
+      // Rift: obsidian mass interrupted by discontinuous internal faults.
+      float fracture=pow(.5+.5*sin(t*12.0+w*8.0+vSheet*2.0+uPhase),9.0);
+      colour=colour*(.68+.40*volumeLight)+uAccent*fracture*glint*.19;
+    }else{
+      // Drift: dark moving pigment with sparse inner luminous pockets.
+      colour=mix(colour*.76,colour+uAccent*.075,smoothstep(.43,.86,pockets));
+    }
     float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
     gl_FragColor = vec4(colour,alpha);
     #include <colorspace_fragment>
