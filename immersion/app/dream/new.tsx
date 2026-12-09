@@ -83,6 +83,8 @@ export default function NewDreamScreen() {
   useEffect(()=>{if(allowLeave&&savedDreamId)router.replace(`/dream/${savedDreamId}`);},[allowLeave,savedDreamId]);
   const createDream = useDreamStore((state) => state.createDream);
   const saving = useDreamStore((state) => state.saving);
+  const vaultError=useDreamStore(state=>state.error);
+  const vaultLoading=useDreamStore(state=>state.loading);
   const dreamCount = useDreamStore((state) => state.dreams.length);
   const entitlements = useEntitlements();
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
@@ -196,6 +198,8 @@ export default function NewDreamScreen() {
 
   const save = async () => {
     if(busyRef.current||saving||savedRef.current)return;
+    const currentVault=useDreamStore.getState();
+    if(currentVault.error||currentVault.loading){setFormError('The vault is not verified. Keep this draft and retry after checking the journal.');return;}
     if (!canCreate) {
       router.push('/paywall');
       return;
@@ -238,7 +242,7 @@ export default function NewDreamScreen() {
         return;
       }
       // A failed recovery cleanup must not make a successful vault insert look failed.
-      try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The dream is safe, but its recovery copy could not be cleared. Check your next draft before saving.');}
+      try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The journal confirmed the saved dream, but its recovery copy could not be cleared. Check your next draft before saving.');}
       await restorePlaybackMode();
       if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);
       setAllowLeave(true);
@@ -262,7 +266,7 @@ Your draft is still here so you can try again.`);
         <View style={styles.header}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} disabled={busy||saving} onPress={discardAndClose}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
           <Text style={styles.headerTitle}>Record Dream</Text>
-          <Pressable accessibilityRole="button" disabled={busy||saving||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={busy||saving||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {!canCreate ? (
@@ -274,6 +278,7 @@ Your draft is still here so you can try again.`);
             </Pressable>
           ) : null}
 
+          {vaultError||vaultLoading?<Text accessibilityRole="alert" style={styles.error}>{vaultError?'The dream vault could not be verified. Keep your draft; saving is paused until a successful vault read.':'Checking the dream vault before saving…'}</Text>:null}
           {recovered?<View style={{padding:12,borderRadius:12,backgroundColor:'#25233A',marginBottom:10}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Recovered unfinished dream</Text><Text style={{...typography.caption,color:colours.textMuted}}>Your text was restored from this device. Voice notes are not recovered.</Text></View>:null}
           {draftStorageError?<Text accessibilityRole="alert" style={styles.error}>Draft recovery storage unavailable. Save the dream before leaving.</Text>:null}
           <View style={styles.entryHeader}>
