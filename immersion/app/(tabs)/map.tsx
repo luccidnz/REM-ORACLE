@@ -205,9 +205,9 @@ export default function DreamMapScreen() {
   }, [player,universe.value.volume,soundEnabled]);
 
   useFocusEffect(useCallback(() => {
-    try {if (universe.ready && soundEnabled && sceneActive && !portalId) startAmbience();}catch{/* autoplay can be restricted by the browser */}
+    try {if (universe.ready && soundEnabled && sceneActive && !portalId && !vaultError) startAmbience();}catch{/* autoplay can be restricted by the browser */}
     return pauseAmbience;
-  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape]));
+  }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape,vaultError]));
 
   const selectDream = (dream: (typeof dreams)[number]) => {
     setQuiet(false);
