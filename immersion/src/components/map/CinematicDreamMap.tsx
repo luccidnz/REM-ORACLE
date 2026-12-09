@@ -5,6 +5,7 @@ import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
+import {adaptResolution,initialResolution,nativeAtmosphereBudget} from '@/core/map/adaptiveResolution';
 import { FogExp2 } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
@@ -69,6 +70,13 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
   const sculpturePlan=useMemo(()=>denseUniversePlan(dreams,selectedDreamId,renderProfile.effectiveQuality,resonance),[dreams,selectedDreamId,renderProfile.effectiveQuality,resonance]);
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
+  const [adaptive,setAdaptive]=useState(initialResolution);
+  useEffect(()=>{setAdaptive(initialResolution());},[quality,rendererKey]);
+  const budget=nativeAtmosphereBudget(renderProfile.nebulaOctaves,renderProfile.maxAnimatedPulses,quality==='auto'?adaptive.scale:1);
+  const handleFrameSample=useCallback((sample:FrameMetrics)=>{
+    onPerformanceSample?.(sample);
+    if(quality==='auto'&&active)setAdaptive(previous=>adaptResolution(previous,sample.approxFps));
+  },[quality,active,onPerformanceSample]);
 
   const clearAutoResume = useCallback(() => {
     if (resumeTimer.current) {
@@ -219,9 +227,9 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           <ambientLight intensity={0.34} />
           <directionalLight position={[6, 10, 8]} intensity={1.1} color={theme.keyLight} />
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
-          <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
+          <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={budget.octaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
-          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} />
+          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={budget.pulses} selectedId={selectedDreamId} waves={waves} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
           {sculpturePlan.individual.map((dream) => (
@@ -229,7 +237,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
+          {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
