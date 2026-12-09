@@ -39,3 +39,21 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
  };
 }
 export function matchesDreamQuery(dream:DreamSearchable,query:string){return compileDreamQuery(query)(dream);}
+
+// Quick filters manipulate only their exact structured token and preserve
+// quoted phrases, exclusions and unrelated user-authored query text.
+export const quickDreamFilters=[
+ {label:'Lucid only',token:'is:lucid'},
+ {label:'Saved only',token:'is:saved'},
+ {label:'Calm cues',token:'mood:calm'},
+ {label:'Water imagery',token:'symbolid:water'},
+] as const;
+export function queryHasToken(query:string,token:string){
+ return (query.match(/(?:[^\s"]+|"[^"]*")+/g)??[]).some(raw=>normalize(raw)===normalize(token));
+}
+export function toggleQueryToken(query:string,token:string){
+ if(!quickDreamFilters.some(f=>f.token===token))return query;
+ const words=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ if(queryHasToken(query,token))return words.filter(raw=>normalize(raw)!==normalize(token)).join(' ');
+ return [query.trim(),token].filter(Boolean).join(' ');
+}
