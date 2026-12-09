@@ -44,8 +44,8 @@ export default function ProfileScreen() {
         <Text style={styles.private}>Local vault · {tier === 'pro' ? 'Pro' : 'Free'} access</Text>
       </View>
       <View style={[styles.stats,stackStats&&{flexDirection:'column'}]}>
-        <StatCard value={vaultError?'—':dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={'Open all '+dreams.length+' dreams'}/>
-        <StatCard value={vaultError?'—':`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={'Open '+lucidCount+' lucid dreams'}/>
+        <StatCard value={vaultError?'—':dreams.length} label="Dreams" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})} accessibilityLabel={vaultError?'Open journal; dream count unavailable':'Open all '+dreams.length+' dreams'}/>
+        <StatCard value={vaultError?'—':`${dreams.length?Math.round(lucidCount/dreams.length*100):0}%`} label="Lucid" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'lucid'}})} accessibilityLabel={vaultError?'Open lucid dreams; count unavailable':'Open '+lucidCount+' lucid dreams'}/>
         <StatCard value={vaultError?'—':symbolCount} label="Unique symbols" onPress={()=>router.push({pathname:'/(tabs)/insights',params:{section:'symbols'}})} accessibilityLabel={'Explore symbols in your permitted Insights window'}/>
       </View>
 
@@ -82,7 +82,7 @@ export default function ProfileScreen() {
       <GlassCard>
         <MenuRow icon="settings-outline" label="Settings & appearance" onPress={() => router.push('/settings')} />
         <MenuRow icon="shield-checkmark-outline" label="Privacy architecture" detail="Local-first dream analysis · no account required" />
-        <MenuRow icon="save-outline" label="Vault & backups" detail={tier==='pro'?'JSON export & restore · voice notes excluded':'Restore from JSON · export requires Pro'} onPress={()=>router.push('/settings')} />
+        <MenuRow icon="save-outline" label="Vault & backups" detail="Free JSON export & restore · voice notes excluded" onPress={()=>router.push('/settings')} />
         <MenuRow icon="cloud-offline-outline" label="Local Oracle engine" detail="Analysis runs on this device; web loading may require a connection" last />
       </GlassCard>
 
