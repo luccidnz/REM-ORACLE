@@ -1,4 +1,5 @@
 import { compileDreamQuery, type DreamSearchable } from './dreamSearch.js';
+import {dateValue} from './riverOfTime.js';
 export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited';
 
 type AtlasDream = DreamSearchable & {
@@ -29,6 +30,7 @@ export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], qu
     return matches(d);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
+    || Number(dateValue(a.dreamDate)===null)-Number(dateValue(b.dreamDate)===null)
     || b.dreamDate.localeCompare(a.dreamDate) || a.id.localeCompare(b.id));
 }
 
