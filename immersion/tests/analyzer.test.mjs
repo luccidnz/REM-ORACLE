@@ -175,3 +175,13 @@ test('waking impressions require explicit first-person feeling rather than nearb
  assert.match(r.interpretation,/lingering impression/);
  assert.match(r.reflectionPrompts[0],/dream itself, to waking, or both/);
 });
+
+test('expectation contrasts reflect explicitly stated first-person wording',async()=>{
+ const {expectationContrast}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.deepEqual(expectationContrast('I expected the door to open, but it stayed shut.'),{expected:'the door to open',contrast:'it stayed shut'});
+ assert.equal(expectationContrast('She expected the door to open, but it stayed shut.'),null);
+ assert.equal(expectationContrast('I saw a door, but it stayed shut.'),null);
+ const r=analyseDream({...dream,content:'I expected the door to open, but it stayed shut.'});
+ assert.match(r.interpretation,/expectation.*door to open.*contrast.*it stayed shut/);
+ assert.ok(r.reflectionPrompts.some(p=>p.includes('What changed between')));
+});
