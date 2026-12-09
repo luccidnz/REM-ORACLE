@@ -11,15 +11,16 @@ export const BackupService = {
     if (!directory) throw new Error('No writable cache directory is available.');
     const uri = `${directory}rem-oracle-backup-${Date.now()}.json`;
     await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.UTF8 });
-    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export REM ORACLE backup' });
+    if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is unavailable. A temporary cache file is not a durable external backup.');
+    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export REM ORACLE backup' });
     return uri;
   },
 
   importJson: importBackupJson,
 
-  async pickAndImport(): Promise<number | null> {
+  async pickAndImport(mayMutate:()=>boolean=()=>true): Promise<number | null> {
     const json=await pickJson();
-    return json===null?null:importBackupJson(json);
+    return json===null?null:importBackupJson(json,mayMutate);
   },
   async pickAndMerge(mayMutate:()=>boolean){
     const json=await pickJson();
