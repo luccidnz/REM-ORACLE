@@ -55,4 +55,5 @@ test('quick filters toggle exact tokens without changing quoted searches or unre
  assert.equal(toggleQueryToken('IS:LUCID '+input,'is:lucid'),input);
  assert.equal(toggleQueryToken(input,'unknown:value'),input);
  assert.ok(!queryHasToken('text:"is:lucid"','is:lucid'));
+ assert.equal(toggleQueryToken('is:lucid title:"unfinished','is:lucid'),'is:lucid title:"unfinished');
 });
