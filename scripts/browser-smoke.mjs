@@ -440,6 +440,8 @@ try{
  assert.match(largeMetrics,/Rendered nodes: 50/);
  assert.match(largeMetrics,/No renderer error/);
  assert.match(largeMetrics,/Last frame sample: 50 dreams/);
+ const adaptiveScale=Number(/adaptive scale (\d+)%/.exec(largeMetrics)?.[1]);
+ assert.ok(Number.isFinite(adaptiveScale)&&adaptiveScale>=55&&adaptiveScale<=100,'sampled adaptive detail must be reported within the supported range: '+adaptiveScale);
  assert.match(largeMetrics,/p95 [\d.]+ ms/);
  assert.match(largeMetrics,/Draw calls: [1-9]\d*/);
  const calls=Number(/Draw calls: (\d+)/.exec(largeMetrics)?.[1]);assert.ok(calls<40,'dense overview should reduce previous 56 draw calls; actual '+calls);
