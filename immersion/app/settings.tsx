@@ -75,9 +75,9 @@ export default function SettingsScreen() {
     }
     return true;
   };
-  const changeEcho=()=>{
+  const changeEcho=(forceDisable=false)=>{
     if(vaultLock.current)return;
-    const enabled=echoStatus?.enabled===true;
+    const enabled=forceDisable||echoStatus?.enabled===true;
     OracleAlert.alert(enabled?'Disable Vault Echo?':'Enable Vault Echo?',enabled?'The local recovery checkpoint will be erased. Your journal and external backup files will not be changed.':'Keep one additional, private text checkpoint on this device. It is not encrypted separately, excludes voice recordings, and can be lost if browser data or the device is erased. It is updated after verified journal changes and never restored automatically.',[
       {text:'Cancel',style:'cancel'},
       {text:enabled?'Disable and erase checkpoint':'Enable checkpoints',onPress:()=>{void runVaultAction(async()=>{
@@ -283,7 +283,8 @@ export default function SettingsScreen() {
             <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
             <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{!echoStatus?'Checking checkpoint status…':!echoStatus.available?'Checkpoint status unavailable':!echoStatus.enabled?'Off · optional additional text checkpoint':echoStatus.checkpoint?echoStatus.checkpoint.recordCount+' dreams · '+new Date(echoStatus.checkpoint.capturedAt).toLocaleString():'Enabled · no verified checkpoint yet'}</Text>
             {echoStatus?.warning?<Text style={styles.backupNote}>{echoStatus.warning}</Text>:null}
-            {echoStatus?.available?<OracleButton label={echoStatus.enabled?'Disable Vault Echo':'Enable Vault Echo'} secondary disabled={vaultBusy||(!echoStatus.enabled&&mutationBlocked)} onPress={changeEcho}/>:null}
+            {echoStatus?.available?<OracleButton label={echoStatus.enabled?'Disable Vault Echo':'Enable Vault Echo'} secondary disabled={vaultBusy||(!echoStatus.enabled&&mutationBlocked)} onPress={()=>changeEcho()}/>:null}
+            {echoStatus&&!echoStatus.available?<OracleButton label="Erase checkpoint and disable" secondary disabled={vaultBusy} onPress={()=>changeEcho(true)}/>:null}
             {echoStatus?.checkpoint?<OracleButton label="Recover missing dreams from Vault Echo" secondary disabled={vaultBusy||mutationBlocked} onPress={recoverCheckpoint}/>:null}
             <OracleButton label="Refresh checkpoint status" secondary disabled={vaultBusy} onPress={()=>{void refreshEchoStatus();}}/>
             <Text style={styles.backupNote}>One optional local checkpoint, up to 1 million characters including metadata. No separate encryption or cloud upload. Export a private external backup for device loss or browser clearing.</Text>
