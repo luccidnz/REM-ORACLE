@@ -33,6 +33,9 @@ export default function SettingsScreen() {
   useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
   const protectStorage=async()=>{if(protecting||Platform.OS!=='web')return;setProtecting(true);try{if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');return;}await navigator.storage.persist();setProtection(await navigator.storage.persisted()?'granted':'unprotected');}catch{setProtection('unavailable');}finally{setProtecting(false);}};
   const vaultError=useDreamStore((state)=>state.error);
+  const vaultReading=useDreamStore((state)=>state.loading||state.saving);
+  const mutationBlocked=Boolean(vaultError)||vaultReading;
+  const mayMutateVault=()=>{const state=useDreamStore.getState();if(state.error||state.loading||state.saving){OracleAlert.alert('Vault busy or unavailable','Wait for a verified journal read before changing the vault.');return false;}return true;};
   const hydrateDreams = useDreamStore((state) => state.hydrate);
   const clearVault = useDreamStore((state) => state.clearVault);
   const update = useSettingsStore((state) => state.update);
@@ -70,10 +73,10 @@ export default function SettingsScreen() {
     return true;
   };
   const importBackup = () => {
-    if(vaultLock.current||useDreamStore.getState().error)return;
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert(
       'Replace the current vault?',
-      'Importing a backup replaces every dream currently stored on this device. Voice recordings are not contained in JSON backups.',
+      'Importing a backup replaces every dream currently stored on this device. Export a separate copy first if you need to keep these dreams. Voice recordings are not contained in JSON backups.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -81,6 +84,7 @@ export default function SettingsScreen() {
           onPress: () => {
             void runVaultAction(async () => {
               try {
+                if(!mayMutateVault())return;
                 const count = await BackupService.pickAndImport();
                 if (count === null) return;
                 if(!await verifyVaultCount(count))return;
@@ -96,7 +100,7 @@ export default function SettingsScreen() {
   };
 
   const confirmClear = () => {
-    if(vaultLock.current||useDreamStore.getState().error)return;
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert('Erase the entire dream vault?', 'Every dream, connection, analysis, attached voice note and unfinished recovery draft on this device will be permanently deleted.', [
       { text: 'Cancel', style: 'cancel' },
       {
@@ -105,6 +109,7 @@ export default function SettingsScreen() {
         onPress: () => {
           void runVaultAction(async () => {
             try {
+              if(!mayMutateVault())return;
               await clearDraft();
               await clearVault();
               if(!await verifyVaultCount(0))return;
@@ -119,7 +124,7 @@ export default function SettingsScreen() {
   };
 
   const seedDemoUniverse = () => {
-    if(vaultLock.current||useDreamStore.getState().error)return;
+    if(vaultLock.current||!mayMutateVault())return;
     OracleAlert.alert(
       'Seed demo universe?',
       'This tester action replaces the current vault with the 12 fictional REM ORACLE demo dreams.',
@@ -130,6 +135,7 @@ export default function SettingsScreen() {
           onPress: () => {
             void runVaultAction(async () => {
               try {
+                if(!mayMutateVault())return;
                 const demo = require('../demo/rem-oracle-demo-universe.json');
                 const count = await BackupService.importJson(JSON.stringify(demo));
                 if(!await verifyVaultCount(count))return;
@@ -227,7 +233,7 @@ export default function SettingsScreen() {
         </View>
         <View style={styles.backupActions}>
           <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
-          <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||Boolean(vaultError)} secondary />
+          <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||mutationBlocked} secondary />
           {vaultError?<Text accessibilityRole="alert" style={[styles.backupNote,{color:colours.amber}]}>Vault read unavailable. Replacement, demo seeding and erasing are locked until a successful read. Keep your original storage intact.</Text>:null}
           {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
           <Text style={styles.backupNote}>Free for every dreamer. Backups contain private dream text, local analysis, map positions and metadata. Voice recordings are excluded. Store a copy outside this browser or device in a private location.</Text>
@@ -245,7 +251,7 @@ export default function SettingsScreen() {
           <GlassCard strong>
             <View style={styles.testerWrap}>
               <Text style={styles.testerBody}>Only available in development/internal tester builds. These controls are not a real subscription flow.</Text>
-              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} disabled={vaultBusy||Boolean(vaultError)} secondary />
+              <OracleButton label="Seed demo universe" onPress={seedDemoUniverse} disabled={vaultBusy||mutationBlocked} secondary />
               <OracleButton label="Tester: Unlock Pro" onPress={() => { void setTesterTier('pro'); }} secondary />
               <OracleButton label="Tester: Return to Free" onPress={() => { void setTesterTier('free'); }} secondary />
             </View>
@@ -259,7 +265,7 @@ export default function SettingsScreen() {
       </GlassCard>
 
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
-      <Pressable style={styles.dangerButton} accessibilityRole="button" accessibilityState={{disabled:vaultBusy||Boolean(vaultError)}} disabled={vaultBusy||Boolean(vaultError)} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
+      <Pressable style={styles.dangerButton} accessibilityRole="button" accessibilityState={{disabled:vaultBusy||mutationBlocked}} disabled={vaultBusy||mutationBlocked} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
       <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
     </Screen>
