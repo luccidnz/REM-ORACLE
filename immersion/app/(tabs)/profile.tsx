@@ -20,7 +20,7 @@ export default function ProfileScreen() {
   const {width,fontScale}=useWindowDimensions();
   const stackStats=width<340||fontScale>1.25;
   const dreamerName = displayName.trim() || 'Dreamer';
-  const signature= dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
+  const signature= vaultError?undefined:dreams.slice().sort((a,b)=>Number(b.isPinned)-Number(a.isPinned)||Number(b.isFavourite)-Number(a.isFavourite)||a.id.localeCompare(b.id))[0];
   const lucidCount=dreams.filter(d=>d.isLucid).length;
   const symbolCount = new Set(dreams.flatMap((dream) => dream.analysis.symbols.map((symbol) => symbol.canonical))).size;
 
@@ -75,7 +75,7 @@ export default function ProfileScreen() {
 
       <Text style={styles.section}>YOUR ORACLE</Text>
       <GlassCard style={{marginBottom:12}}>
-        <MenuRow icon="planet-outline" label="Explore your dream universe" detail={`${dreams.filter(d=>d.isFavourite || d.isPinned).length} saved for revisiting`} onPress={() => router.push('/(tabs)/map')} />
+        <MenuRow icon="planet-outline" label="Explore your dream universe" detail={vaultError?'Vault read unavailable':`${dreams.filter(d=>d.isFavourite || d.isPinned).length} saved for revisiting`} onPress={() => router.push('/(tabs)/map')} />
         <MenuRow icon="albums-outline" label="Return to the journal" detail="Search, pin and rediscover" onPress={() => router.push('/(tabs)/journal')} />
         <MenuRow icon="git-network-outline" label="Explore dream patterns" detail="Archaeology & organic discoveries" onPress={()=>router.push('/(tabs)/insights')} last />
       </GlassCard>
