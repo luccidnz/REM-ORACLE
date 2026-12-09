@@ -7,6 +7,7 @@ import type { DreamConnection, DreamDraft, DreamRecord } from '@/core/models';
 import { refreshSavedReading } from '@/core/analysis/refreshSavedReading';
 import { stableId } from '@/utils/hash';
 import { getDatabase } from '../database';
+import { missingVaultRecords } from '@/core/map/vaultMerge';
 
 interface DreamRow {
   id: string;
@@ -248,14 +249,9 @@ export const DreamRepository = {
     const db=await getReadyDatabase();
     return serialOperation(db,async()=>{
       const existing=await readDreams(db);
-      const seen=new Set(existing.map(d=>d.id));
-      const missing:DreamRecord[]=[];
-      for(const record of records){
-        if(seen.has(record.id))continue;
-        seen.add(record.id);
-        // Portable backups cannot restore device-bound audio references.
-        missing.push(refreshSavedReading({...record,audioUri:null}));
-      }
+      const plan=missingVaultRecords(existing,records);
+      // Portable backups cannot restore device-bound audio references.
+      const missing=plan.missing.map(record=>refreshSavedReading({...record,audioUri:null}));
       if(missing.length){
         await db.withTransactionAsync(async()=>{
           for(const dream of missing){
@@ -270,8 +266,8 @@ export const DreamRepository = {
       }
       const confirmed=await readDreams(db);
       const ids=new Set(confirmed.map(d=>d.id));
-      if(confirmed.length!==existing.length+missing.length||[...seen].some(id=>!ids.has(id)))throw new Error('Merged vault readback could not be confirmed');
-      return {added:missing.length,skipped:records.length-missing.length,total:confirmed.length};
+      if(confirmed.length!==existing.length+missing.length||[...plan.expectedIds].some(id=>!ids.has(id)))throw new Error('Merged vault readback could not be confirmed');
+      return {added:missing.length,skipped:plan.skipped,total:confirmed.length};
     });
   },
 
