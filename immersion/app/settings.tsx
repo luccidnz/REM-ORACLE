@@ -101,7 +101,7 @@ export default function SettingsScreen() {
             void runVaultAction(async () => {
               try {
                 if(!mayMutateVault())return;
-                const count = await BackupService.pickAndImport();
+                const count = await BackupService.pickAndImport(mayMutateVault);
                 if (count === null) return;
                 if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Vault restored', `${count} ${count === 1 ? 'dream' : 'dreams'} imported and the Dream Map rebuilt.`);
@@ -153,7 +153,7 @@ export default function SettingsScreen() {
               try {
                 if(!mayMutateVault())return;
                 const demo = require('../demo/rem-oracle-demo-universe.json');
-                const count = await BackupService.importJson(JSON.stringify(demo));
+                const count = await BackupService.importJson(JSON.stringify(demo),mayMutateVault);
                 if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Demo universe ready', `${count} test dreams loaded and the Dream Map rebuilt.`);
               } catch (error) {
