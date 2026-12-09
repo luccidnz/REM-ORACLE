@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { StatCard } from '@/components/ui/StatCard';
+import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
@@ -58,9 +59,11 @@ export default function ProfileScreen() {
             <Text style={styles.menuDetail}>{vaultError?'Read could not be verified':dreams.length?'Records available in this session':'No records currently visible'}</Text>
           </View>
         </View>
+        <View style={{paddingHorizontal:12,paddingBottom:12}}><VaultProtectionCard/></View>
         <Text style={styles.vaultNote}>{vaultError?'Keep your existing storage intact and retry from the Journal.': 'Local records are not a separate backup. Keep a copy outside this device or browser.'}</Text>
         <MenuRow icon="albums-outline" label="Inspect dream journal" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}/>
         {Platform.OS==='web'?<MenuRow icon="search-outline" label="Read-only storage diagnostics" detail="Leaves this screen; close other REM ORACLE windows first" onPress={()=>{window.location.assign('/vault-guardian.html');}}/>:null}
+        {Platform.OS==='web'?<MenuRow icon="search-outline" label="Count stored dream records" detail="Read-only record inspector · close other REM ORACLE windows first" onPress={()=>{window.location.assign('/vault-record-inspection.html');}}/>:null}
         <MenuRow icon="save-outline" label="Backup options" onPress={()=>router.push('/settings')} last/>
       </GlassCard>
       {tier === 'free' ? (
