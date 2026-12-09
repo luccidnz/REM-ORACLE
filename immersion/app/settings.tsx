@@ -26,8 +26,11 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 export default function SettingsScreen() {
   const settings = useSettingsStore();
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
+  useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>undefined);return()=>{active=false;};},[]);
+  const refreshEchoStatus=async()=>{try{setEchoStatus(await DreamRepository.echoStatus());}catch{setEchoStatus(null);}};
   const vaultLock=useRef(false);
-  const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{vaultLock.current=false;setVaultBusy(false);}};
+  const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{await refreshEchoStatus();vaultLock.current=false;setVaultBusy(false);}};
   const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
   const [protecting,setProtecting]=useState(false);
   useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
@@ -71,6 +74,33 @@ export default function SettingsScreen() {
       return false;
     }
     return true;
+  };
+  const changeEcho=()=>{
+    if(vaultLock.current)return;
+    const enabled=echoStatus?.enabled===true;
+    OracleAlert.alert(enabled?'Disable Vault Echo?':'Enable Vault Echo?',enabled?'The local recovery checkpoint will be erased. Your journal and external backup files will not be changed.':'Keep one additional, private text checkpoint on this device. It is not encrypted separately, excludes voice recordings, and can be lost if browser data or the device is erased. It is updated after verified journal changes and never restored automatically.',[
+      {text:'Cancel',style:'cancel'},
+      {text:enabled?'Disable and erase checkpoint':'Enable checkpoints',onPress:()=>{void runVaultAction(async()=>{
+        try{
+          if(enabled)await DreamRepository.disableEcho();
+          else{if(!mayMutateVault())return;await DreamRepository.enableEcho();}
+        }catch{OracleAlert.alert('Vault Echo unavailable','Checkpoint settings could not be verified. Keep a separate external backup.');}
+      });}},
+    ]);
+  };
+  const recoverCheckpoint=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    OracleAlert.alert('Recover from Vault Echo?', 'Restore missing dream IDs from your local checkpoint. Existing records stay intact. Voice recordings are not included.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Recover checkpoint',onPress:()=>{void runVaultAction(async()=>{
+        try{
+          const result=await DreamRepository.recoverEcho(mayMutateVault);
+          if(!result){OracleAlert.alert('No checkpoint available','There is no verified local recovery checkpoint.');return;}
+          if(!await verifyVaultCount(result.total))return;
+          OracleAlert.alert('Checkpoint recovery complete',result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+        }catch{OracleAlert.alert('Checkpoint recovery failed','The checkpoint could not be verified or restored. Keep your storage intact.');}
+      });}},
+    ]);
   };
   const recoverMissingDreams=()=>{
     if(vaultLock.current||!mayMutateVault())return;
@@ -249,6 +279,15 @@ export default function SettingsScreen() {
         </View>
         <View style={styles.backupActions}>
           <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
+          <View style={styles.protectionCard}>
+            <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{!echoStatus?'Checking checkpoint status…':!echoStatus.available?'Checkpoint status unavailable':!echoStatus.enabled?'Off · optional additional text checkpoint':echoStatus.checkpoint?echoStatus.checkpoint.recordCount+' dreams · '+new Date(echoStatus.checkpoint.capturedAt).toLocaleString():'Enabled · no verified checkpoint yet'}</Text>
+            {echoStatus?.warning?<Text style={styles.backupNote}>{echoStatus.warning}</Text>:null}
+            {echoStatus?.available?<OracleButton label={echoStatus.enabled?'Disable Vault Echo':'Enable Vault Echo'} secondary disabled={vaultBusy||(!echoStatus.enabled&&mutationBlocked)} onPress={changeEcho}/>:null}
+            {echoStatus?.checkpoint?<OracleButton label="Recover missing dreams from Vault Echo" secondary disabled={vaultBusy||mutationBlocked} onPress={recoverCheckpoint}/>:null}
+            <OracleButton label="Refresh checkpoint status" secondary disabled={vaultBusy} onPress={()=>{void refreshEchoStatus();}}/>
+            <Text style={styles.backupNote}>One optional local checkpoint, up to 1 million characters including metadata. No separate encryption or cloud upload. Export a private external backup for device loss or browser clearing.</Text>
+          </View>
           <OracleButton label="Recover missing dreams from backup" onPress={recoverMissingDreams} disabled={vaultBusy||mutationBlocked} secondary/>
           <Text style={styles.backupNote}>Recommended: recover missing dreams without overwriting your current records. Replacement is a separate destructive action.</Text>
           <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||mutationBlocked} secondary />
