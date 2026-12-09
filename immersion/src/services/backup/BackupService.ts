@@ -1,0 +1,37 @@
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import type { DreamRecord } from '@/core/models';
+import { createBackupJson, importBackupJson, mergeBackupJson } from '@/services/backup/BackupCore';
+
+export const BackupService = {
+  async exportDreams(dreams: DreamRecord[]): Promise<string> {
+    const payload = createBackupJson(dreams);
+    const directory = FileSystem.cacheDirectory;
+    if (!directory) throw new Error('No writable cache directory is available.');
+    const uri = `${directory}rem-oracle-backup-${Date.now()}.json`;
+    await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.UTF8 });
+    if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export REM ORACLE backup' });
+    return uri;
+  },
+
+  importJson: importBackupJson,
+
+  async pickAndImport(): Promise<number | null> {
+    const json=await pickJson();
+    return json===null?null:importBackupJson(json);
+  },
+  async pickAndMerge(mayMutate:()=>boolean){
+    const json=await pickJson();
+    return json===null?null:mergeBackupJson(json,mayMutate);
+  },
+};
+
+async function pickJson():Promise<string|null>{
+  const result=await DocumentPicker.getDocumentAsync({type:['application/json','text/json','text/plain'],copyToCacheDirectory:true,multiple:false});
+  if(result.canceled)return null;
+  const asset=result.assets[0];
+  if(!asset)throw new Error('The selected file could not be read.');
+  if(typeof asset.size==='number'&&asset.size>240_000_000)throw new Error('This backup is too large to import safely.');
+  return FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});
+}
