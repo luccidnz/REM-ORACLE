@@ -24,6 +24,11 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),'rem-oracle-upgrade-'));
 let context,page;
+const currentBaseline=process.env.REM_ORACLE_CURRENT_BASELINE==='true';
+const draftKey='rem-oracle.private-draft.v1',echoKey='rem-oracle.vault-echo.v1';
+const draftFixture=JSON.stringify({version:1,title:'Upgrade unfinished sentinel',content:'Fictional unfinished memory retained across the upgrade.',dreamDate:'2026-12-01',isLucid:true});
+let expectedEcho=null;
+const diagnosticDraft=currentBaseline?draftFixture:'FICTIONAL_DRAFT_SENTINEL';
 const text=v=>page.getByText(v,{exact:true}).filter({visible:true}).first();
 const label=v=>page.getByLabel(v,{exact:true}).filter({visible:true}).first();
 const wait=v=>text(v).waitFor({state:'visible',timeout:60000});
@@ -62,7 +67,7 @@ async function create(title,content){
 async function inspect(){
  await page.goto(base+'/vault-guardian.html',{waitUntil:'domcontentloaded'});await text('Inspect local storage').click();
  await page.waitForFunction(()=>document.getElementById('result')?.textContent?.startsWith('{'));
- const report=JSON.parse(await page.locator('#result').textContent());assert.equal(report.version,2);assert.equal(report.webStorage.status,'enumerated');assert.equal(report.webStorage.privateDraftPresent,true);assert.equal(report.webStorage.privateDraftCharacters,'FICTIONAL_DRAFT_SENTINEL'.length);assert.ok(!JSON.stringify(report).includes('FICTIONAL_DRAFT_SENTINEL'),'Report must never expose draft content');assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.private-draft.v1')),'FICTIONAL_DRAFT_SENTINEL','Diagnostic must leave recovery draft unchanged');assert.equal(report.origin,base);assert.equal(report.opfs.status,'enumerated');assert.equal(report.opfs.truncated,false);assert.deepEqual(report.opfs.errors,[]);return report.opfs.entries.sort((a,b)=>a.path.localeCompare(b.path));
+ const report=JSON.parse(await page.locator('#result').textContent());assert.equal(report.version,2);assert.equal(report.webStorage.status,'enumerated');assert.equal(report.webStorage.privateDraftPresent,true);assert.equal(report.webStorage.privateDraftCharacters,diagnosticDraft.length);assert.ok(!JSON.stringify(report).includes(currentBaseline?'Upgrade unfinished sentinel':'FICTIONAL_DRAFT_SENTINEL'),'Report must never expose draft content');assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),diagnosticDraft,'Diagnostic must leave recovery draft unchanged');assert.equal(report.origin,base);assert.equal(report.opfs.status,'enumerated');assert.equal(report.opfs.truncated,false);assert.deepEqual(report.opfs.errors,[]);return report.opfs.entries.sort((a,b)=>a.path.localeCompare(b.path));
 }
 try{
  await launch();await openApp(true);
@@ -71,6 +76,17 @@ try{
  await create('Upgrade sentinel forest','Fictional dream: walked through a forest under silver moonlight.');
  await label('Locate dream on map').click();await wait('Dream Map');
  const before=identity(await exportVault({enableTesterPro:true}));assert.equal(before.length,2);assert.equal(new Set(before.map(d=>d.id)).size,2);
+ if(currentBaseline){
+  await text('Enable Vault Echo').click();
+  const enable=text('Enable checkpoints');if(await enable.isVisible())await enable.click();
+  await text('Disable Vault Echo').waitFor({timeout:30000});
+  expectedEcho=await page.evaluate(key=>localStorage.getItem(key),echoKey);
+  assert.ok(expectedEcho,'Previous live version must produce its opted-in checkpoint');
+  const checkpointDreams=JSON.parse(JSON.parse(JSON.parse(expectedEcho).checkpoint).payload).dreams;
+  assert.deepEqual(identity(checkpointDreams),before);
+  await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:draftKey,raw:draftFixture});
+  console.log('[vault upgrade] current live baseline checkpoint and fictional unfinished draft established');
+ }
  console.log('[vault upgrade] previous build exported two saved records');
  await context.close();context=null;
  // Establish persistence on the old version before changing any assets.
@@ -84,17 +100,29 @@ try{
  await page.goto(base+'/vault-guardian.html',{waitUntil:'domcontentloaded'});
  // Synthetic legacy directory: never touch real tester data. Candidate startup must preserve it.
  await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('.ahp-vault-guardian-synthetic',{create:true});const file=await dir.getFileHandle('preserve.txt',{create:true});const writer=await file.createWritable();await writer.write('fictional legacy recovery sentinel');await writer.close();});
- await page.evaluate(()=>localStorage.setItem('rem-oracle.private-draft.v1','FICTIONAL_DRAFT_SENTINEL'));
+ if(!currentBaseline)await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:draftKey,raw:diagnosticDraft});
+ else {assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),draftFixture);assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),expectedEcho);}
  const first=await inspect();const second=await inspect();
- await page.evaluate(()=>localStorage.removeItem('rem-oracle.private-draft.v1'));
+ if(!currentBaseline)await page.evaluate(key=>localStorage.removeItem(key),draftKey);
  assert.ok(first.some(e=>e.path==='/.ahp-vault-guardian-synthetic/preserve.txt'&&e.bytes>0),'Diagnostic must detect legacy sentinel');
  assert.deepEqual(second,first,'Diagnostic scans must not modify OPFS metadata');
  console.log('[vault upgrade] metadata scans completed without changes');
  await openApp(false);
  const after=identity(await exportVault());assert.deepEqual(after,before,'Existing narratives and record identity must survive the version upgrade');
+ if(currentBaseline){assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),expectedEcho,'Opted-in checkpoint must survive current live upgrade byte-for-byte');assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),draftFixture,'Unfinished draft must survive candidate startup');await text('Disable Vault Echo').waitFor({timeout:30000});}
  const legacy=await page.evaluate(async()=>{const root=await navigator.storage.getDirectory();const dir=await root.getDirectoryHandle('.ahp-vault-guardian-synthetic');return (await (await dir.getFileHandle('preserve.txt')).getFile()).text();});
  assert.equal(legacy,'fictional legacy recovery sentinel','Candidate startup must preserve the legacy directory contents');
  await context.close();context=null;
  await launch();await openApp(false);assert.deepEqual(identity(await exportVault()),before,'Vault must survive another full browser restart');
+ if(currentBaseline){
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),expectedEcho,'Opted-in checkpoint must survive candidate restart');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),draftKey),draftFixture,'Unfinished draft must survive candidate restart');
+  await label('Back').click();await text('Map').click();await wait('Dream Map');
+  await label('Record a dream').click();await wait('Recovered unfinished dream');
+  assert.equal(await label('Dream title').inputValue(),'Upgrade unfinished sentinel');
+  assert.equal(await label('Dream memory').inputValue(),'Fictional unfinished memory retained across the upgrade.');
+  assert.equal(await label('Dream date in year month day format').inputValue(),'2026-12-01');
+  console.log('[vault upgrade] current live baseline: opted-in checkpoint, unfinished draft and both dream identities retained across upgrade and restart');
+ }
  console.log('[vault upgrade] passed: same-origin upgrade + restart retained both fictional records');
 }finally{if(context)await context.close();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});}
