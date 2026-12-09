@@ -58,6 +58,10 @@ try{
    await page.getByText(/^oracle summary$/i).filter({visible:true}).first().waitFor();
  };
  await label('Record a dream').click();
+ await text('Yesterday').click();
+ const yesterday=await page.evaluate(()=>{const d=new Date();d.setDate(d.getDate()-1);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');});
+ assert.equal(await label('Dream date in year month day format').inputValue(),yesterday);
+ await text('Today').click();
  await label('Dream title').fill('Recovered smoke memory');
  await label('Dream memory').fill('A fictional unfinished memory for recovery testing.');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.private-draft.v1')||'null')?.title==='Recovered smoke memory');
@@ -199,7 +203,14 @@ try{
  await label('Search the dream journal').fill('title:qa-no-such-dream-293');
  await waitText('No matching dreams');
  await label('Clear search').click();await waitText('Browser smoke river');
- step('Field-specific journal query and clearing verified');
+ await text('Search quick filters').click();
+ await text('Water imagery').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
+ await label('Search the dream journal').fill('title:"unfinished');
+ await waitText('Finish the quoted phrase before applying quick filters.');
+ await label('Clear search').click();
+ await text('Hide quick filters').click();
+ step('Field-specific journal query, quick filters and clearing verified');
  await text('Insights').click();
  await waitText('Organic Discoveries');
  await text('Archaeology').click();await waitText('Dream Archaeology');
