@@ -12,3 +12,12 @@ test('shared theme dependency is detected per dream, including mixed support and
 test('emotional date range is inclusive, relative to newest permitted recording and excludes invalid dates',async()=>{const {emotionalWindow}=await import('../.core-build/src/core/map/observatoryEvidence.js');const ds=[{id:'old',dreamDate:'2026-06-30'},{id:'edge',dreamDate:'2026-07-03'},{id:'new',dreamDate:'2026-08-01'},{id:'bad',dreamDate:'2026-02-30'}];assert.deepEqual(emotionalWindow(ds,30).map(d=>d.id),['edge','new']);assert.equal(emotionalWindow(ds,null).length,4);});
 
 test('invalid calendar days cannot distort elapsed placement or dated bounds',async()=>{const {chronologicalEvidence,emotionalChartDates}=await import('../.core-build/src/core/map/observatoryEvidence.js');const days=[{id:'bad',dreamDate:'2026-02-30'},{id:'b',dreamDate:'2026-03-05'},{id:'a',dreamDate:'2026-03-01'}];assert.deepEqual(chronologicalEvidence(days).map(d=>d.id),['a','b','bad']);assert.deepEqual(emotionalChartDates(chronologicalEvidence(days).map(d=>({date:d.dreamDate}))),{first:'2026-03-01',last:'2026-03-05',unknown:1});assert.equal(elapsedPosition('2026-02-30','2026-02-01','2026-03-05'),null);assert.equal(elapsedPosition('2026-03-01','2026-02-30','2026-03-05'),null);assert.equal(elapsedPosition('2024-02-29','2024-02-28','2024-03-01'),.5);});
+
+test('motif recurrence ignores invalid dates, deduplicates and respects selected IDs',async()=>{
+ const {motifRecurrence}=await import('../.core-build/src/core/map/observatoryEvidence.js');
+ const entries=[{id:'a',dreamDate:'2026-01-01'},{id:'b',dreamDate:'2026-01-01'},{id:'c',dreamDate:'2026-02-01'},{id:'d',dreamDate:'2026-02-05'},{id:'bad',dreamDate:'2026-02-30'},{id:'outside',dreamDate:'2025-01-01'}];
+ const ids=new Set(['a','b','c','d','bad']);
+ assert.deepEqual(motifRecurrence([...entries,entries[0]],ids),{count:5,datedCount:4,distinctDates:3,first:'2026-01-01',last:'2026-02-05',longestGap:31,latestGap:4});
+ assert.equal(motifRecurrence(entries,new Set(['a'])).longestGap,null);
+ assert.equal(motifRecurrence(entries,new Set()).first,null);
+});
