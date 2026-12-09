@@ -58,6 +58,16 @@ export default function SettingsScreen() {
     }
   };
 
+  // The store may report hydration errors without rejecting its promise.
+  const verifyVaultCount=async(expected:number)=>{
+    await hydrateDreams();
+    const state=useDreamStore.getState();
+    if(state.error||state.dreams.length!==expected){
+      OracleAlert.alert('Vault readback unverified','The operation finished, but the journal could not confirm the expected records. Keep your original backup and use Vault Guardian before retrying.');
+      return false;
+    }
+    return true;
+  };
   const importBackup = () => {
     if(vaultLock.current)return;
     OracleAlert.alert(
@@ -72,7 +82,7 @@ export default function SettingsScreen() {
               try {
                 const count = await BackupService.pickAndImport();
                 if (count === null) return;
-                await hydrateDreams();
+                if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Vault restored', `${count} ${count === 1 ? 'dream' : 'dreams'} imported and the Dream Map rebuilt.`);
               } catch (error) {
                 OracleAlert.alert('Import failed', error instanceof Error ? error.message : 'The selected file is not a valid REM ORACLE backup.');
@@ -96,6 +106,7 @@ export default function SettingsScreen() {
             try {
               await clearDraft();
               await clearVault();
+              if(!await verifyVaultCount(0))return;
               OracleAlert.alert('Vault erased', 'The local dream vault has been cleared.');
             } catch (error) {
               OracleAlert.alert('Erase failed', error instanceof Error ? error.message : 'The local vault could not be erased.');
@@ -120,7 +131,7 @@ export default function SettingsScreen() {
               try {
                 const demo = require('../demo/rem-oracle-demo-universe.json');
                 const count = await BackupService.importJson(JSON.stringify(demo));
-                await hydrateDreams();
+                if(!await verifyVaultCount(count))return;
                 OracleAlert.alert('Demo universe ready', `${count} test dreams loaded and the Dream Map rebuilt.`);
               } catch (error) {
                 OracleAlert.alert('Demo seed failed', error instanceof Error ? error.message : 'The bundled demo universe could not be loaded.');
