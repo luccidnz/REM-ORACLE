@@ -37,3 +37,10 @@ test('structured search supports exclusions and evidence without accepting inval
 });
 
 test('exact canonical filters avoid substring collisions',()=>{const d={id:'a',title:'waterfall',content:'water',dreamDate:'2026-03-01',analysis:{summary:'',symbols:[{label:'Waterfall',canonical:'waterfall'}],themes:[{label:'Change',key:'change'}]}};assert.ok(matchesDreamQuery(d,'symbol:water'));assert.ok(!matchesDreamQuery(d,'symbolid:water'));assert.ok(matchesDreamQuery(d,'symbolid:waterfall themeid:change'));});
+
+test('journey progress counts unique permitted dreams and excludes out-of-view visits',async()=>{
+ const {journeyProgress}=await import('../.core-build/src/core/map/explorationTrail.js');
+ assert.deepEqual(journeyProgress([{id:'a'},{id:'b'},{id:'a'}],['a','outside','a']),{total:2,explored:1,remaining:1});
+ assert.deepEqual(journeyProgress([{id:'a'}],[]),{total:1,explored:0,remaining:1});
+ assert.deepEqual(journeyProgress([],['a']),{total:0,explored:0,remaining:0});
+});
