@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { BackHandler,Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { BackHandler,Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { router,useFocusEffect,useNavigation,Stack } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
@@ -22,7 +22,7 @@ import { todayIso } from '@/utils/date';
 import { colours, gradients, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { deleteTransientAudio } from '@/services/audio/transientAudio';
 import {loadDraft,saveDraft,clearDraft} from '@/services/draft/draftStorage';
-import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft} from '@/core/map/draftRecovery';
+import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft,captureDateOffset,captureWordCount} from '@/core/map/draftRecovery';
 
 
 async function restorePlaybackMode() {
@@ -45,6 +45,8 @@ const PROMPTS = [
 ];
 
 export default function NewDreamScreen() {
+  const {width,fontScale}=useWindowDimensions();
+  const compact=width<350||fontScale>1.3;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [dreamDate, setDreamDate] = useState(todayIso());
@@ -101,6 +103,7 @@ export default function NewDreamScreen() {
   const seconds = Math.max(0, Math.round((recorderState.durationMillis ?? 0) / 1000));
 
   const promptRows = useMemo(() => PROMPTS, []);
+  const wordCount=useMemo(()=>captureWordCount(content),[content]);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
   const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
     if(!draftReady||busyRef.current||saving||savedRef.current||leaveRequested.current)return;
@@ -266,9 +269,9 @@ Your draft is still here so you can try again.`);
       <Stack.Screen options={{gestureEnabled:false}}/>
       <LinearGradient colors={['#141127', '#080A18', '#0F1220']} style={StyleSheet.absoluteFill} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.header}>
+        <View style={[styles.header,compact&&styles.headerWrap]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} disabled={busy||saving} onPress={discardAndClose}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
-          <Text style={styles.headerTitle}>Record Dream</Text>
+          <Text style={[styles.headerTitle,compact&&{flex:1,textAlign:'center',fontSize:18}]}>Record Dream</Text>
           <Pressable accessibilityRole="button" disabled={busy||saving||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
@@ -315,7 +318,7 @@ Your draft is still here so you can try again.`);
                 accessibilityLabel="Dream date in year month day format"
               />
             </View>
-
+            <View style={styles.dateShortcuts}>{[0,-1].map(offset=><Pressable key={offset} accessibilityRole="button" disabled={!draftReady||busy||saving||savedRef.current} onPress={()=>{const date=captureDateOffset(new Date(),offset);if(date)setDreamDate(date);}} style={styles.dateChip}><Text style={styles.promptText}>{offset===0?'Today':'Yesterday'}</Text></Pressable>)}</View>
           </View>
 
           <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to reveal a memory cue</Text></View>
@@ -343,7 +346,7 @@ Your draft is still here so you can try again.`);
               style={styles.contentInput}
               maxLength={20_000}
             />
-            <View style={styles.counterRow}><Text style={styles.counter}>{content.length.toLocaleString()} / 20,000</Text></View>
+            <View style={styles.counterRow}><Text style={styles.counter}>{wordCount.toLocaleString()} {wordCount===1?'word':'words'} · {content.length.toLocaleString()} / 20,000</Text></View>
           </GlassCard>
 
           <GlassCard style={styles.optionCard}>
@@ -386,6 +389,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colours.void },
   flex: { flex: 1 },
   header: { height: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
+  headerWrap:{height:'auto',minHeight:72,paddingVertical:8,gap:6},
+  dateShortcuts:{flexDirection:'row',flexWrap:'wrap',gap:8,paddingBottom:12},dateChip:{minHeight:44,justifyContent:'center',paddingHorizontal:14,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12},
   close: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border },
   headerTitle: { ...typography.h2, color: colours.text },
   saveMini: { minWidth: 76, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B358B', borderWidth: 1, borderColor: '#987BB6' },
