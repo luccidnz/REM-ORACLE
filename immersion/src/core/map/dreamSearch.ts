@@ -51,7 +51,9 @@ export const quickDreamFilters=[
 export function queryHasToken(query:string,token:string){
  return (query.match(/(?:[^\s"]+|"[^"]*")+/g)??[]).some(raw=>normalize(raw)===normalize(token));
 }
+export function hasUnclosedQueryQuote(query:string){return (query.match(/"/g)?.length??0)%2!==0;}
 export function toggleQueryToken(query:string,token:string){
+ if(hasUnclosedQueryQuote(query))return query;
  if(!quickDreamFilters.some(f=>f.token===token))return query;
  const words=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
  if(queryHasToken(query,token))return words.filter(raw=>normalize(raw)!==normalize(token)).join(' ');
