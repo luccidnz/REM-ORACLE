@@ -252,6 +252,16 @@ export const DreamRepository = {
       const plan=missingVaultRecords(existing,records);
       // Portable backups cannot restore device-bound audio references.
       const missing=plan.missing.map(record=>refreshSavedReading({...record,audioUri:null}));
+      const verify=async()=>{
+        const confirmed=await readDreams(db);
+        const byId=new Map(confirmed.map(d=>[d.id,d]));
+        if(confirmed.length!==existing.length+missing.length)throw new Error('Merged vault count could not be confirmed');
+        for(const expected of [...existing,...missing]){
+          const actual=byId.get(expected.id);
+          if(!actual||actual.title!==expected.title||actual.content!==expected.content||actual.dreamDate!==expected.dreamDate||actual.createdAt!==expected.createdAt||actual.updatedAt!==expected.updatedAt||actual.isLucid!==expected.isLucid||actual.isPinned!==expected.isPinned||actual.isFavourite!==expected.isFavourite||actual.audioUri!==expected.audioUri)throw new Error('Merged vault record readback could not be confirmed');
+        }
+        return confirmed.length;
+      };
       if(missing.length){
         await db.withTransactionAsync(async()=>{
           for(const dream of missing){
@@ -262,12 +272,10 @@ export const DreamRepository = {
             );
           }
           await writeGraph(db,await readDreams(db));
+          await verify(); // Any mismatch rolls back the entire merge.
         });
       }
-      const confirmed=await readDreams(db);
-      const ids=new Set(confirmed.map(d=>d.id));
-      if(confirmed.length!==existing.length+missing.length||[...plan.expectedIds].some(id=>!ids.has(id)))throw new Error('Merged vault readback could not be confirmed');
-      return {added:missing.length,skipped:plan.skipped,total:confirmed.length};
+      return {added:missing.length,skipped:plan.skipped,total:await verify()};
     });
   },
 
