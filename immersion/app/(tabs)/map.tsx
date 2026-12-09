@@ -20,6 +20,7 @@ import { directResonance,livingConstellations,formationMembers,focusFormationLay
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
+import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { formatDreamDate } from '@/utils/date';
 import { dreamsSince } from '@/core/map/riverOfTime';
 import { RiverOfTime } from '@/components/map/RiverOfTime';
@@ -54,6 +55,7 @@ const WINDOWS = [
 export default function DreamMapScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const vaultError=useDreamStore((state)=>state.error);
+  const vaultLoading=useDreamStore(state=>state.loading);
   const connections = useDreamStore((state) => state.connections);
   const selectedDreamId = useDreamStore((state) => state.selectedDreamId);
   const setSelectedDream = useDreamStore((state) => state.setSelectedDream);
@@ -266,7 +268,7 @@ export default function DreamMapScreen() {
           <View style={styles.headerCopy}><Text style={styles.title}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
           <View style={styles.headerActions}>
             <Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={soundEnabled?colours.cyan:colours.textMuted}/></Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel="Record a dream" onPress={()=>router.push('/dream/new')} style={styles.add}><WebSafeIcon name="add" size={30} color={colours.white}/></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Record a dream" disabled={vaultLoading} accessibilityState={{disabled:vaultLoading}} onPress={()=>router.push('/dream/new')} style={styles.add}><WebSafeIcon name="add" size={30} color={colours.white}/></Pressable>
           </View>
         </View>
         <View style={[styles.modeTabs,compactLandscape&&styles.landscapeModes]}>{MODES.map(entry=>{const locked=entry.key==='timeline'&&!timelineUnlocked,active=mode===entry.key;return <Pressable key={entry.key} accessibilityRole="button" accessibilityLabel={locked?'Timeline, Pro feature':entry.label} accessibilityState={{selected:active}} onPress={()=>selectMode(entry.key)} style={[styles.modeTab,active&&styles.modeActive]}><Text style={[styles.modeText,active&&styles.modeTextActive]}>{locked?'🔒 ':''}{entry.label}</Text></Pressable>;})}</View>
@@ -305,16 +307,17 @@ export default function DreamMapScreen() {
               <LinearGradient colors={['rgba(8,9,24,.2)', 'rgba(9,10,26,.8)', '#0C0D20']} locations={[0, .43, 1]} style={StyleSheet.absoluteFill} />
               <View style={styles.emptyContent}>
                 <View style={styles.sealRing}><Image accessible={false} source={require('../../assets/branding/seal.png')} style={styles.seal} /></View>
-                <Text style={styles.emptyTitle}>{dreams.length ? 'A quiet stretch of time' : 'Light your first orb'}</Text>
-                <Text style={styles.emptyBody}>{dreams.length
-                  ? 'Your dreams fall outside this window. Open the full timeline to find them.'
+                <Text style={styles.emptyTitle}>{vaultLoading?'Checking your dream vault…':dreams.length?(mode==='timeline'?'A quiet stretch of time':'No dreams in this view'):'Light your first orb'}</Text>
+                <Text style={styles.emptyBody}>{vaultLoading?'Your saved dreams will appear when the local read completes.':dreams.length
+                  ? mode==='timeline'?'Your dreams fall outside this window. Open the full timeline to find them.':'Your recorded dreams are still in the journal. Return to the Universe to explore them.'
                   : 'A face, a colour, a place you almost remember. Save one fragment and it takes its place among the stars.'}</Text>
-                <Pressable accessibilityRole="button" style={styles.emptyAction} onPress={() => dreams.length ? setWindowDays(null) : router.push('/dream/new')}>
-                  <Text style={styles.emptyActionText}>{dreams.length ? 'Show all dreams' : 'Record first dream'}</Text>
+                {!vaultLoading?<Pressable accessibilityRole="button" style={styles.emptyAction} onPress={() => dreams.length ? mode==='timeline'?setWindowDays(null):selectMode('universe') : router.push('/dream/new')}>
+                  <Text style={styles.emptyActionText}>{dreams.length ? mode==='timeline'?'Show all dreams':'Return to Universe' : 'Record first dream'}</Text>
                   <WebSafeIcon name="arrow-forward" size={16} color="#EFEBFF" />
-                </Pressable>
+                </Pressable>:null}
               </View>
             </View>
+            {!vaultLoading&&!dreams.length?<VaultProtectionCard compact/>:null}
             <Text style={styles.emptyHint}>Your universe grows with every recorded memory.</Text>
           </ScrollView>
         ) : null}
