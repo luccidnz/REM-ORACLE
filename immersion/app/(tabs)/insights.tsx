@@ -68,6 +68,11 @@ export default function InsightsScreen() {
   const [motifKind,setMotifKind]=useState<'all'|'symbol'|'theme'>('all');
   const shownMotifs=evidence.motifs.filter(m=>motifKind==='all'||m.kind===motifKind);
 
+  if(vaultError)return <Screen>
+    <VeilHeader title="Oracle Insights" body="Your dream patterns will return when the local vault can be read."/>
+    <View accessibilityRole="alert" style={styles.historyNotice}><WebSafeIcon name="warning-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Vault read unavailable</Text><Text style={styles.historyBody}>Analysis and counts cannot be verified. Keep your existing storage intact.</Text></View></View>
+    <Pressable accessibilityRole="button" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}><WebSafeIcon name="albums-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Open journal to retry</Text><Text style={styles.historyBody}>Check the vault before continuing.</Text></View><WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/></Pressable>
+  </Screen>;
   return (
     <Screen>
       <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
@@ -79,16 +84,13 @@ export default function InsightsScreen() {
         <StatCard value={visibleConnections.length} label="Links" />
       </View>
 
-      {vaultError ? (
-        <View accessibilityRole="alert" style={styles.historyNotice}><WebSafeIcon name="warning-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Vault read unavailable</Text><Text style={styles.historyBody}>These counts cannot be verified. Do not clear your existing storage.</Text></View></View>
-      ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Open complete dream journal" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}>
         <WebSafeIcon name="albums-outline" size={20} color={colours.amber}/>
-        <View style={{flex:1}}><Text style={styles.historyTitle}>{vaultError?'Open journal to retry':`Complete journal · ${dreams.length} ${dreams.length===1?'dream':'dreams'}`}</Text><Text style={styles.historyBody}>The journal includes all saved dates, not only the Insights window.</Text></View>
+        <View style={{flex:1}}><Text style={styles.historyTitle}>{`Complete journal · ${dreams.length} ${dreams.length===1?'dream':'dreams'}`}</Text><Text style={styles.historyBody}>The journal includes all saved dates, not only the Insights window.</Text></View>
         <WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/>
       </Pressable>
 
-      {!vaultError && !deepUnlocked && dreams.length > visibleDreams.length ? (
+      {!deepUnlocked && dreams.length > visibleDreams.length ? (
         <Pressable style={styles.historyNotice} onPress={() => router.push('/paywall')}>
           <WebSafeIcon name="time-outline" size={20} color={colours.amber} />
           <View style={{ flex: 1 }}><Text style={styles.historyTitle}>30-day insight window</Text><Text style={styles.historyBody}>{dreams.length - visibleDreams.length} older dreams remain in your vault. Pro reveals the full long-range arc.</Text></View>
