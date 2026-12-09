@@ -60,7 +60,7 @@ export default function ProfileScreen() {
         </View>
         <Text style={styles.vaultNote}>{vaultError?'Keep your existing storage intact and retry from the Journal.': 'Local records are not a separate backup. Keep a copy outside this device or browser.'}</Text>
         <MenuRow icon="albums-outline" label="Inspect dream journal" onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}/>
-        {Platform.OS==='web'?<MenuRow icon="search-outline" label="Read-only storage diagnostics" detail="Inspect storage metadata without opening SQLite" onPress={()=>{window.open('/vault-guardian.html','_blank','noopener,noreferrer');}}/>:null}
+        {Platform.OS==='web'?<MenuRow icon="search-outline" label="Read-only storage diagnostics" detail="Leaves this screen; close other REM ORACLE windows first" onPress={()=>{window.location.assign('/vault-guardian.html');}}/>:null}
         <MenuRow icon="save-outline" label="Backup options" onPress={()=>router.push('/settings')} last/>
       </GlassCard>
       {tier === 'free' ? (
