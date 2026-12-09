@@ -219,6 +219,9 @@ export default function NewDreamScreen() {
         setFormError(parsed.error.issues[0]?.message ?? 'Check the dream details and try again.');
         return;
       }
+      // Recording teardown can await native work; recheck immediately before writing.
+      const latestVault=useDreamStore.getState();
+      if(latestVault.error||latestVault.loading||latestVault.saving){setFormError('The vault changed while preparing the entry. Your draft is retained; retry after checking the journal.');return;}
       setFormError(null);
       const dream = await createDream(parsed.data);
       savedRef.current = true;
