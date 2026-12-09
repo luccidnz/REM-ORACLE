@@ -8,6 +8,8 @@ import { refreshSavedReading } from '@/core/analysis/refreshSavedReading';
 import { stableId } from '@/utils/hash';
 import { getDatabase } from '../database';
 import { missingVaultRecords } from '@/core/map/vaultMerge';
+import { VaultEchoService } from '@/services/backup/VaultEchoService';
+import { withVaultEchoLock } from '@/services/backup/echoStorage';
 
 interface DreamRow {
   id: string;
@@ -108,7 +110,7 @@ async function writeGraph(db: SQLiteDatabase, dreams: DreamRecord[]): Promise<Dr
 const operationTails = new WeakMap<SQLiteDatabase, Promise<void>>();
 function serialOperation<T>(db: SQLiteDatabase, task:()=>Promise<T>):Promise<T>{
   const before=operationTails.get(db)??Promise.resolve();
-  const run=before.then(task);
+  const run=before.then(()=>withVaultEchoLock(task));
   const tail=run.then(()=>undefined,()=>undefined);
   operationTails.set(db,tail);
   void tail.then(()=>{if(operationTails.get(db)===tail)operationTails.delete(db);});
@@ -151,6 +153,42 @@ async function getReadyDatabase(): Promise<SQLiteDatabase> {
   return db;
 }
 
+async function captureVault(db:SQLiteDatabase){
+  // A committed dream remains saved even if the optional second copy fails.
+  try{await VaultEchoService.capture(await readDreams(db));}catch{VaultEchoService.noteReadFailure();}
+}
+async function mergeMissingUnderLock(db:SQLiteDatabase,records:DreamRecord[]):Promise<{added:number;skipped:number;total:number}>{
+      const existing=await readDreams(db);
+      const plan=missingVaultRecords(existing,records);
+      // Portable backups cannot restore device-bound audio references.
+      const missing=plan.missing.map(record=>refreshSavedReading({...record,audioUri:null}));
+      const verify=async()=>{
+        const confirmed=await readDreams(db);
+        const byId=new Map(confirmed.map(d=>[d.id,d]));
+        if(confirmed.length!==existing.length+missing.length)throw new Error('Merged vault count could not be confirmed');
+        for(const expected of [...existing,...missing]){
+          const actual=byId.get(expected.id);
+          if(!actual||actual.title!==expected.title||actual.content!==expected.content||actual.dreamDate!==expected.dreamDate||actual.createdAt!==expected.createdAt||actual.updatedAt!==expected.updatedAt||actual.isLucid!==expected.isLucid||actual.isPinned!==expected.isPinned||actual.isFavourite!==expected.isFavourite||actual.audioUri!==expected.audioUri)throw new Error('Merged vault record readback could not be confirmed');
+        }
+        return confirmed.length;
+      };
+      if(missing.length){
+        await db.withTransactionAsync(async()=>{
+          for(const dream of missing){
+            await db.runAsync(
+              `INSERT INTO dreams(id,title,content,dream_date,created_at,updated_at,is_lucid,audio_uri,analysis_json,position_x,position_y,position_z,cluster_id,is_pinned,is_favourite)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+              [dream.id,dream.title,dream.content,dream.dreamDate,dream.createdAt,dream.updatedAt,dream.isLucid?1:0,null,JSON.stringify(dream.analysis),dream.position.x,dream.position.y,dream.position.z,dream.clusterId,dream.isPinned?1:0,dream.isFavourite?1:0]
+            );
+          }
+          await writeGraph(db,await readDreams(db));
+          await verify(); // Any mismatch rolls back the entire merge.
+        });
+      }
+      const total=await verify();
+      if(missing.length)await captureVault(db);
+      return {added:missing.length,skipped:plan.skipped,total};
+}
 export const DreamRepository = {
   async list(): Promise<DreamRecord[]> {
     const db = await getReadyDatabase();
@@ -214,6 +252,7 @@ export const DreamRepository = {
     const laidOut=await writeGraph(db,await readDreams(db));
     saved=laidOut.find(item=>item.id===id)??dream;
     });
+    await captureVault(db);
     return saved;
     });
   },
@@ -223,6 +262,7 @@ export const DreamRepository = {
     if(patch.isPinned===undefined&&patch.isFavourite===undefined)return;
     await serialOperation(db,async()=>{
       await db.runAsync('UPDATE dreams SET is_pinned=COALESCE(?,is_pinned), is_favourite=COALESCE(?,is_favourite), updated_at=? WHERE id=?',[patch.isPinned===undefined?null:Number(patch.isPinned),patch.isFavourite===undefined?null:Number(patch.isFavourite),new Date().toISOString(),id]);
+      await captureVault(db);
     });
   },
 
@@ -231,6 +271,7 @@ export const DreamRepository = {
     await serialOperation(db,async()=>{
       const row=await db.getFirstAsync<DreamRow>('SELECT * FROM dreams WHERE id = ?',[id]);
       if(!row)return;
+      await VaultEchoService.invalidate();
       let retained=false;
       await db.withTransactionAsync(async()=>{
         await db.runAsync('DELETE FROM dream_connections WHERE from_dream_id=? OR to_dream_id=?',[id,id]);
@@ -239,6 +280,7 @@ export const DreamRepository = {
         retained=Boolean(row.audio_uri&&remaining.some(d=>d.audioUri===row.audio_uri));
         await writeGraph(db,remaining);
       });
+      await captureVault(db);
       if(!retained)await deleteLocalAudio(row.audio_uri);
     });
   },
@@ -247,35 +289,26 @@ export const DreamRepository = {
   // always win, including flags, narrative and locally attached voice notes.
   async mergeMissing(records: DreamRecord[]): Promise<{added:number;skipped:number;total:number}> {
     const db=await getReadyDatabase();
+    return serialOperation(db,()=>mergeMissingUnderLock(db,records));
+  },
+  async echoStatus(){return withVaultEchoLock(()=>VaultEchoService.status());},
+  async enableEcho(){
+    const db=await getReadyDatabase();
     return serialOperation(db,async()=>{
-      const existing=await readDreams(db);
-      const plan=missingVaultRecords(existing,records);
-      // Portable backups cannot restore device-bound audio references.
-      const missing=plan.missing.map(record=>refreshSavedReading({...record,audioUri:null}));
-      const verify=async()=>{
-        const confirmed=await readDreams(db);
-        const byId=new Map(confirmed.map(d=>[d.id,d]));
-        if(confirmed.length!==existing.length+missing.length)throw new Error('Merged vault count could not be confirmed');
-        for(const expected of [...existing,...missing]){
-          const actual=byId.get(expected.id);
-          if(!actual||actual.title!==expected.title||actual.content!==expected.content||actual.dreamDate!==expected.dreamDate||actual.createdAt!==expected.createdAt||actual.updatedAt!==expected.updatedAt||actual.isLucid!==expected.isLucid||actual.isPinned!==expected.isPinned||actual.isFavourite!==expected.isFavourite||actual.audioUri!==expected.audioUri)throw new Error('Merged vault record readback could not be confirmed');
-        }
-        return confirmed.length;
-      };
-      if(missing.length){
-        await db.withTransactionAsync(async()=>{
-          for(const dream of missing){
-            await db.runAsync(
-              `INSERT INTO dreams(id,title,content,dream_date,created_at,updated_at,is_lucid,audio_uri,analysis_json,position_x,position_y,position_z,cluster_id,is_pinned,is_favourite)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-              [dream.id,dream.title,dream.content,dream.dreamDate,dream.createdAt,dream.updatedAt,dream.isLucid?1:0,null,JSON.stringify(dream.analysis),dream.position.x,dream.position.y,dream.position.z,dream.clusterId,dream.isPinned?1:0,dream.isFavourite?1:0]
-            );
-          }
-          await writeGraph(db,await readDreams(db));
-          await verify(); // Any mismatch rolls back the entire merge.
-        });
-      }
-      return {added:missing.length,skipped:plan.skipped,total:await verify()};
+      const records=await readDreams(db);
+      await VaultEchoService.enable();
+      await VaultEchoService.capture(records);
+      return VaultEchoService.status();
+    });
+  },
+  async disableEcho(){return withVaultEchoLock(()=>VaultEchoService.disable());},
+  async recoverEcho(mayMutate:()=>boolean){
+    const db=await getReadyDatabase();
+    return serialOperation(db,async()=>{
+      const records=await VaultEchoService.records();
+      if(!records)return null;
+      if(!mayMutate())throw new Error('Vault busy or unavailable; recovery was not started.');
+      return mergeMissingUnderLock(db,records);
     });
   },
 
@@ -284,6 +317,7 @@ export const DreamRepository = {
     await serialOperation(db,async()=>{
     const existing = await readDreams(db);
     const dreams = records.map(refreshSavedReading);
+    await VaultEchoService.invalidate();
     await db.withTransactionAsync(async () => {
       await db.runAsync('DELETE FROM dream_connections');
       await db.runAsync('DELETE FROM dreams');
@@ -303,6 +337,7 @@ export const DreamRepository = {
       }
       await writeGraph(db, dreams);
     });
+    await captureVault(db);
     const retainedAudio = new Set(dreams.map((dream) => dream.audioUri).filter((uri): uri is string => Boolean(uri)));
     await Promise.all(existing.filter((dream) => dream.audioUri && !retainedAudio.has(dream.audioUri)).map((dream) => deleteLocalAudio(dream.audioUri)));
     });
