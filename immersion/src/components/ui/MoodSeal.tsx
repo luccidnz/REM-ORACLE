@@ -6,14 +6,16 @@ import {orbAppearance} from '@/core/map/orbAppearance';
 export const MoodSeal=memo(function MoodSeal({dreamId,size=36}:{dreamId:string;size?:number}){
  const a=useMemo(()=>orbAppearance(dreamId),[dreamId]);
  const shapes=useMemo(()=>{
+ const curve=.5+.5*Math.sin(a.phase*2.37+a.tilt*4.1);
+ const asym=.5+.5*Math.cos(a.phase*1.71+a.spread*3.2);
  const shapes:{x:number;y:number;w:number;h:number;r:number;angle:number;opacity:number}[]=[];
  const add=(x:number,y:number,w:number,h:number,r:number,angle:number,opacity=1)=>shapes.push({x,y,w,h,r,angle,opacity});
  switch(a.family){
- case 'veil':for(let i=0;i<3;i++)add(.5+(i-1)*.19,.5,.25,.78,.13,(i-1)*30,.64);break;
- case 'helix':for(let i=0;i<6;i++)add(.5,.17+i*.13,.65-.12*Math.sin(i*1.2+a.phase),.15,.075,i%2?24:-24,.88);break;
- case 'calyx':add(.5,.49,.33,.72,.04,45);for(let i=0;i<4;i++){const t=i*Math.PI/2+a.phase;add(.5+.25*Math.cos(t),.5+.24*Math.sin(t),.23,.32,.025,t*180/Math.PI+45,.85);}break;
- case 'rift':for(let i=0;i<4;i++){const t=i*Math.PI/2+a.phase;add(.5+.29*Math.cos(t),.5+.29*Math.sin(t),.25,.33,.02,t*180/Math.PI+45,.92);}add(.5,.5,.14,.22,.02,45,.65);break;
- case 'drift':for(let i=0;i<5;i++){const t=i*1.256+a.phase;add(.5+.19*Math.cos(t),.5+.19*Math.sin(t),.24,.55,.12,t*180/Math.PI+70,.75);}break;
+ case 'veil':for(let i=0;i<3;i++)add(.5+(i-1)*(.14+.09*asym),.5+(i-1)*(.06*curve-.03),.19+.10*curve,.67+.14*asym,.13,(i-1)*(22+16*curve),.64);break;
+ case 'helix':for(let i=0;i<6;i++)add(.5+.06*Math.sin(i*.8+a.phase),.17+i*.13,.59+.12*asym-.12*Math.sin(i*1.2+a.phase),.13+.035*curve,.075,i%2?24:-24,.88);break;
+ case 'calyx':add(.5,.49,.28+.09*curve,.64+.12*asym,.04,45);for(let i=0;i<4;i++){const t=i*Math.PI/2+a.phase;add(.5+(.21+.07*asym)*Math.cos(t),.5+.24*Math.sin(t),.19+.06*curve,.27+.10*Math.cos(t+a.phase),.025,t*180/Math.PI+45,.85);}break;
+ case 'rift':for(let i=0;i<4;i++){const t=i*Math.PI/2+a.phase;add(.5+(.23+.08*curve)*Math.cos(t),.5+.29*Math.sin(t),.20+.07*asym,.29+.07*Math.sin(t+a.phase),.02,t*180/Math.PI+45,.92);}add(.5,.5,.14,.22,.02,45,.65);break;
+ case 'drift':for(let i=0;i<5;i++){const t=i*1.256+a.phase;add(.5+(.15+.07*asym)*Math.cos(t),.5+.19*Math.sin(t),.19+.06*curve,.48+.12*asym,.12,t*180/Math.PI+58+24*curve,.75);}break;
  }return shapes;
  },[a]);
  return <View accessible={false} pointerEvents="none" style={{width:size,height:size,flexShrink:0,overflow:'hidden',borderRadius:size*.22,backgroundColor:a.primary+'18'}}><View style={{width:size,height:size,transform:[{rotate:a.tilt*45+'deg'}]}}>{shapes.map((s,i)=><View key={i} style={{position:'absolute',left:(s.x-s.w/2)*size,top:(s.y-s.h/2)*size,width:s.w*size,height:s.h*size,borderRadius:s.r*size,borderWidth:Math.max(.7,size*.025),borderColor:a.glow,backgroundColor:i%3===0?a.accent:a.primary,opacity:s.opacity,transform:[{rotate:s.angle+'deg'}]}}/>)}</View></View>;

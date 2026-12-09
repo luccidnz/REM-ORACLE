@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.3');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.4');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -161,4 +161,27 @@ test('adjacent feeling clauses do not swallow the next first-person cue',async()
 test('agency reflection is anchored to an explicitly described choice or limitation',()=>{
  const r=analyseDream({...dream,content:'I stood near a bridge. I chose to cross the river. I watched the water.'});assert.match(r.interpretation,/chose to cross the river/);assert.ok(r.reflectionPrompts.some(p=>p.includes('options seemed available')));
  const n=analyseDream({...dream,content:'She chose to cross the river. I stood beside a tree.'});assert.doesNotMatch(n.interpretation,/specific moment to revisit through the lens of choice/);
+});
+
+test('waking impressions require explicit first-person feeling rather than nearby mood words',async()=>{
+ const {wakingImpression}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.equal(wakingImpression('I woke feeling curious.'),'curious');
+ assert.equal(wakingImpression('On waking, I felt very relieved.'),'relieved');
+ assert.equal(wakingImpression('I woke up feeling not sad.'),undefined);
+ assert.equal(wakingImpression('I woke up. She felt terrified.'),undefined);
+ assert.equal(wakingImpression('She woke up feeling terrified.'),undefined);
+ assert.equal(wakingImpression('I woke up and saw a peaceful garden.'),undefined);
+ const r=analyseDream({...dream,content:'I climbed a ladder and found a clock. I woke feeling curious.'});
+ assert.match(r.interpretation,/lingering impression/);
+ assert.match(r.reflectionPrompts[0],/dream itself, to waking, or both/);
+});
+
+test('expectation contrasts reflect explicitly stated first-person wording',async()=>{
+ const {expectationContrast}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.deepEqual(expectationContrast('I expected the door to open, but it stayed shut.'),{expected:'the door to open',contrast:'it stayed shut'});
+ assert.equal(expectationContrast('She expected the door to open, but it stayed shut.'),null);
+ assert.equal(expectationContrast('I saw a door, but it stayed shut.'),null);
+ const r=analyseDream({...dream,content:'I expected the door to open, but it stayed shut.'});
+ assert.match(r.interpretation,/expectation.*door to open.*contrast.*it stayed shut/);
+ assert.ok(r.reflectionPrompts.some(p=>p.includes('What changed between')));
 });

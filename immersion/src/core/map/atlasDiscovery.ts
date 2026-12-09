@@ -1,4 +1,5 @@
 import { compileDreamQuery, type DreamSearchable } from './dreamSearch.js';
+import {dateValue} from './riverOfTime.js';
 export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited';
 
 type AtlasDream = DreamSearchable & {
@@ -29,6 +30,7 @@ export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], qu
     return matches(d);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
+    || Number(dateValue(a.dreamDate)===null)-Number(dateValue(b.dreamDate)===null)
     || b.dreamDate.localeCompare(a.dreamDate) || a.id.localeCompare(b.id));
 }
 
@@ -39,4 +41,21 @@ export function rediscoverDream<T extends {id: string}>(dreams: readonly T[], se
   const value = random();
   const index = Number.isFinite(value) ? Math.min(pool.length-1,Math.max(0,Math.floor(value*pool.length))) : 0;
   return pool[index];
+}
+
+// A local, session-only rediscovery cycle. Respect the current filtered pool;
+// only recycle it after every candidate has been offered once.
+export function rediscoverCycle<T extends {id:string}>(dreams:readonly T[],history:readonly string[],lastId:string|null,random=Math.random){
+ const unique=[...new Map(dreams.map(d=>[d.id,d])).values()];
+ if(!unique.length)return {dream:undefined,history:[...history]};
+ const seen=new Set(history);
+ const fresh=unique.filter(d=>!seen.has(d.id)&&d.id!==lastId);
+ const unseen=unique.filter(d=>!seen.has(d.id));
+ const exhausted=!unseen.length;
+ const pool=fresh.length?fresh:unseen.length?unseen:unique;
+ const dream=rediscoverDream(pool,lastId,random);
+ if(!dream)return {dream,history:[...history]};
+ const scope=new Set(unique.map(d=>d.id));
+ const retained=exhausted?history.filter(id=>!scope.has(id)):history;
+ return {dream,history:[...new Set([...retained,dream.id])]};
 }

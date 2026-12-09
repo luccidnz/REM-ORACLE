@@ -11,8 +11,9 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
  const actions=useRef({onEnter,onCancel});actions.current={onEnter,onCancel};
  const portal=useMemo(()=>portalChoreography(id),[id]);
  const shape=portal.appearance;
- const {width,height}=useWindowDimensions();
- const size=Math.min(width*.78,height*.45,340),unit=size/3.8;
+ const {width,height,fontScale}=useWindowDimensions();
+ const compact=height<480||fontScale>1.4;
+ const size=Math.min(width*.78,height*(compact?.28:.45),340),unit=size/3.8;
  useEffect(()=>{
   finished.current=false;progress.setValue(0);
   const animation=Animated.timing(progress,{toValue:1,duration:reduceMotion?120:portal.duration,easing:Easing.inOut(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
@@ -32,13 +33,13 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
    {portal.segments.map((s,i)=><View key={i} style={{position:'absolute',left:size/2+s.x*unit-s.length*unit/2,top:size/2+s.y*unit-1,width:Math.max(1,s.length*unit+1),height:s.edge?2:1,backgroundColor:s.edge?shape.glow:shape.accent,opacity:s.edge?.72:.42,transform:[{rotate:s.angle+'deg'}]}}/>)}
    <Animated.View style={{opacity:progress.interpolate({inputRange:[0,.45,1],outputRange:[1,.6,0]})}}><MoodSeal dreamId={id} size={size*.47}/></Animated.View>
   </Animated.View>
-  <View style={styles.copy}><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
+  <View style={[styles.copy,compact&&styles.compactCopy]}><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
  </View></Modal>;
 }
 const styles=StyleSheet.create({
  root:{position:'absolute',top:0,right:0,bottom:0,left:0,zIndex:100,justifyContent:'center',alignItems:'center',backgroundColor:'#050511'},
  field:{alignItems:'center',justifyContent:'center'},
- copy:{position:'absolute',bottom:'10%',left:24,right:24,alignItems:'center'},kicker:{...typography.overline,color:colours.textMuted},
- title:{...typography.h2,color:colours.text,textAlign:'center',marginTop:8},actions:{flexDirection:'row',gap:10,marginTop:12},
+ copy:{position:'absolute',bottom:'10%',left:24,right:24,alignItems:'center'},compactCopy:{position:'relative',bottom:0,left:0,right:0,paddingHorizontal:12,marginTop:8},kicker:{...typography.overline,color:colours.textMuted},
+ title:{...typography.h2,color:colours.text,textAlign:'center',marginTop:8},actions:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:10,marginTop:12},
  button:{minHeight:44,paddingHorizontal:16,justifyContent:'center',borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#161328'},label:{...typography.bodyStrong,color:colours.text}
 });

@@ -37,3 +37,23 @@ test('structured search supports exclusions and evidence without accepting inval
 });
 
 test('exact canonical filters avoid substring collisions',()=>{const d={id:'a',title:'waterfall',content:'water',dreamDate:'2026-03-01',analysis:{summary:'',symbols:[{label:'Waterfall',canonical:'waterfall'}],themes:[{label:'Change',key:'change'}]}};assert.ok(matchesDreamQuery(d,'symbol:water'));assert.ok(!matchesDreamQuery(d,'symbolid:water'));assert.ok(matchesDreamQuery(d,'symbolid:waterfall themeid:change'));});
+
+test('journey progress counts unique permitted dreams and excludes out-of-view visits',async()=>{
+ const {journeyProgress}=await import('../.core-build/src/core/map/explorationTrail.js');
+ assert.deepEqual(journeyProgress([{id:'a'},{id:'b'},{id:'a'}],['a','outside','a']),{total:2,explored:1,remaining:1});
+ assert.deepEqual(journeyProgress([{id:'a'}],[]),{total:1,explored:0,remaining:1});
+ assert.deepEqual(journeyProgress([],['a']),{total:0,explored:0,remaining:0});
+});
+
+test('quick filters toggle exact tokens without changing quoted searches or unrelated exclusions',async()=>{
+ const {toggleQueryToken,queryHasToken}=await import('../.core-build/src/core/map/dreamSearch.js');
+ const input='title:"blue moon" -mood:fear';
+ const added=toggleQueryToken(input,'is:lucid');
+ assert.equal(added,input+' is:lucid');
+ assert.ok(queryHasToken(added,'is:lucid'));
+ assert.equal(toggleQueryToken(added,'is:lucid'),input);
+ assert.equal(toggleQueryToken('IS:LUCID '+input,'is:lucid'),input);
+ assert.equal(toggleQueryToken(input,'unknown:value'),input);
+ assert.ok(!queryHasToken('text:"is:lucid"','is:lucid'));
+ assert.equal(toggleQueryToken('is:lucid title:"unfinished','is:lucid'),'is:lucid title:"unfinished');
+});

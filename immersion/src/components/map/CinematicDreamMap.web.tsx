@@ -5,6 +5,7 @@ import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
+import {adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
 import { FogExp2 } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
@@ -69,6 +70,16 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
   const sculpturePlan=useMemo(()=>denseUniversePlan(dreams,selectedDreamId,renderProfile.effectiveQuality,resonance),[dreams,selectedDreamId,renderProfile.effectiveQuality,resonance]);
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
+  const resolution=useRef(initialResolution());
+  const [appliedScale,setAppliedScale]=useState(1);
+  useEffect(()=>{resolution.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
+  useEffect(()=>{resolution.current={...resolution.current,slow:0,fast:0};},[active,performanceScope]);
+  const handleFrameSample=useCallback((sample:FrameMetrics)=>{
+    if(typeof document!=='undefined'&&document.hidden)return;
+    onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
+    if(quality==='auto'&&active){const next=adaptResolution(resolution.current,sample.approxFps);resolution.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
+  },[quality,active,onPerformanceSample,appliedScale]);
+  const dprScale=quality==='auto'?appliedScale:1;
 
   const clearAutoResume = useCallback(() => {
     if (resumeTimer.current) {
@@ -204,7 +215,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           frameloop={active ? 'always' : 'never'}
           key={rendererKey}
           style={styles.fill}
-          dpr={renderProfile.dprMin === renderProfile.dprMax ? renderProfile.dprMin : [renderProfile.dprMin, renderProfile.dprMax]}
+          dpr={renderProfile.dprMin===renderProfile.dprMax?scaledDpr(renderProfile.dprMin,dprScale):[scaledDpr(renderProfile.dprMin,dprScale),scaledDpr(renderProfile.dprMax,dprScale)]}
           camera={{ fov: 54, near: 0.08, far: 260, position: [0, 1, 12] }}
           gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
           onPointerMissed={() => {
@@ -230,7 +241,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={onPerformanceSample}/>:null}
+          {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}

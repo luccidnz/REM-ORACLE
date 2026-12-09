@@ -1,5 +1,5 @@
 import {orbAppearance} from './orbAppearance.js';
-export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
+export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;isPinned?:boolean;isFavourite?:boolean;isLucid?:boolean;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
 const validDate=(value:string)=>datePattern.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
@@ -16,15 +16,18 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
   if(colon>0){
    const key=word.slice(0,colon),value=word.slice(colon+1);
    if(!value)return false;
+   if(key==='is')return value==='lucid'?dream.isLucid===true:value==='pinned'?dream.isPinned===true:value==='favourite'||value==='favorite'?dream.isFavourite===true:value==='saved'?dream.isPinned===true||dream.isFavourite===true:false;
+   if(key==='title')return normalize(dream.title).includes(value);
+   if(key==='text')return normalize(dream.content).includes(value);
    if(key==='mood')return normalize(a.dominantMood??'')===value||(a.emotions??[]).some(e=>normalize(e.key)===value);
    if(key==='form')return orbAppearance(dream.id).family===value;
    if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
    if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
    if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
    if(key==='theme')return themeWords.some(t=>normalize(t).includes(value));
-   if(key==='before')return validDate(value)&&dream.dreamDate<value;
-   if(key==='after')return validDate(value)&&dream.dreamDate>value;
-   if(key==='date')return /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)&&dream.dreamDate.startsWith(value);
+   if(key==='before')return validDate(value)&&validDate(dream.dreamDate)&&dream.dreamDate<value;
+   if(key==='after')return validDate(value)&&validDate(dream.dreamDate)&&dream.dreamDate>value;
+   if(key==='date')return validDate(dream.dreamDate)&&/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)&&dream.dreamDate.startsWith(value);
   }
   return fields.some(field=>field.includes(word));
  };
@@ -36,3 +39,23 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
  };
 }
 export function matchesDreamQuery(dream:DreamSearchable,query:string){return compileDreamQuery(query)(dream);}
+
+// Quick filters manipulate only their exact structured token and preserve
+// quoted phrases, exclusions and unrelated user-authored query text.
+export const quickDreamFilters=[
+ {label:'Lucid only',token:'is:lucid'},
+ {label:'Saved only',token:'is:saved'},
+ {label:'Calm cues',token:'mood:calm'},
+ {label:'Water imagery',token:'symbolid:water'},
+] as const;
+export function queryHasToken(query:string,token:string){
+ return (query.match(/(?:[^\s"]+|"[^"]*")+/g)??[]).some(raw=>normalize(raw)===normalize(token));
+}
+export function hasUnclosedQueryQuote(query:string){return (query.match(/"/g)?.length??0)%2!==0;}
+export function toggleQueryToken(query:string,token:string){
+ if(hasUnclosedQueryQuote(query))return query;
+ if(!quickDreamFilters.some(f=>f.token===token))return query;
+ const words=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ if(queryHasToken(query,token))return words.filter(raw=>normalize(raw)!==normalize(token)).join(' ');
+ return [query.trim(),token].filter(Boolean).join(' ');
+}

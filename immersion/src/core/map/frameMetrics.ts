@@ -7,7 +7,7 @@ export function summariseFrameIntervals(samples:readonly number[]){
  const round=(v:number)=>Math.round(v*10)/10;
  return {count:ms.length,meanMs:round(mean),p95Ms:round(ms[Math.ceil(ms.length*.95)-1]!),maxMs:round(ms[ms.length-1]!),approxFps:round(1000/mean)};
 }
-export type FrameMetrics=NonNullable<ReturnType<typeof summariseFrameIntervals>>&{calls:number;triangles:number;geometries:number;textures:number;nodes:number;quality:string};
+export type FrameMetrics=NonNullable<ReturnType<typeof summariseFrameIntervals>>&{calls:number;triangles:number;geometries:number;textures:number;nodes:number;quality:string;adaptiveScale?:number};
 
 // Scope samples to the actual rendered configuration, never export the scope
 // key or any dream identity as part of the diagnostic measurement.

@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { BackHandler,Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { BackHandler,Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { router,useFocusEffect,useNavigation,Stack } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import {
@@ -22,7 +22,7 @@ import { todayIso } from '@/utils/date';
 import { colours, gradients, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { deleteTransientAudio } from '@/services/audio/transientAudio';
 import {loadDraft,saveDraft,clearDraft} from '@/services/draft/draftStorage';
-import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft} from '@/core/map/draftRecovery';
+import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft,captureDateOffset,captureWordCount} from '@/core/map/draftRecovery';
 
 
 async function restorePlaybackMode() {
@@ -45,6 +45,8 @@ const PROMPTS = [
 ];
 
 export default function NewDreamScreen() {
+  const {width,fontScale}=useWindowDimensions();
+  const compact=width<350||fontScale>1.3;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [dreamDate, setDreamDate] = useState(todayIso());
@@ -83,6 +85,8 @@ export default function NewDreamScreen() {
   useEffect(()=>{if(allowLeave&&savedDreamId)router.replace(`/dream/${savedDreamId}`);},[allowLeave,savedDreamId]);
   const createDream = useDreamStore((state) => state.createDream);
   const saving = useDreamStore((state) => state.saving);
+  const vaultError=useDreamStore(state=>state.error);
+  const vaultLoading=useDreamStore(state=>state.loading);
   const dreamCount = useDreamStore((state) => state.dreams.length);
   const entitlements = useEntitlements();
   const hapticsEnabled = useSettingsStore((state) => state.hapticsEnabled);
@@ -99,6 +103,7 @@ export default function NewDreamScreen() {
   const seconds = Math.max(0, Math.round((recorderState.durationMillis ?? 0) / 1000));
 
   const promptRows = useMemo(() => PROMPTS, []);
+  const wordCount=useMemo(()=>captureWordCount(content),[content]);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
   const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
     if(!draftReady||busyRef.current||saving||savedRef.current||leaveRequested.current)return;
@@ -196,6 +201,8 @@ export default function NewDreamScreen() {
 
   const save = async () => {
     if(busyRef.current||saving||savedRef.current)return;
+    const currentVault=useDreamStore.getState();
+    if(currentVault.error||currentVault.loading){setFormError('The vault is not verified. Keep this draft and retry after checking the journal.');return;}
     if (!canCreate) {
       router.push('/paywall');
       return;
@@ -215,6 +222,9 @@ export default function NewDreamScreen() {
         setFormError(parsed.error.issues[0]?.message ?? 'Check the dream details and try again.');
         return;
       }
+      // Recording teardown can await native work; recheck immediately before writing.
+      const latestVault=useDreamStore.getState();
+      if(latestVault.error||latestVault.loading||latestVault.saving){setFormError('The vault changed while preparing the entry. Your draft is retained; retry after checking the journal.');return;}
       setFormError(null);
       const dream = await createDream(parsed.data);
       savedRef.current = true;
@@ -238,7 +248,7 @@ export default function NewDreamScreen() {
         return;
       }
       // A failed recovery cleanup must not make a successful vault insert look failed.
-      try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The dream is safe, but its recovery copy could not be cleared. Check your next draft before saving.');}
+      try{await clearDraft();}catch{OracleAlert.alert('Dream saved','The journal confirmed the saved dream, but its recovery copy could not be cleared. Check your next draft before saving.');}
       await restorePlaybackMode();
       if (hapticsEnabled) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>undefined);
       setAllowLeave(true);
@@ -259,10 +269,10 @@ Your draft is still here so you can try again.`);
       <Stack.Screen options={{gestureEnabled:false}}/>
       <LinearGradient colors={['#141127', '#080A18', '#0F1220']} style={StyleSheet.absoluteFill} />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.header}>
+        <View style={[styles.header,compact&&styles.headerWrap]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} disabled={busy||saving} onPress={discardAndClose}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
-          <Text style={styles.headerTitle}>Record Dream</Text>
-          <Pressable accessibilityRole="button" disabled={busy||saving||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
+          <Text style={[styles.headerTitle,compact&&{flex:1,textAlign:'center',fontSize:18}]}>Record Dream</Text>
+          <Pressable accessibilityRole="button" disabled={busy||saving||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {!canCreate ? (
@@ -274,6 +284,7 @@ Your draft is still here so you can try again.`);
             </Pressable>
           ) : null}
 
+          {vaultError||vaultLoading?<Text accessibilityRole="alert" style={styles.error}>{vaultError?'The dream vault could not be verified. Keep your draft; saving is paused until a successful vault read.':'Checking the dream vault before saving…'}</Text>:null}
           {recovered?<View style={{padding:12,borderRadius:12,backgroundColor:'#25233A',marginBottom:10}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Recovered unfinished dream</Text><Text style={{...typography.caption,color:colours.textMuted}}>Your text was restored from this device. Voice notes are not recovered.</Text></View>:null}
           {draftStorageError?<Text accessibilityRole="alert" style={styles.error}>Draft recovery storage unavailable. Save the dream before leaving.</Text>:null}
           <View style={styles.entryHeader}>
@@ -282,7 +293,7 @@ Your draft is still here so you can try again.`);
             <Text style={styles.entryLabel}>Dream title</Text>
             <TextInput
               accessibilityLabel="Dream title"
-              editable={draftReady}
+              editable={draftReady&&!busy&&!saving&&!savedRef.current}
               value={title}
               onChangeText={setTitle}
               placeholder="Name the dream…"
@@ -296,7 +307,7 @@ Your draft is still here so you can try again.`);
               <WebSafeIcon name="calendar-outline" size={19} color={colours.violetBright} />
               <Text style={styles.dateLabel}>Dream date</Text>
               <TextInput
-                editable={draftReady}
+                editable={draftReady&&!busy&&!saving&&!savedRef.current}
                 value={dreamDate}
                 onChangeText={setDreamDate}
                 placeholder="YYYY-MM-DD"
@@ -307,7 +318,7 @@ Your draft is still here so you can try again.`);
                 accessibilityLabel="Dream date in year month day format"
               />
             </View>
-
+            <View style={styles.dateShortcuts}>{[0,-1].map(offset=><Pressable key={offset} accessibilityRole="button" disabled={!draftReady||busy||saving||savedRef.current} onPress={()=>{const date=captureDateOffset(new Date(),offset);if(date)setDreamDate(date);}} style={styles.dateChip}><Text style={styles.promptText}>{offset===0?'Today':'Yesterday'}</Text></Pressable>)}</View>
           </View>
 
           <View style={styles.promptHeader}><Text style={styles.promptLabel}>MEMORY KEYS</Text><Text style={styles.promptHint}>Tap to reveal a memory cue</Text></View>
@@ -324,7 +335,7 @@ Your draft is still here so you can try again.`);
             {memoryKey ? <Pressable accessibilityRole="button" onPress={() => contentRef.current?.focus()} style={{padding:12,marginHorizontal:12,marginTop:8,borderRadius:12,backgroundColor:'#24213A'}}><Text style={{...typography.caption,color:colours.violetBright}}>MEMORY CUE · {memoryKey}</Text><Text style={{...typography.caption,color:colours.textMuted,marginTop:4}}>Tap to write in your own words. This cue is not saved or analysed.</Text></Pressable> : null}
             <TextInput
               accessibilityLabel="Dream memory"
-              editable={draftReady}
+              editable={draftReady&&!busy&&!saving&&!savedRef.current}
               ref={contentRef}
               value={content}
               onChangeText={setContent}
@@ -335,14 +346,14 @@ Your draft is still here so you can try again.`);
               style={styles.contentInput}
               maxLength={20_000}
             />
-            <View style={styles.counterRow}><Text style={styles.counter}>{content.length.toLocaleString()} / 20,000</Text></View>
+            <View style={styles.counterRow}><Text style={styles.counter}>{wordCount.toLocaleString()} {wordCount===1?'word':'words'} · {content.length.toLocaleString()} / 20,000</Text></View>
           </GlassCard>
 
           <GlassCard style={styles.optionCard}>
             <View style={styles.optionRow}>
               <View style={[styles.optionIcon, { backgroundColor: 'rgba(86,232,255,0.11)' }]}><WebSafeIcon name="eye-outline" size={23} color={colours.cyan} /></View>
               <View style={styles.optionText}><Text style={styles.optionTitle}>Lucid Dream</Text><Text style={styles.optionBody}>Were you aware you were dreaming?</Text></View>
-              <Switch accessibilityLabel="Lucid dream" disabled={!draftReady||busy||saving} value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
+              <Switch accessibilityLabel="Lucid dream" disabled={!draftReady||busy||saving||savedRef.current} value={isLucid} onValueChange={setIsLucid} trackColor={{ false: '#2D2A3B', true: colours.violet }} thumbColor={colours.white} />
             </View>
           </GlassCard>
 
@@ -364,7 +375,7 @@ Your draft is still here so you can try again.`);
           </GlassCard>
 
           {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
-          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||Boolean(savedDreamId)} style={styles.primary} />
+          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={styles.primary} />
           {hasRecoverableDraft({title,content,dreamDate,isLucid},todayIso())&&!audioUri&&!recorderState.isRecording?<Pressable accessibilityRole="button" disabled={busy||saving||!draftReady} onPress={()=>void keepForLater()} style={{minHeight:48,marginTop:10,borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,alignItems:'center',justifyContent:'center',backgroundColor:'#211A35'}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Keep draft for later</Text></Pressable>:null}
           <Text style={styles.boundary}>Unfinished text is kept locally for recovery until saved or discarded. Voice notes are not recovered.</Text>
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>
@@ -378,6 +389,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colours.void },
   flex: { flex: 1 },
   header: { height: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18 },
+  headerWrap:{height:'auto',minHeight:72,paddingVertical:8,gap:6},
+  dateShortcuts:{flexDirection:'row',flexWrap:'wrap',gap:8,paddingBottom:12},dateChip:{minHeight:44,justifyContent:'center',paddingHorizontal:14,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12},
   close: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border },
   headerTitle: { ...typography.h2, color: colours.text },
   saveMini: { minWidth: 76, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: '#5B358B', borderWidth: 1, borderColor: '#987BB6' },

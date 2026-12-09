@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atlasLinkedScores, filterAtlasDreams, rediscoverDream } from '../.core-build/src/core/map/atlasDiscovery.js';
+import { atlasLinkedScores, filterAtlasDreams, rediscoverDream, rediscoverCycle } from '../.core-build/src/core/map/atlasDiscovery.js';
 const make = (id, flags={}) => ({id,title:'Dream '+id,content:'walking',dreamDate:'2026-11-01',isPinned:false,isFavourite:false,isLucid:false,analysis:{summary:'memory',symbols:[{label:'ocean'}],themes:[{label:'change'}]},...flags});
 const dreams=[make('a'),make('b',{isPinned:true}),make('c',{isFavourite:true,isLucid:true})];
 test('atlas finds pinned and favourite dreams without mutating the map order',()=>{
@@ -21,4 +21,17 @@ test('rediscovery handles empty and singleton views and does not repeat current 
   assert.equal(rediscoverDream(dreams,'a',()=>0).id,'b');
   assert.equal(rediscoverDream(dreams,'a',()=>.999).id,'c');
   assert.equal(rediscoverDream(dreams,null,()=>1).id,'c');
+});
+
+test('rediscovery completes a filtered cycle before repeating and retains other-scope history',()=>{
+ let history=['outside'],last=null;
+ const picks=[];
+ for(let i=0;i<3;i++){const result=rediscoverCycle(dreams,history,last,()=>0);picks.push(result.dream.id);history=result.history;last=result.dream.id;}
+ assert.equal(new Set(picks).size,3);
+ const next=rediscoverCycle(dreams,history,last,()=>0);
+ assert.notEqual(next.dream.id,last);
+ assert.ok(next.history.includes('outside'));
+ assert.equal(next.history.length,2);
+ assert.deepEqual(rediscoverCycle([],history,last).history,history);
+ assert.equal(rediscoverCycle([dreams[1]],['b'],'b',()=>0).dream.id,'b');
 });
