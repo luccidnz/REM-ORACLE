@@ -22,9 +22,9 @@ export const BackupService = {
 
   importJson: importBackupJson,
 
-  async pickAndImport():Promise<number|null>{
+  async pickAndImport(mayMutate:()=>boolean=()=>true):Promise<number|null>{
     const json=await pickJson();
-    return json===null?null:importBackupJson(json);
+    return json===null?null:importBackupJson(json,mayMutate);
   },
   async pickAndMerge(mayMutate:()=>boolean){
     const json=await pickJson();
