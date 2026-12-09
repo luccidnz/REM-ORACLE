@@ -48,7 +48,7 @@ export default function JournalScreen() {
     <Screen scroll={false} contentStyle={styles.screen}>
       <View style={styles.header}>
         <View style={{ flex: 1 }}><Text style={styles.title}>Dream Journal</Text><Text style={styles.subtitle}>{vaultError ? 'Vault could not be verified' : loading?'Checking journal…': `${dreams.length} recorded ${dreams.length === 1 ? 'dream' : 'dreams'}`}</Text></View>
-        <Pressable style={[styles.add,vaultError&&{opacity:0.5}]} disabled={Boolean(vaultError)||loading} accessibilityState={{disabled:Boolean(vaultError)||loading}} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
+        <Pressable style={[styles.add,(vaultError||loading)&&{opacity:0.5}]} disabled={Boolean(vaultError)||loading} accessibilityState={{disabled:Boolean(vaultError)||loading}} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
       </View>
 
       {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
@@ -68,7 +68,7 @@ export default function JournalScreen() {
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
-      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try mood:calm, form:veil or after:2026-01-01. Clear search to see all dreams.</Text>:null}
+      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try is:lucid, title:river, mood:calm or after:2026-01-01. Clear search to see all dreams.</Text>:null}
       <View style={styles.filters}>
         {FILTERS.map((entry) => {
           const active = filter === entry.key;
@@ -79,7 +79,7 @@ export default function JournalScreen() {
             </Pressable>
           );
         })}
-        {hasFilters ? <Text accessibilityLabel={`${visibleDreams.length} results`} style={styles.resultCount}>{visibleDreams.length}</Text> : null}
+        {hasFilters&&!loading&&!vaultError ? <Text accessibilityLabel={`${visibleDreams.length} results`} style={styles.resultCount}>{visibleDreams.length}</Text> : null}
       </View>
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
