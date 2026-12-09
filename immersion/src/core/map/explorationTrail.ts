@@ -21,3 +21,9 @@ export function unvisitedPool<T extends {id:string}>(dreams:readonly T[],visited
  const known=new Set(visited),unseen=dreams.filter(d=>!known.has(d.id));
  return unseen.length?unseen:dreams;
 }
+
+export function journeyProgress(dreams:readonly {id:string}[],visited:readonly string[]){
+ const ids=new Set(dreams.map(d=>d.id)),seen=new Set(visited);
+ let explored=0;for(const id of ids)if(seen.has(id))explored++;
+ return {total:ids.size,explored,remaining:ids.size-explored};
+}
