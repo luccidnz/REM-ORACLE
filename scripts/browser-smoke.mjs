@@ -350,6 +350,37 @@ try{
  const restored=await exportVault();
  assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
  step('Real JSON export, replacement and restore verified');
+ // Opt-in checkpoints are exercised only with this disposable fictional vault.
+ const echoKey='rem-oracle.vault-echo.v1';
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'no hidden checkpoint before consent');
+ await text('Enable Vault Echo').click();
+ const enableEcho=text('Enable checkpoints');if(await enableEcho.isVisible())await enableEcho.click();
+ await dismiss();
+ await text('Disable Vault Echo').waitFor({timeout:15000});
+ const originalEcho=await page.evaluate(key=>localStorage.getItem(key),echoKey);
+ assert.ok(originalEcho,'checkpoint created after explicit consent');
+ const echoDreams=raw=>JSON.parse(JSON.parse(JSON.parse(raw).checkpoint).payload).dreams;
+ assert.deepEqual(identities(echoDreams(originalEcho)),originalIdentity);
+ // A deliberate replacement must remove omitted records from the checkpoint.
+ const subset={...original.data,dreams:original.data.dreams.slice(1)};
+ await importVault(Buffer.from(JSON.stringify(subset)),'echo-privacy-subset.json','Vault restored');
+ const subsetEcho=await page.evaluate(key=>localStorage.getItem(key),echoKey);
+ assert.deepEqual(identities(echoDreams(subsetEcho)),identities(subset.dreams),'intentional removal must not leave an older local checkpoint');
+ // Inject the previous fictional checkpoint to simulate a surviving second
+ // storage medium after unexpected database loss; never do this in production.
+ await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:echoKey,raw:originalEcho});
+ await text('Refresh checkpoint status').click();
+ await text('Recover missing dreams from Vault Echo').click();
+ const recoverEcho=text('Recover checkpoint');if(await recoverEcho.isVisible())await recoverEcho.click();
+ await waitText('Checkpoint recovery complete').catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Checkpoint recovery complete')));});
+ await dismiss();
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'explicit checkpoint recovery restores missing record only');
+ await text('Disable Vault Echo').click();
+ const disableEcho=text('Disable and erase checkpoint');if(await disableEcho.isVisible())await disableEcho.click();
+ await dismiss();await text('Enable Vault Echo').waitFor({timeout:15000});
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'disable removes the local checkpoint and consent');
+ step('Vault Echo consent, verified checkpoint, privacy invalidation, explicit recovery and disable verified');
+
  // Larger fictional fixture derived from the actual exported format rather than
  // bypassing the import service, vault storage or entitlement rules.
  const fixture={...original.data,dreams:Array.from({length:50},(_,i)=>{
