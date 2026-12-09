@@ -64,11 +64,14 @@ const BackupSchema = z.object({
 
 export function createBackupJson(dreams: DreamRecord[]): string {
   const portableDreams = dreams.map((dream) => ({ ...dream, audioUri: null }));
-  return JSON.stringify(
+  const payload=JSON.stringify(
     { format: 'rem-oracle-backup', version: 1, exportedAt: new Date().toISOString(), audioIncluded: false, dreams: portableDreams },
     null,
     2,
   );
+  // Refuse to produce a portable backup the existing decoder cannot restore.
+  decodeBackupJson(payload);
+  return payload;
 }
 
 export function decodeBackupJson(json: string): DreamRecord[] {
@@ -78,8 +81,9 @@ export function decodeBackupJson(json: string): DreamRecord[] {
   return dreams;
 }
 
-export async function importBackupJson(json: string): Promise<number> {
+export async function importBackupJson(json: string,mayMutate:()=>boolean=()=>true): Promise<number> {
   const dreams=decodeBackupJson(json);
+  if(!mayMutate())throw new Error('Vault busy or unavailable; no replacement was started.');
   await DreamRepository.replaceAll(dreams);
   return dreams.length;
 }
