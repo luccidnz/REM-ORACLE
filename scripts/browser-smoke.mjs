@@ -197,6 +197,10 @@ try{
  await waitText('Organic Discoveries');
  await text('Archaeology').click();await waitText('Dream Archaeology');
  await text('Symbols').click();await waitText('Motif Timelines');
+ await label('Search motifs').fill('water');await label('Trace Water').waitFor();
+ await label('Search motifs').fill('qa-no-matching-motif-293');await waitText('No motifs match this search.');
+ await label('Clear motif search').click();await label('Trace Water').waitFor();
+ step('Entitled motif search and clear verified');
  await label('Trace Water').click();
  await waitText('TRACE · WATER');
  await capture('motif-timeline');
@@ -242,6 +246,8 @@ try{
  await group.click();await page.waitForTimeout(1200);await capture('demo-formation-focus');
  await label('Recentre map').click();
  await text('Timeline').click();await waitText('River of Time');await capture('demo-timeline');
+ await text('Newest first').click();await text('Oldest first').click();
+ step('Timeline ordering controls available in entitled timeline');
  await text('Insights').click();
  const tabs=page.getByTestId('observatory-tab').filter({visible:true});
  assert.equal(await tabs.count(),5);
