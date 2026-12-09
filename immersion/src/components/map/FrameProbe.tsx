@@ -6,9 +6,19 @@ export function bindFrameProbe(useFrame:typeof frameHook){
   const batch=useRef<number[]>([]);
   const skipFirst=useRef(true);
   const elapsed=useRef(0);
-  useEffect(()=>{batch.current=[];elapsed.current=0;skipFirst.current=true;},[active,nodes,quality,scope]);
+  useEffect(()=>{
+   const reset=()=>{batch.current=[];elapsed.current=0;skipFirst.current=true;};
+   reset();
+   // Browser suspension is not rendering load. Discard both the old batch
+   // and the first resumed delta rather than treating time in a hidden tab
+   // as an extremely slow GPU frame.
+   if(typeof document!=='undefined'){
+    document.addEventListener('visibilitychange',reset);
+    return()=>document.removeEventListener('visibilitychange',reset);
+   }
+  },[active,nodes,quality,scope]);
   useFrame(({gl},delta)=>{
-   if(!active)return;
+   if(!active||(typeof document!=='undefined'&&document.hidden))return;
    if(skipFirst.current){skipFirst.current=false;return;}
    if(!Number.isFinite(delta)||delta<=0)return;
    const samples=batch.current;
