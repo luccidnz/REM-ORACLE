@@ -6,4 +6,7 @@ export const echoStorage={
   write:(raw:string)=>Storage.setItem(key,raw),
   remove:()=>Storage.removeItem(key),
 };
-export function withVaultEchoLock<T>(task:()=>Promise<T>):Promise<T>{return task();}
+let tail:Promise<unknown>=Promise.resolve();
+export function withVaultEchoLock<T>(task:()=>Promise<T>):Promise<T>{
+  const run=tail.then(task,task);tail=run.then(()=>undefined,()=>undefined);return run;
+}
