@@ -70,13 +70,14 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
   const sculpturePlan=useMemo(()=>denseUniversePlan(dreams,selectedDreamId,renderProfile.effectiveQuality,resonance),[dreams,selectedDreamId,renderProfile.effectiveQuality,resonance]);
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
-  const [adaptive,setAdaptive]=useState(initialResolution);
-  useEffect(()=>{setAdaptive(initialResolution());},[quality,rendererKey]);
-  const budget=nativeAtmosphereBudget(renderProfile.nebulaOctaves,renderProfile.maxAnimatedPulses,quality==='auto'?adaptive.scale:1);
+  const adaptive=useRef(initialResolution());
+  const [appliedScale,setAppliedScale]=useState(1);
+  useEffect(()=>{adaptive.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
+  const budget=nativeAtmosphereBudget(renderProfile.nebulaOctaves,renderProfile.maxAnimatedPulses,quality==='auto'?appliedScale:1);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
-    onPerformanceSample?.(sample);
-    if(quality==='auto'&&active)setAdaptive(previous=>adaptResolution(previous,sample.approxFps));
-  },[quality,active,onPerformanceSample]);
+    onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
+    if(quality==='auto'&&active){const next=adaptResolution(adaptive.current,sample.approxFps);adaptive.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
+  },[quality,active,onPerformanceSample,appliedScale]);
 
   const clearAutoResume = useCallback(() => {
     if (resumeTimer.current) {
@@ -237,7 +238,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
+          {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+appliedScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
