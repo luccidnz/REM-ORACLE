@@ -44,3 +44,15 @@ test('journey progress counts unique permitted dreams and excludes out-of-view v
  assert.deepEqual(journeyProgress([{id:'a'}],[]),{total:1,explored:0,remaining:1});
  assert.deepEqual(journeyProgress([],['a']),{total:0,explored:0,remaining:0});
 });
+
+test('quick filters toggle exact tokens without changing quoted searches or unrelated exclusions',async()=>{
+ const {toggleQueryToken,queryHasToken}=await import('../.core-build/src/core/map/dreamSearch.js');
+ const input='title:"blue moon" -mood:fear';
+ const added=toggleQueryToken(input,'is:lucid');
+ assert.equal(added,input+' is:lucid');
+ assert.ok(queryHasToken(added,'is:lucid'));
+ assert.equal(toggleQueryToken(added,'is:lucid'),input);
+ assert.equal(toggleQueryToken('IS:LUCID '+input,'is:lucid'),input);
+ assert.equal(toggleQueryToken(input,'unknown:value'),input);
+ assert.ok(!queryHasToken('text:"is:lucid"','is:lucid'));
+});
