@@ -396,6 +396,9 @@ try{
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
  await text('Tester: Return to Free').click();await dismiss();
+ await waitText('Browser storage protection');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Free backup must preserve the original fictional vault');
+ step('Free JSON backup export verified');
  await label('Back').click();await text('Insights').click();await text('Resonance').click();
  await waitText('Reveal relationships between patterns');
  assert.equal(await text('Resonance field').count(),0,'free tier cannot render the Pro graph');
