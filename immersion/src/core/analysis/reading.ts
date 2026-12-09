@@ -8,6 +8,26 @@ const agencyCue=/\bI\s+(?:chose to|decided to|tried to|wanted to|could not|could
 const actions = /\b(?:grabbed|grabbing|fought|stabbed|stabbing|ran|escaped|crossed|opened|found|fell|followed|turned|became|vanished|reached|realised|realized|noticed|climbed|jumped|heard|floated|landed)\b/i;
 const embodied = /\b(?:(?:moving|reaching|kicking|swinging|motion|movement|gesture|doing it) in (?:real life|reality)|physically (?:moving|reaching|kicking|swinging)|physical (?:action|motion)|my (?:own )?(?:arm|arms|hand|hands|leg|legs|body) (?:was |were )?(?:still )?(?:moving|moved|reaching|kicking|swinging))\b/i;
 
+// Waking impressions must follow a first-person waking cue and an explicit
+// feeling phrase. Never borrow a feeling from another person or a negation.
+export function wakingImpression(text:string){
+ const normalised=text.replace(/[’]/g,"'");
+ const clauses=normalised.split(/[.!?;]+/);
+ for(const clause of clauses){
+  const cue=clause.match(/\b(?:I\s+(?:woke(?: up)?|awoke)|(?:on waking|when I awoke|as I woke(?: up)?))\b/i);
+  if(!cue)continue;
+  const after=clause.slice((cue.index??0)+cue[0].length);
+  const feeling=after.match(/^\s*,?\s*(?:and\s+)?(?:I\s+)?(?:felt|feel|feeling|was feeling)\s+(?:(?:very|really|quite|rather|deeply|so)\s+){0,3}/i);
+  if(!feeling)continue;
+  const phrase=after.slice(feeling[0].length);
+  const match=phrase.match(impression);
+  if(match&&match.index===0)return match[0].toLowerCase();
+  const exact=Object.values(EMOTION_LEXICON).flat().sort((a,b)=>b.length-a.length).find(term=>phrase.toLowerCase().startsWith(term)&&!/[a-z]/i.test(phrase[term.length]??''));
+  if(exact)return exact;
+ }
+ return undefined;
+}
+
 function evidenceName(symbol: DreamSymbol): string {
   return symbol.evidence[0] ?? symbol.label.toLowerCase();
 }
@@ -50,10 +70,8 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
   const text = draft.content.replace(/[’]/g, "'").replace(/\s+/g, ' ').trim();
   const gap = recallGap.test(text);
   const woke = waking.test(text);
-  const wakingIndex = text.search(waking);
-  const wakingSentence = text.split(/[.!?]+/).find(sentence => waking.test(sentence));
-  const residual = wakingSentence?.match(impression)?.[0] ?? (gap && wakingIndex >= 0 ? text.slice(wakingIndex).match(impression)?.[0] : undefined);
-  const moved = woke && embodied.test(text);
+  const residual = wakingImpression(text);
+  const moved = woke && embodied.test(text) && /\b(?:I|my)\b/i.test(text);
   const lowRecall = gap && symbols.length === 0 && !actions.test(text);
   const parts = text.split(/[.!?;,]+\s*|\s+(?:but|and then|and (?=(?:I|she|he|it|they|we)\b)|then(?= I\b))\s*/i)
     .map(s => s.trim().replace(/^(?:but |then )?(?:I (?:do )?remember (?:that |thinking that )?)/i, ''))
@@ -127,6 +145,10 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       prompts.push(`What stands out to you now about ${quote(match)}?`);
     } else if (!moved && !draft.isLucid && !agency) {
       reflection.push(`Start with the moment you described as ${quote(strongest)}. Which detail would you keep if the rest faded?`);
+    }
+    if(residual&&!moved&&!shift){
+      reflection.push(`You describe waking with ${quote(residual)}. Compare that lingering impression with what you remember of the scene; they need not be the same.`);
+      prompts.unshift(`Did ${quote(residual)} belong to the dream itself, to waking, or both?`);
     }
     if (!prompts.length) prompts.push('Which detail would you want to remember tomorrow?');
   }
