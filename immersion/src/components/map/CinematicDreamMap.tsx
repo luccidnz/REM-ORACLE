@@ -73,6 +73,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const adaptive=useRef(initialResolution());
   const [appliedScale,setAppliedScale]=useState(1);
   useEffect(()=>{adaptive.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
+  useEffect(()=>{adaptive.current={...adaptive.current,slow:0,fast:0};},[active,performanceScope]);
   const budget=nativeAtmosphereBudget(renderProfile.nebulaOctaves,renderProfile.maxAnimatedPulses,quality==='auto'?appliedScale:1);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
     onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
