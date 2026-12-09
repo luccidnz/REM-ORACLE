@@ -22,7 +22,7 @@ import { rediscoverDream } from '@/core/map/atlasDiscovery';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { formatDreamDate } from '@/utils/date';
-import { dreamsSince } from '@/core/map/riverOfTime';
+import { dreamsSince,dateValue } from '@/core/map/riverOfTime';
 import { RiverOfTime } from '@/components/map/RiverOfTime';
 import { projectDreamsForView, type MapViewMode } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
@@ -155,9 +155,11 @@ export default function DreamMapScreen() {
   const recordFrameMetrics=useCallback((sample:FrameMetrics)=>{lastFrameMetrics.current={scope:performanceScope,sample};},[performanceScope]);
   const modeCaption = useMemo(() => {
     if (mode === 'timeline' && visibleDreams.length) {
-      const dates=visibleDreams.map(d=>d.dreamDate).sort();
+      const dates=visibleDreams.map(d=>d.dreamDate).filter(d=>dateValue(d)!==null).sort();
+      if(!dates.length)return 'Recorded dates unavailable';
       const first=dates[0]!,last=dates.at(-1)!;
-      return first === last ? first : `${first}  →  ${last}`;
+      const unknown=visibleDreams.length-dates.length;
+      return (first===last?first:`${first}  →  ${last}`)+(unknown?` · ${unknown} undated`:'');
     }
     if (mode === 'constellations' && visibleDreams.length) {
       const count=constellation?.groups.length??0;
@@ -371,7 +373,7 @@ export default function DreamMapScreen() {
       </Modal>
       {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundPlaying={playbackStatus.playing} onRetrySound={retrySound} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
-      {atlasOpen ? <DreamAtlasPicker visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
+      {atlasOpen ? <DreamAtlasPicker onRestartJourney={()=>{setTrail([]);setVisited([]);setSelectedDream(null);}} visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </SafeAreaView>
   );
 }
