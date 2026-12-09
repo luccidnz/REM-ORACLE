@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassCard } from '@/components/ui/GlassCard';
+import {DreamSearchShortcuts} from '@/components/ui/DreamSearchShortcuts';
 import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
@@ -84,7 +85,7 @@ export default function JournalScreen() {
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
       <FlatList
-        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
+        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/><DreamSearchShortcuts query={query} onChange={setQuery}/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
