@@ -50,7 +50,7 @@ export default function RootLayout() {
             <View style={styles.errorIcon}><WebSafeIcon name="warning-outline" size={34} color={colours.amber} /></View>
             <Text style={styles.errorTitle}>The vault did not open</Text>
             <Text style={styles.errorBody}>{startupError}</Text>
-            <Text style={styles.errorHint}>Your data has not been erased. Retry first; database recovery remains a deliberate action rather than an automatic destructive reset.</Text>
+            <Text style={styles.errorHint}>An unsuccessful read does not establish whether your records are intact. Keep existing storage, retry first, and avoid uninstalling or resetting the vault.</Text>
             <Pressable style={styles.retry} onPress={() => { void initialise(); }}><Text style={styles.retryText}>Retry safely</Text></Pressable>
           </SafeAreaView>
         </SafeAreaProvider>
