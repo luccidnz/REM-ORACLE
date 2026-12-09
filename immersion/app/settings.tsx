@@ -1,7 +1,7 @@
 import appConfig from '../app.json';
 import {clearDraft} from '@/services/draft/draftStorage';
-import {useRef,useState} from 'react';
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {useEffect,useRef,useState} from 'react';
+import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements, useSettingsStore } from '@/stores/useSettingsStore';
 import { MAP_THEMES } from '@/components/map/theme';
+import { DreamRepository } from '@/db/repositories/DreamRepository';
 import { BackupService } from '@/services/backup/BackupService';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
 import { TESTER_TOOLS_ENABLED } from '@/config/runtimeProfile';
@@ -27,7 +28,10 @@ export default function SettingsScreen() {
   const [vaultBusy,setVaultBusy]=useState(false);
   const vaultLock=useRef(false);
   const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{vaultLock.current=false;setVaultBusy(false);}};
-  const dreams = useDreamStore((state) => state.dreams);
+  const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
+  const [protecting,setProtecting]=useState(false);
+  useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
+  const protectStorage=async()=>{if(protecting||Platform.OS!=='web')return;setProtecting(true);try{if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');return;}await navigator.storage.persist();setProtection(await navigator.storage.persisted()?'granted':'unprotected');}catch{setProtection('unavailable');}finally{setProtecting(false);}};
   const hydrateDreams = useDreamStore((state) => state.hydrate);
   const clearVault = useDreamStore((state) => state.clearVault);
   const update = useSettingsStore((state) => state.update);
@@ -43,12 +47,12 @@ export default function SettingsScreen() {
   };
 
   const exportBackup = async () => {
-    if (settings.tier !== 'pro') {
-      router.push('/paywall');
-      return;
-    }
     try {
-      await runVaultAction(()=>BackupService.exportDreams(dreams).then(()=>undefined));
+      await runVaultAction(async()=>{
+        const records=await DreamRepository.list();
+        if(!records.length){OracleAlert.alert('No records available to export','The vault read returned zero dreams. If you expected records, stop and use the read-only storage diagnostic.');return;}
+        await BackupService.exportDreams(records);
+      });
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
     }
@@ -210,10 +214,15 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Local-first vault</Text><Text style={styles.rowBody}>Dreams, analysis, map positions, and settings stay in the app database on this device.</Text></View>
         </View>
         <View style={styles.backupActions}>
-          <OracleButton label={settings.tier === 'pro' ? 'Export JSON backup (audio excluded)' : 'Unlock Pro backup export'} onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
+          <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
           <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy} secondary />
           {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
-          <Text style={styles.backupNote}>Backups contain dream text, local analysis, map positions, and metadata. Device-bound voice recordings are intentionally excluded.</Text>
+          <Text style={styles.backupNote}>Free for every dreamer. Backups contain private dream text, local analysis, map positions and metadata. Voice recordings are excluded. Store a copy outside this browser or device in a private location.</Text>
+          {Platform.OS==='web'?<View style={styles.protectionCard}>
+            <Text style={styles.rowTitle}>Browser storage protection</Text>
+            <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{protection==='granted'?'Granted — reduces automatic browser eviction, but does not prevent manual deletion or device loss.':protection==='unprotected'?'Not granted — this browser may evict local storage. Request protection and keep an external backup.':protection==='checking'?'Checking browser protection…':'Protection status is unavailable. Keep an external backup.'}</Text>
+            {protection==='unprotected'?<OracleButton label="Request storage protection" secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
+          </View>:null}
         </View>
       </GlassCard>
 
@@ -280,6 +289,7 @@ const styles = StyleSheet.create({
   themeTitle: { ...typography.bodyStrong, color: colours.text },
   themeBody: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
   infoRow: { flexDirection: 'row', gap: 13, padding: 18 },
+  protectionCard:{borderTopWidth:1,borderColor:colours.border,paddingTop:12,gap:8},
   backupActions: { padding: 16, paddingTop: 0, gap: 9 },
   backupNote: { ...typography.caption, color: colours.textMuted, lineHeight: 18, marginTop: 4 },
   testerWrap: { padding: 16, gap: 10 },
