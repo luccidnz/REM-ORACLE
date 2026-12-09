@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassCard } from '@/components/ui/GlassCard';
+import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
@@ -28,6 +29,7 @@ export default function JournalScreen() {
   const dreams = useDreamStore((state) => state.dreams);
   const hydrate = useDreamStore((state) => state.hydrate);
   const vaultError = useDreamStore((state) => state.error);
+  const loading=useDreamStore(state=>state.loading);
   const [query, setQuery] = useState('');
   const params=useLocalSearchParams<{query?:string;filter?:string}>();
   const [filter, setFilter] = useState<JournalFilter>('all');
@@ -37,15 +39,15 @@ export default function JournalScreen() {
   const lastRediscovery=useRef<string|null>(null);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
-  const visibleDreams=useMemo(()=>filterJournalDreams(dreams,query,filter,order),[dreams,query,filter,order]);
+  const visibleDreams=useMemo(()=>vaultError?[]:filterJournalDreams(dreams,query,filter,order),[dreams,query,filter,order,vaultError]);
 
   const hasFilters = query.trim().length > 0 || filter !== 'all';
 
   return (
     <Screen scroll={false} contentStyle={styles.screen}>
       <View style={styles.header}>
-        <View style={{ flex: 1 }}><Text style={styles.title}>Dream Journal</Text><Text style={styles.subtitle}>{vaultError ? 'Vault could not be verified' : `${dreams.length} recorded ${dreams.length === 1 ? 'dream' : 'dreams'}`}</Text></View>
-        <Pressable style={[styles.add,vaultError&&{opacity:0.5}]} disabled={Boolean(vaultError)} accessibilityState={{disabled:Boolean(vaultError)}} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
+        <View style={{ flex: 1 }}><Text style={styles.title}>Dream Journal</Text><Text style={styles.subtitle}>{vaultError ? 'Vault could not be verified' : loading?'Checking journal…': `${dreams.length} recorded ${dreams.length === 1 ? 'dream' : 'dreams'}`}</Text></View>
+        <Pressable style={[styles.add,vaultError&&{opacity:0.5}]} disabled={Boolean(vaultError)||loading} accessibilityState={{disabled:Boolean(vaultError)||loading}} onPress={() => router.push('/dream/new')} accessibilityRole="button" accessibilityLabel="Record a dream"><WebSafeIcon name="add" size={32} color={colours.white} /></Pressable>
       </View>
 
       {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
@@ -81,7 +83,7 @@ export default function JournalScreen() {
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
       <FlatList
-        ListHeaderComponent={visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams,lastRediscovery.current); if (dream){lastRediscovery.current=dream.id;router.push(`/dream/${dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}
+        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/>{visibleDreams.length ? <Pressable accessibilityRole="button" onPress={() => { const dream = rediscoverDream(visibleDreams,lastRediscovery.current); if (dream){lastRediscovery.current=dream.id;router.push(`/dream/${dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
@@ -89,6 +91,8 @@ export default function JournalScreen() {
         keyboardShouldPersistTaps="handled"
         ListEmptyComponent={vaultError
           ? <EmptyState title="Vault unavailable" body="An unsuccessful read is not proof that your dreams are gone. Keep your existing storage intact." action="Retry safely" onAction={()=>{void hydrate();}} />
+          : loading
+          ? <Text style={[styles.subtitle,{textAlign:'center',padding:20}]}>Checking your dream vault…</Text>
           : hasFilters
           ? <EmptyState title="No matching dreams" body="Try another symbol, feeling, phrase, or journal filter." action="Clear filters" onAction={() => { setQuery(''); setFilter('all'); }} />
           : <EmptyState title="The journal is quiet" body="Start with the colour, face or place that stayed with you. Your first entry will light an orb on the Dream Map." action="Record a dream" onAction={() => router.push('/dream/new')} />}
