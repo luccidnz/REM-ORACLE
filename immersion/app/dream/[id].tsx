@@ -1,5 +1,5 @@
 import { useCallback,useMemo,useRef,useState } from 'react';
-import { Image,Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image,Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -19,6 +19,8 @@ import { OracleAlert } from '@/services/ui/OracleAlert';
 
 export default function DreamDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const {width,fontScale}=useWindowDimensions();
+  const narrowHeader=width<310||fontScale>1.5;
   const [expandedDream, setExpandedDream] = useState<string | null>(null);
   const [compareId,setCompareId]=useState<string|null>(null);
   const [showEvidence,setShowEvidence]=useState(false);
@@ -86,10 +88,10 @@ export default function DreamDetailScreen() {
 
   return (
     <Screen header={
-      <View style={styles.header}>
-        <Pressable style={styles.circleButton} onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')} accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
-        <View style={styles.headerActions}>
-          <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
+      <View style={[styles.header,narrowHeader&&styles.headerWrap]}>
+        <Pressable style={styles.circleButton} onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')} accessibilityRole="button" accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
+        <View style={[styles.headerActions,narrowHeader&&{flexWrap:'wrap',flexShrink:1}]}>
+          <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} accessibilityRole="button" accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
           <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
           <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
           <Pressable style={[styles.smallCircleButton, styles.delete]} onPress={confirmDelete} disabled={busy} accessibilityRole="button" accessibilityLabel="Delete dream"><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /></Pressable>
@@ -193,6 +195,7 @@ export default function DreamDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerWrap:{height:'auto',minHeight:76,flexWrap:'wrap',gap:8,paddingVertical:12},
   header: { height: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(3,3,10,0.7)' },
   circleButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
