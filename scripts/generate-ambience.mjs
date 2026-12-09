@@ -25,7 +25,7 @@ function forest(){
  const events=[];let t=.2;while(t<seconds){events.push([t,.045+random()*.14,.20+random()*.42,random()*1.8-.9]);t+=.09+random()*.48;}
  const dl=new Float32Array(N),dr=new Float32Array(N);
  for(const [s,d,g,pan] of events){const count=Math.round(d*rate);for(let k=0;k<count;k++){const i=(Math.round(s*rate)+k)%N;const x=k/count,attack=Math.min(1,x/.16),release=Math.min(1,(1-x)/.24);const smooth=(.5-.5*Math.cos(Math.PI*attack))*(.5-.5*Math.cos(Math.PI*release))*Math.exp(-3*x);const v=drops[i]*smooth*g;dl[i]+=v*(.65-.35*pan);dr[i]+=v*(.65+.35*pan);}}
- for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds,gust=.28+.24*Math.sin(p*2+1.3)+.11*Math.sin(p*5);const bed=.13*wind[i]+gust*.19*leaves[i];l[i]=bed+.07*other[i]+dl[i];r[i]=bed-.07*other[i]+dr[i];}
+ for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds,gust=.28+.24*Math.sin(p*2+1.3)+.11*Math.sin(p*5);const shower=.62+.38*Math.sin(p*2-.9);const bed=(.065+.095*shower)*wind[i]+Math.max(.08,gust)*.24*leaves[i];l[i]=bed+shower*(.07*other[i]+dl[i]);r[i]=bed+shower*(-.07*other[i]+dr[i]);}
  return [l,r];
 }
 function astral(){
@@ -57,7 +57,7 @@ function encode(name,[l,r]){
  const b=Buffer.alloc(44+N*4);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(2,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*4,28);b.writeUInt16LE(4,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(N*4,40);
  let seam=0,step=0,diff=0,blockEnergy=0,minRms=Infinity,maxRms=0;for(let i=0;i<N;i++){b.writeInt16LE(Math.round(l[i]*gain*32767),44+i*4);b.writeInt16LE(Math.round(r[i]*gain*32767),46+i*4);const j=(i+1)%N,dl=l[j]-l[i],dr=r[j]-r[i],d=Math.max(Math.abs(dl),Math.abs(dr))*gain;step=Math.max(step,d);diff+=dl*dl+dr*dr;if(i===N-1)seam=d;blockEnergy+=l[i]**2+r[i]**2;if((i+1)%rate===0){const rms=Math.sqrt(blockEnergy/(2*rate))*gain;minRms=Math.min(minRms,rms);maxRms=Math.max(maxRms,rms);blockEnergy=0;}}
  const derivative=Math.sqrt(diff/energy);
- if(!Number.isFinite(minRms)||maxRms<.012||maxRms/minRms<1.35)throw Error('Audio lacks usable dynamic contrast: '+name);
+ if(!Number.isFinite(minRms)||maxRms<.012||maxRms/minRms<1.35)throw Error('Audio lacks usable dynamic contrast: '+name+'; 1s RMS '+minRms.toFixed(4)+'–'+maxRms.toFixed(4));
  if(peak*gain>.641||seam>.035||step>.14||derivative>.25)throw Error('Audio QA '+name+': '+[peak*gain,seam,step,derivative]);
  console.log(name+': peak '+(peak*gain).toFixed(3)+', RMS '+(Math.sqrt(energy/(2*N))*gain).toFixed(3)+', seam '+seam.toFixed(5)+', max step '+step.toFixed(5)+', derivative '+derivative.toFixed(4)+', 1s RMS range '+minRms.toFixed(3)+'–'+maxRms.toFixed(3));
  return b;
