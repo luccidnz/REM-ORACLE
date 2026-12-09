@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DreamRecord, DreamConnection } from '@/core/models';
+import {DreamSearchShortcuts} from '@/components/ui/DreamSearchShortcuts';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { unvisitedPool,journeyProgress } from '@/core/map/explorationTrail';
@@ -44,7 +45,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
           <Pressable accessibilityRole="button" disabled={!results.length} onPress={surprise} style={[styles.surprise,!results.length&&{opacity:.4}]}>
             <WebSafeIcon name="sparkles" size={19} color={colours.amber}/><Text style={styles.lensText}>Rediscover a dream</Text><Text style={styles.sub}>{results.length} found</Text>
           </Pressable>
-          <FlatList ListHeaderComponent={<View style={{gap:6,paddingBottom:10}}><Text accessibilityLiveRegion="polite" style={styles.sub}>{progress.explored} of {progress.total} dreams explored in this view · {progress.remaining} remaining</Text><View style={{height:4,borderRadius:2,backgroundColor:colours.border,overflow:'hidden'}}><View style={{height:4,backgroundColor:colours.cyan,width:((progress.total?progress.explored/progress.total:0)*100)+'%' as `${number}%`}}/></View>{onRestartJourney&&progress.explored>0?<Pressable accessibilityRole="button" onPress={()=>{onRestartJourney();setLens('all');}} style={styles.lens}><Text style={styles.lensText}>Start a new journey</Text></Pressable>:null}</View>} data={results} keyExtractor={d=>d.id} keyboardShouldPersistTaps="handled" style={{flex:1}} ListEmptyComponent={<Text style={styles.empty}>No dreams match this lens. Try another search or map view.</Text>} renderItem={({item})=>{
+          <FlatList ListHeaderComponent={<View style={{gap:6,paddingBottom:10}}><DreamSearchShortcuts query={query} onChange={setQuery}/><Text accessibilityLiveRegion="polite" style={styles.sub}>{progress.explored} of {progress.total} dreams explored in this view · {progress.remaining} remaining</Text><View style={{height:4,borderRadius:2,backgroundColor:colours.border,overflow:'hidden'}}><View style={{height:4,backgroundColor:colours.cyan,width:((progress.total?progress.explored/progress.total:0)*100)+'%' as `${number}%`}}/></View>{onRestartJourney&&progress.explored>0?<Pressable accessibilityRole="button" onPress={()=>{onRestartJourney();setLens('all');}} style={styles.lens}><Text style={styles.lensText}>Start a new journey</Text></Pressable>:null}</View>} data={results} keyExtractor={d=>d.id} keyboardShouldPersistTaps="handled" style={{flex:1}} ListEmptyComponent={<Text style={styles.empty}>No dreams match this lens. Try another search or map view.</Text>} renderItem={({item})=>{
             const appearance=orbAppearance(item.id);
             const comparison=lens==='linked'&&source?compareDreams(source,item):null;
             return <Pressable accessibilityRole="button" accessibilityLabel={'Focus '+item.title} accessibilityState={{selected:item.id===selectedId}} onPress={()=>onSelect(item)} style={[styles.row,item.id===selectedId&&styles.active]}>
