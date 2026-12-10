@@ -499,6 +499,14 @@ try{
  const calls=Number(/Draw calls: (\d+)/.exec(largeMetrics)?.[1]);assert.ok(calls<40,'dense overview should reduce previous 56 draw calls; actual '+calls);
  step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
  await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+ // Verify the mounted uniforms in the dense overview as well as the sparse visual comparison.
+ await label('Universe Studio').click();await waitText('Sculpture material');
+ await text('Compare materials on map').click();await label('Preview Ember').click();
+ await page.waitForFunction(()=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')==='ember');
+ await capture('dense-material-ember');
+ await text('Cancel preview').click();await waitText('Sculpture material');await text('Return to universe').click();
+ await page.waitForFunction(()=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')==='crystal');
+ step('Dense overview shader finish changes and reverts after temporary preview');
  // Exercise focus and repeated selection without dropping the dense overview.
  for(const title of ['QA memory 01','QA memory 25']){
    await text('Dream Atlas').click();await label('Search map dreams').fill(title);await label('Focus '+title).click();
