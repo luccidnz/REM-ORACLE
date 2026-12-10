@@ -1,6 +1,6 @@
-import {useEffect,useMemo} from 'react';
+import {useEffect,useMemo,useRef} from 'react';
 import type {ThreeEvent,useFrame as frameHook} from '@react-three/fiber';
-import {BufferAttribute,BufferGeometry,Color,DoubleSide,Euler,Matrix4,Quaternion,SphereGeometry,Vector3} from 'three';
+import {BufferAttribute,BufferGeometry,Color,DoubleSide,Euler,Matrix4,Quaternion,ShaderMaterial,SphereGeometry,Vector3} from 'three';
 import type {DreamRecord} from '@/core/models';
 import {batchFaceOwner,type FaceRange} from '@/core/map/denseUniverse';
 import {orbAppearance,orbFamilies} from '@/core/map/orbAppearance';
@@ -36,10 +36,12 @@ export function bindDenseSculptures(useFrame:typeof frameHook){
   const hit=useMemo(()=>new SphereGeometry(1.8,12,8),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>hit.dispose(),[hit]);
   const byId=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
-  const uniforms=useMemo(()=>({uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)}}),[material]);
-  useFrame(({clock})=>{uniforms.uTime.value=reduceMotion?0:clock.elapsedTime;});
+  const opticalMaterial=useRef<ShaderMaterial>(null);
+  const uniforms=useMemo(()=>({uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:0}}),[]);
+  useEffect(()=>{const finish=MATERIALS.indexOf(material);uniforms.uFinish.value=finish;if(opticalMaterial.current)opticalMaterial.current.uniforms.uFinish!.value=finish;},[material,uniforms]);
+  useFrame(({clock})=>{uniforms.uTime.value=reduceMotion?0:clock.elapsedTime;const actual=opticalMaterial.current;if(actual){actual.uniforms.uTime!.value=uniforms.uTime.value;actual.uniforms.uFinish!.value=MATERIALS.indexOf(material);}});
   const select=(e:ThreeEvent<MouseEvent>)=>{const id=batchFaceOwner(ranges,e.faceIndex),d=id&&byId.get(id);if(d){e.stopPropagation();onPress(d);}};
-  return <group><mesh geometry={geometry} onClick={select}><shaderMaterial uniforms={uniforms} vertexShader={batchOrbVertex} fragmentShader={batchOrbFragment} side={DoubleSide}/></mesh>
+  return <group><mesh geometry={geometry} onClick={select}><shaderMaterial ref={opticalMaterial} uniforms={uniforms} vertexShader={batchOrbVertex} fragmentShader={batchOrbFragment} side={DoubleSide}/></mesh>
    {dreams.map(d=><mesh key={d.id} dispose={null} visible={false} geometry={hit} position={[d.position.x,d.position.y,d.position.z]} scale={sculptureScale(d.analysis.emotionalIntensity,d.isLucid,sceneCount)} onClick={e=>{e.stopPropagation();onPress(d);}}/>)}
   </group>;
  };
