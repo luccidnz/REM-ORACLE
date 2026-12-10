@@ -159,7 +159,7 @@ try{
  // Material acceptance: identical focused dream, camera and reduced-motion
  // configuration. Compare the actual canvas, not Studio labels or thumbnails.
  const materialFrames={};
- const sceneCanvas=page.getByTestId('map-scene').locator('canvas').first();
+ const sceneCanvas=page.getByTestId('map-scene').locator('canvas').filter({visible:true}).first();
  const captureFinish=async(labelName,key,saveName=key)=>{
    await text(labelName).click();
    await page.waitForFunction(k=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.material===k,key);
