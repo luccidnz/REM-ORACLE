@@ -40,6 +40,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
       uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
     }), [shape]);
+    useEffect(()=>{uniforms.uFinish.value=MATERIALS.indexOf(material);},[uniforms,material]);
     const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
