@@ -159,20 +159,24 @@ try{
  // Material acceptance: identical focused dream, camera and reduced-motion
  // configuration. Compare the actual canvas, not Studio labels or thumbnails.
  const materialFrames={};
- const sceneCanvas=page.getByTestId('map-scene').locator('canvas').filter({visible:true}).first();
+ const preferenceKey='rem-oracle.universe.preferences.v1';
+ const beforePreview=await page.evaluate(key=>localStorage.getItem(key),preferenceKey);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await text('Compare materials on map').click();
+ await page.getByTestId('material-comparison').waitFor({state:'visible'});
+ const sceneCanvas=page.locator('canvas[data-rem-oracle-renderer="universe"]').filter({visible:true}).first();
+ await sceneCanvas.waitFor({state:'visible'});
  const captureFinish=async(labelName,key,saveName=key)=>{
-   await text(labelName).click();
-   await page.waitForFunction(k=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.material===k,key);
-   await text('Return to universe').click();
-   await sceneCanvas.waitFor({state:'visible'});
+   await label('Preview '+labelName).click();
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    await page.waitForTimeout(1200);
    await mkdir('browser-smoke',{recursive:true});
-   const image=await sceneCanvas.screenshot({path:'browser-smoke/material-'+saveName+'.png'});
+   const bounds=await sceneCanvas.boundingBox();assert.ok(bounds&&bounds.width>80&&bounds.height>80,'Visible marked WebGL canvas bounds');
+   // Use the composited screen rather than a possibly cleared drawing buffer.
+   const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
    materialFrames[saveName]=image.toString('base64');
-   await label('Universe Studio').click();await waitText('Sculpture material');
+   assert.equal(await page.evaluate(key=>localStorage.getItem(key),preferenceKey),beforePreview,'Preview must not persist a temporary finish');
  };
- await page.emulateMedia({reducedMotion:'reduce'});
  await captureFinish('Natural','original');
  await captureFinish('Crystal','crystal');
  await captureFinish('Ethereal','ethereal');
@@ -194,11 +198,16 @@ try{
    };
    const names=['original','crystal','ethereal','ember'],pairs=[];
    for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)pairs.push({a:names[i],b:names[j],...diff(names[i],names[j])});
-   return {repeat:diff('original','original-repeat'),pairs};
+   const base=decoded.original.pixels;let min=255,max=0;for(let i=0;i<base.length;i+=4){const lum=(base[i]+base[i+1]+base[i+2])/3;min=Math.min(min,lum);max=Math.max(max,lum);}return {repeat:diff('original','original-repeat'),pairs,range:max-min};
  },materialFrames);
  step('Actual sculpture material canvas differences: '+JSON.stringify(differences));
+ assert.ok(differences.range>25,'Rendered canvas must contain visible tonal variation');
  for(const pair of differences.pairs)assert.ok(pair.mean>Math.max(.15,differences.repeat.mean*2+.06)&&pair.fraction>.002,'Material pair must differ above repeated-Natural baseline: '+JSON.stringify(pair));
- await text('Crystal').click();
+ await text('Cancel preview').click();await waitText('Sculpture material');
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),preferenceKey),beforePreview,'Cancel must preserve original preference');
+ await text('Compare materials on map').click();await label('Preview Crystal').click();await text('Apply material').click();await waitText('Sculpture material');
+ await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'null')?.material==='crystal',preferenceKey);
+ step('Live material comparison preserves preferences until explicit Apply');
  await text('Mist Forest').click();
  await text('Whisper').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='mist-forest');
