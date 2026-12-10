@@ -46,15 +46,16 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
       const t = reduceMotion ? 0 : clock.elapsedTime;
-      uniforms.uTime.value = t;
-      uniforms.uFocus.value = selected ? 1 : 0;
-      uniforms.uLucid.value = dream.isLucid ? 1 : 0;
+      // R3F can retain a mounted uniform map distinct from the incoming object.
+      const live=opticalMaterial.current?.uniforms??uniforms;
+      live.uTime!.value = t;
+      live.uFocus!.value = selected ? 1 : 0;
+      live.uLucid!.value = dream.isLucid ? 1 : 0;
       waveAge.current+=Math.min(delta,.1);
       const arrival=Math.max(0,Math.min(1,(waveAge.current-.90)*2.1));
-      uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
-      uniforms.uFinish.value=MATERIALS.indexOf(material);
-      if(opticalMaterial.current)opticalMaterial.current.uniforms.uFinish!.value=uniforms.uFinish.value;
-      uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
+      live.uResonance!.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
+      live.uFinish!.value=MATERIALS.indexOf(material);
+      live.uKept!.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       // World-space orientation: orbit reveals depth instead of a billboard.
       root.current.rotation.y = shape.phase*.24+(reduceMotion?0:t*.045);
       root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
