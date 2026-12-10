@@ -6,7 +6,7 @@ import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
 import {adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
-import { FogExp2 } from 'three';
+import { FogExp2,Mesh,ShaderMaterial } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
 import { DreamConnections } from './DreamConnections';
@@ -21,12 +21,33 @@ import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
 import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
-import type { UniverseMaterial } from '@/core/map/universePreferences';
+import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
+// Observe mounted shader values, not preferences. This is a local debugging
+// marker, not a GPU timing measurement or an upload of dream data.
+function MaterialFrameProbe({material,scope}:{material:UniverseMaterial;scope:string}){
+ const observed=useRef('');
+ useEffect(()=>{observed.current='';},[material,scope]);
+ useFrame(({gl,scene})=>{
+  const expected=MATERIALS.indexOf(material),key=material+':'+scope;
+  if(observed.current===key)return;
+  let count=0,matches=true;
+  scene.traverse(object=>{
+   if(!(object instanceof Mesh))return;
+   for(const candidate of Array.isArray(object.material)?object.material:[object.material]){
+    if(!(candidate instanceof ShaderMaterial)||!candidate.uniforms.uFinish)continue;
+    count++;if(candidate.uniforms.uFinish.value!==expected)matches=false;
+   }
+  });
+  if(count&&matches){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
+  else gl.domElement.removeAttribute('data-rem-oracle-finish');
+ });
+ return null;
+}
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
@@ -241,6 +262,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          <MaterialFrameProbe material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
