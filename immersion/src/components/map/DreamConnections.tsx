@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments, Mesh, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, LineBasicMaterial, LineSegments, Mesh } from 'three';
 import { useFrame } from '@react-three/fiber/native';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { connectionColourForReasons } from '@/core/map/renderPolicy';
 
 import { threadEmphasis,overviewThreadGain } from '@/core/map/mapExploration';
-import { threadLift } from './astralMaterials';
+import {resonanceCurve,resonanceLight} from '@/core/map/resonancePath';
 
-const ARC_SEGMENTS = 5;
+const ARC_SEGMENTS = 10;
 
 interface Props {
   dreams: DreamRecord[];
@@ -32,16 +32,14 @@ export function DreamConnections({ dreams, connections, reduceMotion, colour = '
       const b = dreamMap.get(connection.toDreamId)!;
       const semantic = new Color(connection.reasons.length ? connectionColourForReasons(connection.reasons) : colour);
       const emphasis=threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId)*overviewThreadGain(dreams.length,visible.length,Boolean(selectedId));
-      const dx = b.position.x - a.position.x;
-      const dy = b.position.y - a.position.y;
-      const dz = b.position.z - a.position.z;
-      const length = Math.hypot(dx, dy, dz);
+      const curve=resonanceCurve(a.position,b.position,connection.id);
       for (let segment = 0; segment < ARC_SEGMENTS; segment++) {
         for (let endpoint = 0; endpoint < 2; endpoint++) {
           const t = (segment + endpoint) / ARC_SEGMENTS;
           const offset = ((index * ARC_SEGMENTS + segment) * 2 + endpoint) * 3;
-          positions.set([a.position.x + dx * t, a.position.y + dy * t + threadLift(length, t), a.position.z + dz * t], offset);
-          const light = (.54 + .46 * Math.sin(Math.PI * t))*emphasis;
+          const p=curve(t);
+          positions.set([p.x,p.y,p.z],offset);
+          const light=resonanceLight(t)*emphasis;
           colours.set([semantic.r * light, semantic.g * light, semantic.b * light], offset);
         }
       }
@@ -76,17 +74,14 @@ function EnergyPulse({ connection, index, dreamMap, fallbackColour,sourceId }: {
   useEffect(()=>{waveAge.current=0;},[sourceId]);
   const a = dreamMap.get(connection.fromDreamId)!;
   const b = dreamMap.get(connection.toDreamId)!;
-  const start = useMemo(() => new Vector3(a.position.x, a.position.y, a.position.z), [a]);
-  const end = useMemo(() => new Vector3(b.position.x, b.position.y, b.position.z), [b]);
-  const length = start.distanceTo(end);
+  const curve=useMemo(()=>resonanceCurve(a.position,b.position,connection.id),[a,b,connection.id]);
   const pulseColour = connection.reasons.length ? connectionColourForReasons(connection.reasons) : fallbackColour;
   useFrame((state,delta) => {
     if (!ref.current) return;
     waveAge.current+=Math.min(delta,.1);
     const progress=sourceId?(waveAge.current*(.68+connection.score*.18))%1:(state.clock.elapsedTime*(.08+connection.score*.14)+index*.127)%1;
     const t=sourceId===connection.toDreamId?1-progress:progress;
-    ref.current.position.lerpVectors(start, end, t);
-    ref.current.position.y += threadLift(length, t);
+    const point=curve(t);ref.current.position.set(point.x,point.y,point.z);
     const pulse = (sourceId?0.052:0.028) + Math.sin(t * Math.PI) * 0.024;
     ref.current.scale.setScalar(pulse);
   });
