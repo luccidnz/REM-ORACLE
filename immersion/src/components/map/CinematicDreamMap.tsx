@@ -19,7 +19,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -103,11 +103,11 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     onRendererStatus?.('waiting');
   }, [onRendererStatus, rendererKey]);
 
-  const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
+  const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
   const lastFormation=useRef<string|null>(null);
-  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
+  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height,overviewSculpturePadding(dreams.length)):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
     control.current.target = overview.target;
