@@ -52,6 +52,7 @@ export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
   active: boolean;
+  comparisonMode?:boolean;
   cameraCommand?:CameraCommand|null;
   material?: UniverseMaterial;
   waves?: boolean;
@@ -72,7 +73,7 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -98,8 +99,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
     if(typeof document!=='undefined'&&document.hidden)return;
     onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
-    if(quality==='auto'&&active){const next=adaptResolution(resolution.current,sample.approxFps);resolution.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
-  },[quality,active,onPerformanceSample,appliedScale]);
+    if(quality==='auto'&&active&&!comparisonMode){const next=adaptResolution(resolution.current,sample.approxFps);resolution.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
+  },[quality,active,onPerformanceSample,appliedScale,comparisonMode]);
   const dprScale=quality==='auto'?appliedScale:1;
 
   const clearAutoResume = useCallback(() => {
