@@ -47,10 +47,10 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  };
  switch(a.family){
   case 'veil':
-   for(let s=0;s<3;s++)grid(s,steps,sides,(u,v)=>{const t=(u-.5)*2.5,angle=s*tau/3+(.38+.32*character)*Math.sin(u*4+a.phase)+twist*(u-.5),w=(v-.5)*(1.26+.42*asymmetry)*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.6);return [Math.cos(angle)*w+.32*Math.sin(t*1.9+a.phase)+bend*t*t*.3,t+(.12+.12*character)*Math.sin(v*Math.PI),Math.sin(angle)*w+.19*Math.sin(v*6+t*2+s)];});
+   for(let s=0;s<3;s++)grid(s,steps,sides,(u,v)=>{const t=(u-.5)*2.5,angle=s*tau/3+(.38+.32*character)*Math.sin(u*4+a.phase)+twist*(u-.5)+.22*Math.sin(u*7+s*1.7+a.phase),w=(v-.5)*(1.26+.42*asymmetry)*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.6)*(1+.15*Math.sin(u*11+s*2+a.phase));const fold=.12*Math.sin(v*8+u*9+s+a.phase)*Math.sin(Math.PI*u);return [Math.cos(angle)*w+.32*Math.sin(t*1.9+a.phase)+bend*t*t*.3,t+(.12+.12*character)*Math.sin(v*Math.PI)+fold,Math.sin(angle)*w+.19*Math.sin(v*6+t*2+s)+fold*Math.cos(angle)];});
    break;
   case 'helix':
-   for(let s=0;s<3;s++)tube(s,u=>{const t=u*tau*(1.24+.46*character)+a.phase+s*tau/3,r=.52+(.13+.14*asymmetry)*Math.sin(u*Math.PI);return [r*Math.cos(t)+bend*Math.sin(Math.PI*u),(u-.5)*2.45,r*Math.sin(t)+twist*Math.sin(Math.PI*u*2)*.4];},u=>.065+(.065+.045*character)*Math.pow(Math.sin(Math.PI*u),.6));
+   for(let s=0;s<3;s++)tube(s,u=>{const t=u*tau*(1.24+.46*character)+a.phase+s*tau/3+.24*Math.sin(u*8+a.phase+s),r=.45+(.20+.18*asymmetry)*Math.sin(u*Math.PI)+.095*Math.sin(u*9+s*2+a.phase)*Math.sin(Math.PI*u);return [r*Math.cos(t)+bend*Math.sin(Math.PI*u),(u-.5)*2.45+.09*Math.sin(t*1.7),r*Math.sin(t)+twist*Math.sin(Math.PI*u*2)*.4];},u=>.055+(.07+.055*character)*Math.pow(Math.sin(Math.PI*u),.6)*(.82+.18*Math.cos(u*12+s*2+a.phase)));
    break;
   case 'calyx':
    crystal(0,[0,-.04,0],.43+.10*character,1.15+.24*asymmetry,.43,a.phase,6);
@@ -61,7 +61,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    tube(5,u=>[.22*Math.sin(u*8+a.phase),(u-.5)*1.4,.23*Math.cos(u*8+a.phase)],u=>.045+.025*Math.sin(u*Math.PI));
    break;
   case 'drift':
-   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character),r=.10+u*(.83+.19*asymmetry);return [Math.cos(t)*r+(.42+bend)*u,(u-.5)*1.8+(.12+.13*asymmetry)*Math.sin(t*2),Math.sin(t)*r+twist*u*u];},u=>.016+.23*Math.pow(1-u,1.4));
+   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character)+.36*Math.sin(u*6+s*1.4+a.phase),r=.10+u*(.83+.19*asymmetry)*(.91+.09*Math.sin(s*2.1+a.phase+u*7));return [Math.cos(t)*r+(.42+bend)*u,(u-.5)*1.8+(.12+.13*asymmetry)*Math.sin(t*2)+.13*Math.sin(s+u*7)*u,Math.sin(t)*r+twist*u*u];},u=>.016+.23*Math.pow(1-u,1.4)*(.80+.20*Math.cos(s+u*8+a.phase)));
    break;
  }
  return {positions,uvs,sheets,indices,seams};
