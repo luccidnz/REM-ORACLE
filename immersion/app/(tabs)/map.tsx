@@ -290,6 +290,7 @@ export default function DreamMapScreen() {
         <View testID="map-scene" style={styles.scene}>
           {mode==='timeline'&&visibleDreams.length?<RiverOfTime dreams={visibleDreams} selectedId={selectedDreamId} onSelect={selectDream}/>:visibleDreams.length||rendererStatus==='error'?<CinematicDreamMap
         active={sceneActive && !atlasOpen && !studioOpen && !portalId && !controlsExpanded}
+        comparisonMode={comparing}
         cameraCommand={cameraCommand}
         material={displayedMaterial}
         waves={universe.value.waves}
