@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
-import { Color, DoubleSide, Group } from 'three';
+import { Color, DoubleSide, Group, ShaderMaterial } from 'three';
 import { bindDreamPresence } from './DreamPresence';
 import type { DreamRecord } from '@/core/models';
 import { sculptureScale,sculptureDetail } from '@/core/map/mapExploration';
@@ -30,6 +30,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     const waveAge=useRef(0);
     useEffect(()=>{waveAge.current=0;},[resonance,selected,resonanceSource]);
     const body = useRef<Group>(null);
+    const opticalMaterial=useRef<ShaderMaterial>(null);
     const shape = useMemo(() => orbAppearance(dream.id), [dream.id]);
     const detail=sculptureDetail(quality,sceneCount,selected);
     const geometry = useMemo(() => createOrbGeometry(shape, detail), [shape, detail]);
@@ -40,7 +41,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
       uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
     }), [shape]);
-    useEffect(()=>{uniforms.uFinish.value=MATERIALS.indexOf(material);},[uniforms,material]);
+    useEffect(()=>{const finish=MATERIALS.indexOf(material);uniforms.uFinish.value=finish;if(opticalMaterial.current)opticalMaterial.current.uniforms.uFinish!.value=finish;},[uniforms,material]);
     const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
@@ -52,6 +53,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       const arrival=Math.max(0,Math.min(1,(waveAge.current-.90)*2.1));
       uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
       uniforms.uFinish.value=MATERIALS.indexOf(material);
+      if(opticalMaterial.current)opticalMaterial.current.uniforms.uFinish!.value=uniforms.uFinish.value;
       uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       // World-space orientation: orbit reveals depth instead of a billboard.
       root.current.rotation.y = shape.phase*.24+(reduceMotion?0:t*.045);
@@ -73,7 +75,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       <group ref={root} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
         <group ref={body} rotation={[.11, .18 * Math.sin(shape.phase), shape.tilt]}>
           <mesh geometry={geometry} onClick={select}>
-            <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} transparent={shape.family==='veil'} depthWrite={shape.family!=='veil'} />
+            <shaderMaterial ref={opticalMaterial} uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} transparent={shape.family==='veil'} depthWrite={shape.family!=='veil'} />
           </mesh>
         </group>
         {selected&&quality!=='battery'?<DreamPresence dreamId={dream.id} quality={quality} reduceMotion={reduceMotion}/>:null}
