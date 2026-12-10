@@ -49,6 +49,11 @@ export function fitDreamBounds(dreams:readonly {position:Position}[],width:numbe
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?Math.max(.15,width/height):1,vertical=54*Math.PI/360,horizontal=Math.atan(Math.tan(vertical)*aspect);
  return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*1.12)};
 }
+// A recenter should frame the rendered sculpture as well as its stored centre.
+// Allow space for tilt, selection scale, slow drift and small presence effects.
+export function overviewSculpturePadding(count:number){
+ return Math.max(1.35,sculptureScale(1,true,count)*1.22*2.1+.18);
+}
 export function scopedConnections<T extends {fromDreamId:string;toDreamId:string;score:number}>(edges:readonly T[],ids:ReadonlySet<string>){
  const unique=new Map<string,T>();for(const e of edges){if(e.fromDreamId===e.toDreamId||!ids.has(e.fromDreamId)||!ids.has(e.toDreamId)||!Number.isFinite(e.score))continue;const key=JSON.stringify([e.fromDreamId,e.toDreamId].sort());const old=unique.get(key);if(!old||old.score<e.score)unique.set(key,e);}return [...unique.values()];
 }
