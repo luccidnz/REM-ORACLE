@@ -200,6 +200,13 @@ export const orbFragment = `
       colour=coal+uRim*(.10+.33*fresnel)+hot*(.10*inner+fissure*(.65+.42*heat)) + uAccent*edge*.12;
       alpha=mix(alpha,1.0,.40);
     }
+    // A subtle broken inner filament adds perceived depth without another mesh.
+    // Use a nonuniform field instead of another regular stripe pattern.
+    float branchField=abs(sin(t*12.0+w*4.0+2.7*sin(t*6.0-w*3.0+uPhase)+vSheet));
+    float islands=smoothstep(.35,.83,pockets)*smoothstep(.12,.72,inner);
+    float filamentTrace=(1.0-smoothstep(.02,.17,branchField))*islands;
+    if(uFinish<.5)colour+=mix(uBody,uRim,.58)*filamentTrace*.19;
+    else if(uFinish>1.5&&uFinish<2.5)colour+=mix(uAccent,uRim,.60)*filamentTrace*.28;
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;
