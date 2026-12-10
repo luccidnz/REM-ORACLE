@@ -11,7 +11,7 @@ import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map
 import { LinearGradient } from 'expo-linear-gradient';
 import { DreamPortal } from '@/components/map/DreamPortal';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
-import { ambienceGain,ambienceEnvelope,type Soundscape } from '@/core/map/universePreferences';
+import { ambienceGain,ambienceEnvelope,MATERIALS,type UniverseMaterial,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
 import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
@@ -45,6 +45,7 @@ const MODES: Array<{ key: MapViewMode; label: string; icon: keyof typeof Ionicon
   { key: 'constellations', label: 'Constellations', icon: 'git-network-outline' },
   { key: 'timeline', label: 'Timeline', icon: 'time-outline' },
 ];
+const FINISH_LABELS:Record<UniverseMaterial,string>={original:'Natural',crystal:'Crystal',ethereal:'Ethereal',ember:'Ember'};
 const WINDOWS = [
   { label: 'All', value: null },
   { label: '30D', value: 30 },
@@ -89,11 +90,16 @@ export default function DreamMapScreen() {
   const compactLandscape=width>=600&&width>height&&height<560;
 
   const [studioOpen,setStudioOpen]=useState(false);
+  const [materialPreview,setMaterialPreview]=useState<UniverseMaterial|null>(null);
+  const comparing=materialPreview!==null;
   useEffect(()=>{if(studio==='open'){setStudioOpen(true);router.setParams({studio:undefined});}},[studio]);
   const [focusedConstellation,setFocusedConstellation]=useState<string|null>(null);
   const [secondaryMembers,setSecondaryMembers]=useState(false);
   const [portalId,setPortalId]=useState<string|null>(null);
   const universe=useUniversePreferences();
+  const displayedMaterial=materialPreview??universe.value.material;
+  useEffect(()=>{setMaterialPreview(null);},[mode]);
+  useFocusEffect(useCallback(()=>()=>setMaterialPreview(null),[]));
   const [sceneActive, setSceneActive] = useState(true);
   useFocusEffect(useCallback(() => {
     setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
@@ -284,16 +290,16 @@ export default function DreamMapScreen() {
           {mode==='timeline'&&visibleDreams.length?<RiverOfTime dreams={visibleDreams} selectedId={selectedDreamId} onSelect={selectDream}/>:visibleDreams.length||rendererStatus==='error'?<CinematicDreamMap
         active={sceneActive && !atlasOpen && !studioOpen && !portalId && !controlsExpanded}
         cameraCommand={cameraCommand}
-        material={universe.value.material}
+        material={displayedMaterial}
         waves={universe.value.waves}
-        drift={universe.value.drift}
+        drift={!comparing&&universe.value.drift}
         constellationGroups={sceneGroups}
         onFocusFormation={key=>{if(!sceneGroups?.some(g=>g.key===key))return;setSelectedDream(null);setFocusedConstellation(old=>old===key?null:key);setSecondaryMembers(false);}}
         focusedConstellation={focusedConstellation}
         dreams={sceneDreams}
         connections={visibleConnections}
         selectedDreamId={selectedDreamId}
-        reduceMotion={reduceMotion}
+        reduceMotion={reduceMotion||comparing}
         quality={mapQuality}
         themeKey={mapTheme}
         onSelectDream={selectDream}
@@ -331,7 +337,8 @@ export default function DreamMapScreen() {
         {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
       {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>{setDiagnosticsOpen(false);setControlsExpanded(true);}} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
       </View>:null}
-      {!quiet?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter]}>
+      {comparing&&mode!=='timeline'&&sceneDreams.length>0?<View testID="material-comparison" style={styles.comparePanel}><Text style={styles.atlasText}>Live material comparison · same dream shapes</Text><View style={styles.compareRow}>{MATERIALS.map(m=><Pressable key={m} accessibilityRole="button" accessibilityLabel={'Preview '+FINISH_LABELS[m]} accessibilityState={{selected:materialPreview===m}} onPress={()=>setMaterialPreview(m)} style={[styles.compareButton,materialPreview===m&&styles.modeActive]}><Text style={styles.atlasText}>{FINISH_LABELS[m]}</Text></Pressable>)}</View><View style={styles.compareRow}><Pressable accessibilityRole="button" onPress={()=>{setMaterialPreview(null);setStudioOpen(true);}} style={styles.compareButton}><Text style={styles.atlasText}>Cancel preview</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{if(materialPreview)universe.update({material:materialPreview});setMaterialPreview(null);setStudioOpen(true);}} style={[styles.compareButton,styles.modeActive]}><Text style={styles.atlasText}>Apply material</Text></Pressable></View><Text style={styles.hintText}>Preview only until Apply. Motion is paused for comparison.</Text></View>:null}
+      {!quiet&&!comparing?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter]}>
         <ScrollView style={compactLandscape?{maxHeight:86,flex:1,minWidth:0}:{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
         {!quiet&&selectedDream ? (
           <View testID="dream-focus" style={styles.focusCard}>
@@ -371,7 +378,7 @@ export default function DreamMapScreen() {
           {TESTER_TOOLS_ENABLED?<><Pressable accessibilityRole="button" onPress={()=>{setFrameSnapshot(mode==='timeline'?null:currentFrameSample(lastFrameMetrics.current,performanceScope));setDiagnosticsOpen(v=>!v);}} style={styles.atlasButton}><Text style={styles.atlasText}>Map diagnostics</Text></Pressable>{diagnosticsOpen?<Text style={styles.diagnosticsText}>Renderer: {rendererStatus}{'\n'}Vault nodes: {dreams.length}{'\n'}Rendered nodes: {sceneDreams.length}{'\n'}Vault edges: {connections.length}{'\n'}Rendered edges: {visibleConnections.length}{'\n'}Mode: {mode}{'\n'}Quality: {mapQuality} → Effective quality: {renderProfile.effectiveQuality}{'\n'}Theme: {mapTheme} · Tier: {entitlements.tier}{'\n'}{rendererDetail??'No renderer error'}{'\n\n'}{frameSnapshot?'Last frame sample: '+frameSnapshot.nodes+' dreams · '+frameSnapshot.quality+(frameSnapshot.adaptiveScale!==undefined?' · adaptive scale '+Math.round(frameSnapshot.adaptiveScale*100)+'%':'')+' · '+frameSnapshot.count+' intervals (sustained sample)\n'+frameSnapshot.approxFps+' approx FPS · mean '+frameSnapshot.meanMs+' ms · p95 '+frameSnapshot.p95Ms+' ms · max '+frameSnapshot.maxMs+' ms\nDraw calls: '+frameSnapshot.calls+' · triangles: '+frameSnapshot.triangles+'\nGeometry objects: '+frameSnapshot.geometries+' · textures: '+frameSnapshot.textures+'\nFrame intervals, not GPU execution time. Local diagnostics only.':'No frame sample yet. Explore the map before opening diagnostics.'}</Text>:null}</>:null}
         </ScrollView><Pressable accessibilityRole="button" onPress={()=>setControlsExpanded(false)} style={[styles.atlasButton,{marginTop:12}]}><Text style={styles.atlasText}>Return to map</Text></Pressable></View></View>
       </Modal>
-      {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundPlaying={playbackStatus.playing} onRetrySound={retrySound} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onClose={()=>setStudioOpen(false)}/>:null}
+      {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundPlaying={playbackStatus.playing} onRetrySound={retrySound} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onCompareMaterials={mode!=='timeline'&&sceneDreams.length>0&&rendererStatus==='ready'?()=>{setMaterialPreview(universe.value.material);setStudioOpen(false);}:undefined} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
       {atlasOpen ? <DreamAtlasPicker onRestartJourney={()=>{setTrail([]);setVisited([]);setSelectedDream(null);}} visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </SafeAreaView>
@@ -382,6 +389,7 @@ const styles = StyleSheet.create({
   landscapeHeaderRow:{flexDirection:'row',alignItems:'center',gap:12},landscapeHeader:{flex:1,minWidth:0,paddingBottom:2},landscapeModes:{flex:1,minWidth:0},landscapeFooter:{flexDirection:'row',alignItems:'center',gap:8,maxHeight:94},landscapeDock:{flex:1,minWidth:0},
   root: { flex: 1, backgroundColor: colours.void },
   topPanel:{flexShrink:0,paddingHorizontal:10,paddingTop:2,paddingBottom:4,backgroundColor:'#0D1021'},modeTabs:{flexDirection:'row',gap:4},modeTab:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,paddingHorizontal:3},contextRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4,marginTop:4},contextText:{...typography.caption,color:colours.textMuted,flex:1},contextButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:8},sceneRow:{flex:1,flexBasis:0,minHeight:0,flexDirection:'row',backgroundColor:'#080B18'},scene:{flex:1,minHeight:0,minWidth:0,position:'relative',overflow:'hidden'},cameraStrip:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:5,paddingHorizontal:6,paddingVertical:3,backgroundColor:'#0D1021'},cameraHint:{...typography.caption,color:colours.textMuted,flex:1,minWidth:80},cameraDock:{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:4},compactDock:{flexWrap:'nowrap'},formationChip:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:10,justifyContent:'center',backgroundColor:'#101729'},bottomPanel:{flexShrink:0,backgroundColor:'#0D1021',paddingHorizontal:8,paddingTop:4,paddingBottom:4},dock:{flexDirection:'row',flexWrap:'wrap',gap:3,justifyContent:'center'},dockButton:{flexGrow:1,flexBasis:60,minHeight:48,alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:2},dockText:{...typography.caption,fontSize:11,color:colours.text,textAlign:'center'},sheetBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'},sheet:{backgroundColor:'#15182A',padding:18,borderTopLeftRadius:22,borderTopRightRadius:22},
+  comparePanel:{padding:10,gap:4,backgroundColor:'#111327',borderTopWidth:1,borderColor:colours.border},compareRow:{flexDirection:'row',flexWrap:'wrap',gap:4},compareButton:{minHeight:44,flexGrow:1,alignItems:'center',justifyContent:'center',paddingHorizontal:8,borderWidth:1,borderColor:colours.borderStrong,borderRadius:10},
   quietHeader:{alignSelf:'flex-start',margin:18},cameraRail:{position:'absolute',right:12,gap:6},cameraButton:{width:44,height:44,borderRadius:22,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#0B1025D9',alignItems:'center',justifyContent:'center'},cameraGlyph:{color:colours.text,fontSize:23,lineHeight:28},
   headerShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 210 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingHorizontal: 4, paddingTop: 4, paddingBottom: 6 },
