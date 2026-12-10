@@ -78,6 +78,16 @@ export function createFragmentShader(octaves: number): string {
       colour += mix(uPrimary,uSecondary,.62)*aperture*veil*(.025+.055*filamentVeil);
       colour *= 1.0-.18*gulf;
       colour *= 1.0-.33*darkLane*veil;
+      // Depth is suggested by large-scale voids, backlit dust silhouettes
+      // and a broken luminous front, using the existing noise field.
+      float cavity=smoothstep(.18,.48,cloud);
+      float ridge=1.0-smoothstep(.025,.19,abs(cloud-.59));
+      float shell=pow(max(0.0,.5+.5*sin(latitude*4.5+cloud*7.5+p.x*.8)),3.0);
+      float crest=ridge*shell*(.30+.70*aperture);
+      vec3 ion=mix(uSecondary,uPrimary,.23+.54*folds);
+      colour*=.66+.34*cavity;
+      colour+=ion*crest*.105;
+      colour+=mix(uPrimary,uSecondary,.68)*smoothstep(.57,.88,cloud)*(.065+.09*ribbon);
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }
