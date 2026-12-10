@@ -168,6 +168,7 @@ try{
  await sceneCanvas.waitFor({state:'visible'});
  const captureFinish=async(labelName,key,saveName=key)=>{
    await label('Preview '+labelName).click();
+   await page.waitForFunction(k=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')===k,key);
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    await page.waitForTimeout(1200);
    await mkdir('browser-smoke',{recursive:true});
