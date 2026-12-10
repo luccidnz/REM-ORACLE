@@ -61,7 +61,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    tube(5,u=>[.22*Math.sin(u*8+a.phase),(u-.5)*1.4,.23*Math.cos(u*8+a.phase)],u=>.045+.025*Math.sin(u*Math.PI));
    break;
   case 'drift':
-   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character)+.36*Math.sin(u*6+s*1.4+a.phase),r=.10+u*(.83+.19*asymmetry)*(.91+.09*Math.sin(s*2.1+a.phase+u*7));return [Math.cos(t)*r+(.42+bend)*u,(u-.5)*1.8+(.12+.13*asymmetry)*Math.sin(t*2)+.13*Math.sin(s+u*7)*u,Math.sin(t)*r+twist*u*u];},u=>.016+.23*Math.pow(1-u,1.4)*(.80+.20*Math.cos(s+u*8+a.phase)));
+   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character)+.36*Math.sin(u*6+s*1.4+a.phase),r=.10+u*(.83+.19*asymmetry)*(.91+.09*Math.sin(s*2.1+a.phase+u*7));return [Math.cos(t)*r+(.24+.5*bend)*u,(u-.5)*1.8+(.12+.13*asymmetry)*Math.sin(t*2)+.13*Math.sin(s+u*7)*u,Math.sin(t)*r+.65*twist*u*u];},u=>.016+.23*Math.pow(1-u,1.4)*(.80+.20*Math.cos(s+u*8+a.phase)));
    break;
  }
  return {positions,uvs,sheets,indices,seams};
