@@ -156,6 +156,48 @@ try{
  await label('Focus Browser smoke river').click();
  await label('Universe Studio').click();
  await waitText('Sculpture material');
+ // Material acceptance: identical focused dream, camera and reduced-motion
+ // configuration. Compare the actual canvas, not Studio labels or thumbnails.
+ const materialFrames={};
+ const sceneCanvas=page.getByTestId('map-scene').locator('canvas').first();
+ const captureFinish=async(labelName,key,saveName=key)=>{
+   await text(labelName).click();
+   await page.waitForFunction(k=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.material===k,key);
+   await text('Return to universe').click();
+   await sceneCanvas.waitFor({state:'visible'});
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   await page.waitForTimeout(1200);
+   await mkdir('browser-smoke',{recursive:true});
+   const image=await sceneCanvas.screenshot({path:'browser-smoke/material-'+saveName+'.png'});
+   materialFrames[saveName]=image.toString('base64');
+   await label('Universe Studio').click();await waitText('Sculpture material');
+ };
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await captureFinish('Natural','original');
+ await captureFinish('Crystal','crystal');
+ await captureFinish('Ethereal','ethereal');
+ await captureFinish('Ember','ember');
+ await captureFinish('Natural','original','original-repeat');
+ const differences=await page.evaluate(async frames=>{
+   const decoded={};
+   for(const [name,raw] of Object.entries(frames)){
+     const image=await createImageBitmap(new Blob([Uint8Array.from(atob(raw),v=>v.charCodeAt(0))],{type:'image/png'}));
+     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+     const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+     decoded[name]={width:image.width,height:image.height,pixels:ctx.getImageData(0,0,image.width,image.height).data};image.close();
+   }
+   const diff=(a,b)=>{
+     const x=decoded[a],y=decoded[b];if(x.width!==y.width||x.height!==y.height)throw Error('Material comparison viewport changed');
+     let total=0,changed=0;
+     for(let i=0;i<x.pixels.length;i+=4){const d=(Math.abs(x.pixels[i]-y.pixels[i])+Math.abs(x.pixels[i+1]-y.pixels[i+1])+Math.abs(x.pixels[i+2]-y.pixels[i+2]))/3;total+=d;if(d>12)changed++;}
+     return {mean:total/(x.pixels.length/4),fraction:changed/(x.pixels.length/4)};
+   };
+   const names=['original','crystal','ethereal','ember'],pairs=[];
+   for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)pairs.push({a:names[i],b:names[j],...diff(names[i],names[j])});
+   return {repeat:diff('original','original-repeat'),pairs};
+ },materialFrames);
+ step('Actual sculpture material canvas differences: '+JSON.stringify(differences));
+ for(const pair of differences.pairs)assert.ok(pair.mean>Math.max(.15,differences.repeat.mean*2+.06)&&pair.fraction>.002,'Material pair must differ above repeated-Natural baseline: '+JSON.stringify(pair));
  await text('Crystal').click();
  await text('Mist Forest').click();
  await text('Whisper').click();
