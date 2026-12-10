@@ -223,7 +223,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
             // alone must not override a deliberately positioned camera.
             if(selectedDreamId)onClearSelection?.();
           }}
-          onCreated={({ scene }) => {
+          onCreated={({ scene,gl }) => {
+            gl.domElement.setAttribute('data-rem-oracle-renderer','universe');
             scene.fog = new FogExp2(theme.background, 0.028);
             onRendererStatus?.('ready');
           }}
