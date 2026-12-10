@@ -35,3 +35,13 @@ test('living silhouettes preserve finite bounded geometry and the established tr
   }
  }
 });
+
+test('wide-family extreme appearances retain camera headroom across LODs',()=>{
+ for(const family of ['rift','drift'])for(let i=0;i<64;i++)for(const tilt of [-.435,.435])for(const spread of [.85,1.207])for(const stretch of [.86,1.20]){
+  const a={...orbAppearance('extreme-appearance'),family,phase:i*Math.PI*2/64,tilt,spread,stretch};
+  for(const quality of ['battery','balanced','high']){
+   const m=astralMesh(a,quality);
+   for(let j=0;j<m.positions.length;j+=3)assert.ok(Math.hypot(m.positions[j],m.positions[j+1],m.positions[j+2])<=2.1,'Wide-family radius: '+family+' '+quality);
+  }
+ }
+});
