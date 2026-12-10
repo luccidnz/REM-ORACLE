@@ -124,10 +124,6 @@ export const orbFragment = `
     float keptMarks = smoothstep(.82,.95,cos(t*38.0+vSheet*2.0+uPhase));
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.52;
     colour += uRim*uFocus*(.045+.15*edge);
-    // Finish changes light response, never the stable ID-derived palette.
-    if(uFinish>.5 && uFinish<1.5) colour += uRim*pow(max(0.0,face),9.0)*(.08+.19*glint);
-    else if(uFinish>1.5 && uFinish<2.5) colour = mix(colour,colour*.72+uAccent*.20,.65)+uRim*edge*.16;
-    else if(uFinish>2.5) colour += mix(uRim,vec3(1.0,.48,.17),.28)*glint*.35;
     colour += uRim*uResonance*(.22+.25*edge+.14*seam);
     float fresnel=pow(1.0-clamp(abs(dot(n,viewDir)),0.0,1.0),2.6);
     float internal=.5+.5*sin(t*19.0+w*7.0+vSheet*2.4-uTime*.42+uPhase);
@@ -170,7 +166,44 @@ export const orbFragment = `
       colour=mix(colour*.76,colour+uAccent*.075,smoothstep(.43,.86,pockets));
     }
     float alpha=uFamily<.5?(.36+.44*textureSignal+.16*uFocus):1.0;
-    gl_FragColor = vec4(colour,alpha);
+    // Final optical response: different material models, not a small tint
+    // applied beneath a shared lighting floor. Preserve ID palette and family
+    // geometry in every finish. All modes work in the opaque dense batch too.
+    vec3 identity=mix(uBody,uRim,.26);
+    float facing=clamp(abs(dot(n,viewDir)),0.0,1.0);
+    if(uFinish<.5){
+      // Natural: satin organic matter, quiet shadow, subtle internal glow.
+      colour=colour*(.65+.35*volumeLight)+identity*.035;
+    }else if(uFinish<1.5){
+      // Crystal: dark gemstone interior, sharp reflected facets and caustic seams.
+      float facet=floor(clamp(volumeLight+.08*sin(vSheet+uPhase),0.0,.999)*5.0)/4.0;
+      float spec=pow(max(0.0,dot(n,halfDir)),42.0);
+      float caustic=pow(.5+.5*sin(20.0*t+8.0*w+2.0*sin(7.0*t+vSheet)),10.0);
+      vec3 mineral=identity*(.045+.42*facet)+colour*.15;
+      colour=mineral+mix(uRim,vec3(.84,.94,1.0),.55)*(spec*1.10+fresnel*.65)+uAccent*caustic*.32;
+      // Retain the open veil family but give its folds denser mineral edges.
+      alpha=mix(alpha,1.0,.50);
+    }else if(uFinish<2.5){
+      // Ethereal: simulated luminous vapour and a hollow contour, not metallic.
+      float vapour=smoothstep(.20,.80,pockets);
+      float wisps=pow(.5+.5*sin(9.0*t-5.0*w+3.0*sin(4.0*t+uPhase+vSheet)),3.0);
+      vec3 mist=mix(uAccent,uRim,.72);
+      colour=identity*(.035+.14*vapour)+mist*(.12+.42*fresnel+.24*wisps)+uRim*pow(1.0-facing,5.0)*.48;
+      alpha=uFamily<.5?(.20+.48*vapour+.20*fresnel):1.0;
+    }else{
+      // Ember: blackened core with an unmistakable incandescent fault network.
+      float fault=abs(sin(t*18.0+w*7.0+3.0*sin(t*8.0-w*3.0+uPhase+vSheet)));
+      float fissure=1.0-smoothstep(.025,.23,fault);
+      float heat=.62+.38*pockets;
+      vec3 coal=identity*(.025+.14*volumeLight);
+      vec3 hot=mix(vec3(.85,.12,.018),vec3(1.0,.64,.12),pow(heat,3.0));
+      colour=coal+uRim*(.10+.33*fresnel)+hot*(.10*inner+fissure*(.65+.42*heat)) + uAccent*edge*.12;
+      alpha=mix(alpha,1.0,.40);
+    }
+    // Selection, kept marks and resonance remain readable after finish shading.
+    colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
+    colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;
+    gl_FragColor = vec4(colour,clamp(alpha,0.0,1.0));
     #include <colorspace_fragment>
   }
 `;
