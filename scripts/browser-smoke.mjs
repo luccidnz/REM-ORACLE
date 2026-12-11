@@ -381,7 +381,7 @@ try{
  await text('Create encrypted backup').click();
  await label('Backup passphrase').fill(sealedPhrase);
  await label('Confirm backup passphrase').fill('different fictional passphrase');
- assert.equal(await text('Encrypt and download').getAttribute('aria-disabled'),'true');
+ assert.equal(await page.getByRole('button',{name:'Encrypt and download',exact:true}).isDisabled(),true,'mismatched confirmation must disable export');
  await label('Confirm backup passphrase').fill(sealedPhrase);
  const [sealedDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),text('Encrypt and download').click()]);
  const sealedBytes=await readFile(await sealedDownload.path());
