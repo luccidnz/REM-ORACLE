@@ -521,6 +521,26 @@ try{
  step('Fictional 12-dream vault, Pro features and Free entitlement restoration');
 
  await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/insights.png',fullPage:true});
+ // A new isolated browser profile must recover from the independent file
+ // without any previous local storage, vault, checkpoint, account or paid tier.
+ const firstPage=page;
+ const recoveryContext=await browser.newContext({viewport:{width:412,height:840},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ try{
+  page=await recoveryContext.newPage();page.setDefaultTimeout(20000);
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('dialog',dialog=>{dialogMessages.push(dialog.message());void dialog.accept();});
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.getByText('Skip',{exact:true}).or(page.getByText('Dream Map',{exact:true})).filter({visible:true}).first().waitFor({timeout:45000});
+  if(await text('Skip').isVisible())await text('Skip').click();
+  await waitText('Dream Map');await waitText('Light your first orb');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.vault-echo.v1')),null);
+  await text('Profile').click();await text('Settings & appearance').click();
+  await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Independent encrypted file restores all identities into a new isolated vault');
+  assert.equal(await page.evaluate(phrase=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>typeof v==='string'&&v.includes(phrase)),sealedPhrase),false,'Do not persist the entered passphrase in web storage');
+  await capture('fresh-profile-encrypted-recovery');
+  step('Fresh isolated browser profile recovered all 12 fictional dream identities from encrypted file');
+ }finally{await recoveryContext.close();page=firstPage;}
  assert.deepEqual(errors,[],'uncaught browser exceptions');
  step('All smoke checks passed');
 }catch(e){
