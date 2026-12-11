@@ -1,9 +1,9 @@
 import appConfig from '../app.json';
 import {clearDraft} from '@/services/draft/draftStorage';
-import {useEffect,useRef,useState} from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import { AppState,Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router,useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { Screen } from '@/components/ui/Screen';
@@ -26,6 +26,12 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 export default function SettingsScreen() {
   const settings = useSettingsStore();
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [sealedMode,setSealedMode]=useState<'export'|'recover'|null>(null);
+  const [passphrase,setPassphrase]=useState('');
+  const [confirmPhrase,setConfirmPhrase]=useState('');
+  const closeSealed=useCallback(()=>{setPassphrase('');setConfirmPhrase('');setSealedMode(null);},[]);
+  useFocusEffect(useCallback(()=>()=>closeSealed(),[closeSealed]));
+  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active')closeSealed();});return()=>subscription.remove();},[closeSealed]);
   const [echoFailed,setEchoFailed]=useState(false);
   const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
   useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
@@ -64,6 +70,22 @@ export default function SettingsScreen() {
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
     }
+  };
+
+  const runEncrypted=()=>{
+    if(vaultLock.current||!sealedMode||!mayMutateVault()||passphrase.length<16||passphrase.length>1024||(sealedMode==='export'&&passphrase!==confirmPhrase))return;
+    const mode=sealedMode,phrase=passphrase;closeSealed();
+    void runVaultAction(async()=>{try{
+      if(mode==='export'){
+        const records=await DreamRepository.list();if(!records.length){OracleAlert.alert('No records available to export','If you expected dreams, stop and inspect your vault.');return;}
+        await BackupService.exportEncrypted(records,phrase);
+        OracleAlert.alert('Encrypted download requested','Check that the file was saved outside the app. Keep another copy and your passphrase separately. No automatic upload has occurred.');
+      }else{
+        const result=await BackupService.pickAndMergeEncrypted(phrase,mayMutateVault);if(result===null)return;
+        if(!await verifyVaultCount(result.total))return;
+        OracleAlert.alert('Encrypted recovery complete',result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+      }
+    }catch(error){OracleAlert.alert('Encrypted backup operation failed',error instanceof Error?error.message:'The encrypted backup could not be processed.');}});
   };
 
   // The store may report hydration errors without rejecting its promise.
@@ -279,6 +301,18 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Local-first vault</Text><Text style={styles.rowBody}>Dreams, analysis, map positions, and settings stay in the app database on this device.</Text></View>
         </View>
         <View style={styles.backupActions}>
+          {BackupService.encryptedAvailable()?<View style={{gap:8,padding:12,borderWidth:1,borderColor:colours.border,borderRadius:radius.md}}>
+            <Text style={styles.rowTitle}>Vault Sanctuary · encrypted external backup</Text>
+            <Text style={styles.backupNote}>Protect dream text and readings with a passphrase before downloading. Save the file outside this app, ideally on another device or in your private cloud storage. Audio is excluded. We cannot reset a lost passphrase.</Text>
+            {sealedMode===null?<><OracleButton label="Create encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('export')}/><OracleButton label="Recover encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('recover')}/></>:<>
+              <Text style={styles.rowTitle}>{sealedMode==='export'?'Choose a unique passphrase':'Enter backup passphrase'}</Text>
+              <TextInput accessibilityLabel="Backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={passphrase} onChangeText={setPassphrase} style={styles.nameInput}/>
+              {sealedMode==='export'?<TextInput accessibilityLabel="Confirm backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={confirmPhrase} onChangeText={setConfirmPhrase} style={styles.nameInput}/>:null}
+              <Text style={styles.backupNote}>{sealedMode==='export'?'Use at least 16 characters; several random words are better. Keep the passphrase separate from the file.':'Only missing dream IDs will be restored. Existing records are not replaced.'}</Text>
+              <OracleButton label={sealedMode==='export'?'Encrypt and download':'Unlock and recover missing dreams'} disabled={vaultBusy||mutationBlocked||passphrase.length<16||(sealedMode==='export'&&passphrase!==confirmPhrase)} onPress={runEncrypted}/>
+              <OracleButton label="Cancel encrypted backup" secondary onPress={closeSealed}/>
+            </>}
+          </View>:<Text style={styles.backupNote}>Encrypted external backups require a supported secure browser. Native support is not yet available; existing JSON backup options remain available.</Text>}
           <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
           <View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
