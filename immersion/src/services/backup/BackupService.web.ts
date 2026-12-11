@@ -1,12 +1,14 @@
 import type { DreamRecord } from '@/core/models';
 import { createBackupJson, importBackupJson, mergeBackupJson } from '@/services/backup/BackupCore';
 
-function downloadJson(payload: string): string {
+import { encryptedBackupAvailable,encryptBackup,decryptBackup } from './EncryptedEnvelope';
+
+function downloadJson(payload: string,encrypted=false): string {
   const blob = new Blob([payload], { type: 'application/json' });
   const uri = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = uri;
-  anchor.download = `rem-oracle-backup-${Date.now()}.json`;
+  anchor.download = `rem-oracle-${encrypted?'encrypted-':''}backup-${Date.now()}.json`;
   anchor.rel = 'noopener';
   document.body.appendChild(anchor);
   anchor.click();
@@ -16,6 +18,9 @@ function downloadJson(payload: string): string {
 }
 
 export const BackupService = {
+  encryptedAvailable: encryptedBackupAvailable,
+  async exportEncrypted(dreams:DreamRecord[],passphrase:string){const json=createBackupJson(dreams);const sealed=await encryptBackup(json,passphrase);if(await decryptBackup(sealed,passphrase)!==json)throw new Error('Encrypted backup verification failed.');return downloadJson(sealed,true);},
+  async pickAndMergeEncrypted(passphrase:string,mayMutate:()=>boolean){const sealed=await pickJson(43_000_000);if(sealed===null)return null;const json=await decryptBackup(sealed,passphrase);return mergeBackupJson(json,mayMutate);},
   async exportDreams(dreams: DreamRecord[]): Promise<string> {
     return downloadJson(createBackupJson(dreams));
   },
@@ -32,7 +37,7 @@ export const BackupService = {
   },
 };
 
-function pickJson():Promise<string|null>{
+function pickJson(maxBytes=240_000_000):Promise<string|null>{
   return new Promise((resolve,reject)=>{
     const input=document.createElement('input');
     input.type='file';input.accept='application/json,.json,text/plain';input.style.display='none';
@@ -42,7 +47,7 @@ function pickJson():Promise<string|null>{
       try{
         const file=input.files?.[0];
         if(!file){resolve(null);return;}
-        if(file.size>240_000_000)throw new Error('This backup is too large to import safely.');
+        if(file.size>maxBytes)throw new Error('This backup is too large to import safely.');
         resolve(await file.text());
       }catch(error){reject(error);}finally{cleanup();}
     },{once:true});
