@@ -6,7 +6,7 @@ import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
 import {adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
-import { FogExp2,Mesh,ShaderMaterial } from 'three';
+import { FogExp2,type Mesh,type ShaderMaterial } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
 import { DreamConnections } from './DreamConnections';
@@ -35,15 +35,17 @@ function MaterialFrameProbe({material,scope}:{material:UniverseMaterial;scope:st
  useFrame(({gl,scene})=>{
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
-  let count=0,matches=true;
+  const values:number[]=[];
   scene.traverse(object=>{
-   if(!(object instanceof Mesh))return;
-   for(const candidate of Array.isArray(object.material)?object.material:[object.material]){
-    if(!(candidate instanceof ShaderMaterial)||!candidate.uniforms.uFinish)continue;
-    count++;if(candidate.uniforms.uFinish.value!==expected)matches=false;
+   const mesh=object as Mesh;if(!mesh.isMesh)return;
+   for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+    const candidate=item as ShaderMaterial;
+    if(!candidate?.isShaderMaterial||!candidate.uniforms?.uFinish)continue;
+    values.push(Number(candidate.uniforms.uFinish.value));
    }
   });
-  if(count&&matches){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)]}));
+  if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
  return null;
