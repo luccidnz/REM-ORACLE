@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
-import { Canvas,useFrame } from '@react-three/fiber';
+import { Canvas,useFrame,useThree } from '@react-three/fiber';
 import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
@@ -29,10 +29,15 @@ const DenseSculptures=bindDenseSculptures(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
 // Observe mounted shader values, not preferences. This is a local debugging
 // marker, not a GPU timing measurement or an upload of dream data.
-function MaterialFrameProbe({material,scope}:{material:UniverseMaterial;scope:string}){
+function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;scope:string;active:boolean}){
  const observed=useRef('');
+ const gl=useThree(state=>state.gl);
+ // Retained navigation routes may keep their canvas in the DOM. Explicitly
+ // distinguish the foreground renderer and clear the marker on suspension.
+ useEffect(()=>{if(active)gl.domElement.setAttribute('data-rem-oracle-active','true');else gl.domElement.removeAttribute('data-rem-oracle-active');return()=>gl.domElement.removeAttribute('data-rem-oracle-active');},[gl,active]);
  useEffect(()=>{observed.current='';},[material,scope]);
  useFrame(({gl,scene})=>{
+  if(!active)return;
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
@@ -265,7 +270,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
-          <MaterialFrameProbe material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
+          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
