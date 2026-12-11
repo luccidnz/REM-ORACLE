@@ -165,9 +165,9 @@ try{
  await text('Compare materials on map').click();
  await page.getByTestId('material-comparison').waitFor({state:'visible'});
  // Expo retains the previous route's canvas; never use a global first match.
- const sceneCanvas=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"]').filter({visible:true});
+ const sceneCanvas=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]').filter({visible:true});
  const waitFinish=async key=>{
-   const target=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-finish="'+key+'"]').filter({visible:true});
+   const target=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"][data-rem-oracle-finish="'+key+'"]').filter({visible:true});
    await target.waitFor({state:'visible',timeout:30000});
    assert.equal(await sceneCanvas.count(),1,'Exactly one visible map renderer');
    assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key);
@@ -176,7 +176,7 @@ try{
  await sceneCanvas.waitFor({state:'visible'});
  const captureFinish=async(labelName,key,saveName=key)=>{
    await label('Preview '+labelName).click();
-   try{await waitFinish(key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
+   try{await waitFinish(key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({active:node.getAttribute('data-rem-oracle-active'),finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    await page.waitForTimeout(1200);
    await mkdir('browser-smoke',{recursive:true});
