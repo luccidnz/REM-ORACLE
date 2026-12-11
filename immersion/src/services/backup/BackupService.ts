@@ -5,6 +5,9 @@ import type { DreamRecord } from '@/core/models';
 import { createBackupJson, importBackupJson, mergeBackupJson } from '@/services/backup/BackupCore';
 
 export const BackupService = {
+  encryptedAvailable:()=>false,
+  async exportEncrypted(_dreams:DreamRecord[],_passphrase:string):Promise<string>{throw new Error('Encrypted backup is not yet available in the native app.');},
+  async pickAndMergeEncrypted(_passphrase:string,_mayMutate:()=>boolean):Promise<Awaited<ReturnType<typeof mergeBackupJson>>|null>{throw new Error('Encrypted backup is not yet available in the native app.');},
   async exportDreams(dreams: DreamRecord[]): Promise<string> {
     const payload = createBackupJson(dreams);
     const directory = FileSystem.cacheDirectory;
