@@ -376,6 +376,47 @@ try{
  const restored=await exportVault();
  assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
  step('Real JSON export, replacement and restore verified');
+ // Test encrypted export/recovery exclusively with the disposable fictional vault.
+ const sealedPhrase='fictional secure QA passphrase only';
+ await text('Create encrypted backup').click();
+ await label('Backup passphrase').fill(sealedPhrase);
+ await label('Confirm backup passphrase').fill('different fictional passphrase');
+ assert.equal(await text('Encrypt and download').getAttribute('aria-disabled'),'true');
+ await label('Confirm backup passphrase').fill(sealedPhrase);
+ const [sealedDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),text('Encrypt and download').click()]);
+ const sealedBytes=await readFile(await sealedDownload.path());
+ const sealed=JSON.parse(sealedBytes.toString('utf8'));
+ assert.equal(sealed.format,'rem-oracle-encrypted-backup');
+ assert.equal(sealed.cipher,'AES-256-GCM');
+ assert.ok(!sealedBytes.toString('utf8').includes(original.data.dreams[0].content));
+ assert.ok(!sealedBytes.toString('utf8').includes(sealedPhrase));
+ await dismiss();await text('Create encrypted backup').waitFor();
+ const recoverSealed=async(phrase,bytes,expected)=>{
+  const initial=dialogMessages.length;
+  await text('Recover encrypted backup').click();
+  await label('Backup passphrase').fill(phrase);
+  const chooser=page.waitForEvent('filechooser',{timeout:20000});
+  await text('Unlock and recover missing dreams').click();
+  await (await chooser).setFiles({name:'fictional-encrypted.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
+  let found=false;
+  for(let i=0;i<150;i++){if(dialogMessages.slice(initial).some(m=>m.includes(expected))||await page.getByText(expected,{exact:false}).filter({visible:true}).first().isVisible()){found=true;break;}await page.waitForTimeout(100);}
+  assert.ok(found,'Expected encrypted recovery outcome: '+expected);
+  await dismiss();
+  await text('Create encrypted backup').waitFor();
+ };
+ const sealedSubset={...original.data,dreams:original.data.dreams.slice(1)};
+ await importVault(Buffer.from(JSON.stringify(sealedSubset)),'sealed-qa-subset.json','Vault restored');
+ const beforeSealedRecovery=identities((await exportVault()).data.dreams);
+ await recoverSealed('incorrect fictional passphrase',sealedBytes,'Encrypted backup operation failed');
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
+ const damaged=JSON.parse(sealedBytes.toString('utf8'));const altered=Buffer.from(damaged.data,'base64');altered[0]^=1;damaged.data=altered.toString('base64');
+ await recoverSealed(sealedPhrase,Buffer.from(JSON.stringify(damaged)),'Encrypted backup operation failed');
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
+ await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity);
+ await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity);
+ step('Encrypted external backup roundtrip, wrong passphrase, tampering and idempotent merge verified');
  // Opt-in checkpoints are exercised only with this disposable fictional vault.
  const echoKey='rem-oracle.vault-echo.v1';
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'no hidden checkpoint before consent');
