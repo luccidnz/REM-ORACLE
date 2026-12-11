@@ -168,7 +168,7 @@ try{
  await sceneCanvas.waitFor({state:'visible'});
  const captureFinish=async(labelName,key,saveName=key)=>{
    await label('Preview '+labelName).click();
-   await page.waitForFunction(k=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')===k,key);
+   try{await page.waitForFunction(k=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')===k,key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    await page.waitForTimeout(1200);
    await mkdir('browser-smoke',{recursive:true});
