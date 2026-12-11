@@ -164,15 +164,24 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'});
  await text('Compare materials on map').click();
  await page.getByTestId('material-comparison').waitFor({state:'visible'});
- const sceneCanvas=page.locator('canvas[data-rem-oracle-renderer="universe"]').filter({visible:true}).first();
+ // Expo retains the previous route's canvas; never use a global first match.
+ const sceneCanvas=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"]').filter({visible:true});
+ const waitFinish=async key=>{
+   const target=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-finish="'+key+'"]').filter({visible:true});
+   await target.waitFor({state:'visible',timeout:30000});
+   assert.equal(await sceneCanvas.count(),1,'Exactly one visible map renderer');
+   assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key);
+   return target;
+ };
  await sceneCanvas.waitFor({state:'visible'});
  const captureFinish=async(labelName,key,saveName=key)=>{
    await label('Preview '+labelName).click();
-   try{await page.waitForFunction(k=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')===k,key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
+   try{await waitFinish(key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
    await page.waitForTimeout(1200);
    await mkdir('browser-smoke',{recursive:true});
    const bounds=await sceneCanvas.boundingBox();assert.ok(bounds&&bounds.width>80&&bounds.height>80,'Visible marked WebGL canvas bounds');
+   assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key,'Captured surface must be the observed finish');
    // Use the composited screen rather than a possibly cleared drawing buffer.
    const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
    materialFrames[saveName]=image.toString('base64');
@@ -502,10 +511,10 @@ try{
  // Verify the mounted uniforms in the dense overview as well as the sparse visual comparison.
  await label('Universe Studio').click();await waitText('Sculpture material');
  await text('Compare materials on map').click();await label('Preview Ember').click();
- await page.waitForFunction(()=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')==='ember');
+ await waitFinish('ember');
  await capture('dense-material-ember');
  await text('Cancel preview').click();await waitText('Sculpture material');await text('Return to universe').click();
- await page.waitForFunction(()=>document.querySelector('canvas[data-rem-oracle-renderer="universe"]')?.getAttribute('data-rem-oracle-finish')==='crystal');
+ await waitFinish('crystal');
  step('Dense overview shader finish changes and reverts after temporary preview');
  // Exercise focus and repeated selection without dropping the dense overview.
  for(const title of ['QA memory 01','QA memory 25']){
