@@ -1,9 +1,9 @@
 import appConfig from '../app.json';
 import {clearDraft} from '@/services/draft/draftStorage';
-import {useEffect,useRef,useState} from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import { AppState,Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router,useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { Screen } from '@/components/ui/Screen';
@@ -29,7 +29,9 @@ export default function SettingsScreen() {
   const [sealedMode,setSealedMode]=useState<'export'|'recover'|null>(null);
   const [passphrase,setPassphrase]=useState('');
   const [confirmPhrase,setConfirmPhrase]=useState('');
-  const closeSealed=()=>{setPassphrase('');setConfirmPhrase('');setSealedMode(null);};
+  const closeSealed=useCallback(()=>{setPassphrase('');setConfirmPhrase('');setSealedMode(null);},[]);
+  useFocusEffect(useCallback(()=>()=>closeSealed(),[closeSealed]));
+  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active')closeSealed();});return()=>subscription.remove();},[closeSealed]);
   const [echoFailed,setEchoFailed]=useState(false);
   const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
   useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
