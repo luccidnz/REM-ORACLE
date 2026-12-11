@@ -473,8 +473,24 @@ try{
  const damaged=JSON.parse(sealedBytes.toString('utf8'));const altered=Buffer.from(damaged.data,'base64');altered[0]^=1;damaged.data=altered.toString('base64');
  await recoverSealed(sealedPhrase,Buffer.from(JSON.stringify(damaged)),'Encrypted backup operation failed');
  assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
- await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
- assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity);
+ // Recovery of a genuinely missing record must work with networking disabled.
+ // The application and Settings are already loaded; this is not an offline cold-start test.
+ await context.setOffline(true);
+ try{
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Offline encrypted recovery must restore the missing dream');
+  await text('Create encrypted backup').click();
+  await label('Backup passphrase').fill(sealedPhrase);
+  await label('Confirm backup passphrase').fill(sealedPhrase);
+  const [offlineDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),text('Encrypt and download').click()]);
+  const offlineEnvelope=JSON.parse(await readFile(await offlineDownload.path(),'utf8'));
+  assert.equal(offlineEnvelope.format,'rem-oracle-encrypted-backup');
+  assert.notEqual(offlineEnvelope.salt,sealed.salt,'Offline export still uses independent random salt');
+  assert.notEqual(offlineEnvelope.iv,sealed.iv,'Offline export still uses independent random nonce');
+  await dismiss();await text('Create encrypted backup').waitFor();
+  step('Encrypted backup export and missing-dream recovery work with browser networking disabled');
+ }finally{await context.setOffline(false);}
  await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity);
  step('Encrypted external backup roundtrip, wrong passphrase, tampering and idempotent merge verified');
