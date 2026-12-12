@@ -62,15 +62,15 @@ test('spiritual whole-dream synthesis differs from symbolic and stays hypothetic
 });
 
 test('every entry belongs to exactly one browse collection and category search stays scoped',()=>{
- assert.equal(DREAM_MEANINGS.length,90);
+ assert.equal(DREAM_MEANINGS.length,110);
  const groups=MEANING_CATEGORIES.filter(c=>c!=='All');
  const entries=groups.flatMap(c=>searchDreamMeanings('',c));
- assert.equal(entries.length,90);
- assert.equal(new Set(entries.map(e=>e.id)).size,90);
+ assert.equal(entries.length,110);
+ assert.equal(new Set(entries.map(e=>e.id)).size,110);
  for(const c of groups)assert.ok(searchDreamMeanings('',c).every(e=>meaningCategory(e.id)===c));
  assert.equal(searchDreamMeanings('azure','Colours')[0].id,'blue');
  assert.deepEqual(searchDreamMeanings('azure','Animals'),[]);
- assert.equal(searchDreamMeanings('','All').length,90);
+ assert.equal(searchDreamMeanings('','All').length,110);
 });
 test('specific threshold and ancestral combinations have distinct whole-reading lenses',()=>{
  const door=interpretDreamMeanings('I held a key beside a locked door.');
@@ -98,4 +98,34 @@ test('negative and ambiguous wording does not invent motifs',()=>{
  assert.ok(ids('I floated above the trees.').includes('flight'));
  assert.ok(!ids('The music made me smile.').includes('coercion'));
  assert.ok(!ids('A stranger followed me.').includes('guide'));
+});
+
+test('expanded dictionary covers every new entry in exactly one collection',()=>{
+ for(const id of ['butterfly','wolf','dragon','whale','rainbow','snow','desert','garden','oasis','candle','tower','island','mask','letter','empty','rescue','searching','jumping','return','childhood']){
+  const e=DREAM_MEANINGS.find(e=>e.id===id);
+  assert.ok(e,id);
+  assert.ok(meaningCategory(id),id);
+  assert.ok(searchDreamMeanings(e.title,meaningCategory(id)).some(x=>x.id===id),id);
+ }
+});
+test('new contextual pairings provide distinct readings in both lenses',()=>{
+ for(const [scene,ordinary,spiritual] of [
+  ['I wore a mask and looked in a mirror.','presentation and recognition','roles we inhabit'],
+  ['I walked through a desert and found an oasis.','exposure and refuge','solitude and restoration'],
+  ['I was searching for a key.','access or finding a way forward','inquiry and readiness'],
+  ['I returned to my childhood house.','past and present','earlier aspects'],
+  ['I jumped off a cliff.','choosing to enter uncertainty','chosen leap'],
+  ['I swam in murky water.','without full visibility','staying present amid uncertainty'],
+  ['I got lost in a maze.','orientation','non-linear path'],
+  ['I called my friend on the phone.','connection at the centre','listening and reciprocity']
+ ]){
+  const r=interpretDreamMeanings(scene);
+  assert.ok(r.together.some(t=>t.includes(ordinary)),scene);
+  assert.ok(r.spiritualTogether.some(t=>t.includes(spiritual)),scene);
+ }
+});
+test('coercion suppresses voluntary threshold inference',()=>{
+ const r=interpretDreamMeanings('Someone forced me and I jumped off a cliff.');
+ assert.ok(!r.together.some(t=>t.includes('choosing to enter uncertainty')));
+ assert.ok(!r.spiritualTogether.some(t=>t.includes('chosen leap')));
 });
