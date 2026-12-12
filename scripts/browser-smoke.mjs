@@ -173,6 +173,22 @@ try{
  await page.getByTestId('quiet-map-heading').filter({visible:true}).first().locator('[data-testid="camera-rail"]').waitFor({state:'detached'});
  await label('Orbit right').click({trial:true});
  step('Quiet landscape full-width canvas and all five reachable camera controls verified through rotation');
+ // Read current frame evidence from the foreground renderer, never a retained canvas.
+ const cameraEvidence=async(bounds,expected={})=>{
+  const handle=await page.waitForFunction(({bounds,expected})=>{
+   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+   if(nodes.length!==1)return false;
+   try{
+    const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-camera')||'null');
+    if(!p||Math.abs(p.width-bounds.width)>1||Math.abs(p.height-bounds.height)>1||!Number.isFinite(p.actual)||p.actual<=0)return false;
+    if(expected.sequence!==undefined&&p.sequence<expected.sequence)return false;
+    if(expected.ratio!==undefined&&Math.abs(p.ratio-expected.ratio)>.015)return false;
+    if(expected.minActual!==undefined&&p.actual<expected.minActual)return false;
+    return p;
+   }catch{return false;}
+  },{bounds,expected},{timeout:30000});
+  const value=await handle.jsonValue();await handle.dispose();return value;
+ };
  // Immersion is transient app chrome, not a browser fullscreen permission.
  // Test actual reclaimed height, navigation disappearance and safe exit.
  for(const viewport of [{width:700,height:260},{width:480,height:260},{width:412,height:840}]){
@@ -181,11 +197,22 @@ try{
   await heading.locator('[data-testid="camera-rail"]').waitFor({state:viewport.width>viewport.height?'visible':'detached'});
   await text('Journal').waitFor();
   const normal=await region('map-scene');
+  let before=await cameraEvidence(normal);
+  if(viewport.width===700){
+   await label('Zoom out').click();
+   const zoomed=await cameraEvidence(normal,{sequence:before.sequence+1,ratio:before.ratio/.78,minActual:before.actual*1.08});
+   assert.ok(zoomed.distance>before.distance*1.1,'Real camera command changes requested zoom');
+   step('Camera zoom-out observed '+JSON.stringify({before,zoomed}));
+   before=zoomed;
+  }
   await label('Enter immersive universe').click();
   await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor();
   await text('Journal').waitFor({state:'hidden'});
   await page.waitForFunction(h=>[...document.querySelectorAll('[data-testid="immersive-universe"] [data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().height>=h+48),normal.height);
   const immersive=await region('map-scene');
+  const after=await cameraEvidence(immersive,{ratio:before.ratio});
+  assert.ok(Math.abs(after.ratio-before.ratio)<.015,'Immersive resize preserves the selected zoom ratio');
+  step('Camera continuity across immersion '+JSON.stringify({before,after}));
   step('Immersive viewport '+viewport.width+'x'+viewport.height+' quiet height '+normal.height+' -> '+immersive.height);
   assert.ok(immersive.width>=viewport.width-4,'Immersive universe keeps full canvas width');
   assert.ok(immersive.height>=normal.height+48,'Immersive mode must actually reclaim navigation space');
