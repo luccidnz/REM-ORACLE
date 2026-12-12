@@ -87,7 +87,8 @@ export default function DreamMapScreen() {
   const command=(kind:CameraCommand['kind'])=>setCameraCommand(previous=>({kind,sequence:(previous?.sequence??0)+1}));
   const {height,width,fontScale}=useWindowDimensions();
   const compactDock=width>=300&&fontScale<=1.2;
-  const compactLandscape=width>=600&&width>height&&height<560;
+  const compactLandscape=width>=480&&width>height&&height<560;
+  const sideWidth=Math.min(232,Math.max(176,Math.round(width*.30)));
 
   const [studioOpen,setStudioOpen]=useState(false);
   const [materialPreview,setMaterialPreview]=useState<UniverseMaterial|null>(null);
@@ -254,6 +255,47 @@ export default function DreamMapScreen() {
     finally{soundBusyRef.current=false;setSoundBusy(false);}
   };
 
+  const mapControls=<>
+      {(mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'||TESTER_TOOLS_ENABLED&&!quiet)?<View testID="map-camera-strip" style={styles.cameraStrip}>
+      {!quiet&&mode!=='timeline'&&visibleDreams.length>0&&!compactLandscape&&width>=360&&fontScale<=1.2?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
+        {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={[styles.cameraDock,compactLandscape&&{flexWrap:'wrap'}]}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
+      {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>{setDiagnosticsOpen(false);setControlsExpanded(true);}} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
+      </View>:null}
+      {comparing&&mode!=='timeline'&&sceneDreams.length>0?<View testID="material-comparison" style={[styles.comparePanel,compactLandscape&&{padding:5,gap:2}]}><Text style={styles.atlasText}>Live material comparison · same dream shapes</Text><View style={styles.compareRow}>{MATERIALS.map(m=><Pressable key={m} accessibilityRole="button" accessibilityLabel={'Preview '+FINISH_LABELS[m]} accessibilityState={{selected:materialPreview===m}} onPress={()=>setMaterialPreview(m)} style={[styles.compareButton,materialPreview===m&&styles.modeActive]}><Text style={styles.atlasText}>{FINISH_LABELS[m]}</Text></Pressable>)}</View><View style={styles.compareRow}><Pressable accessibilityRole="button" onPress={()=>{setMaterialPreview(null);setStudioOpen(true);}} style={styles.compareButton}><Text style={styles.atlasText}>Cancel preview</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{if(materialPreview)universe.update({material:materialPreview});setMaterialPreview(null);setStudioOpen(true);}} style={[styles.compareButton,styles.modeActive]}><Text style={styles.atlasText}>Apply material</Text></Pressable></View><Text style={styles.hintText}>Preview only until Apply. Motion is paused for comparison.</Text></View>:null}
+      {!quiet&&!comparing?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter]}>
+        <ScrollView nestedScrollEnabled style={compactLandscape?{maxHeight:Math.max(100,height*.45),flexGrow:0,minWidth:0}:{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
+        {!quiet&&selectedDream ? (
+          <View testID="dream-focus" style={styles.focusCard}>
+            <MoodSeal dreamId={selectedDream.id} size={36} />
+            <View style={styles.focusMain}>
+            <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={() => setPortalId(selectedDream.id)}>
+              <View style={styles.focusMetaRow}>
+                <Text style={[styles.focusMood, { color: MOOD_PALETTE[selectedDream.analysis.dominantMood].glow }]}>{MOOD_PALETTE[selectedDream.analysis.dominantMood].label.toUpperCase()}</Text>
+                <Text style={styles.focusMeta}>{selectedConnectionCount} {selectedConnectionCount === 1 ? 'visible link' : 'visible links'}{selectedDream.isLucid ? ' · LUCID' : ''}</Text>
+              </View>
+              <Text style={styles.focusTitle}>{selectedDream.title}</Text>
+              <Text numberOfLines={2} style={styles.focusSummary}>{mode === 'timeline'
+                ? formatDreamDate(selectedDream.dreamDate)
+                : mode === 'constellations' && selectedDream.analysis.symbols.length
+                  ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
+                  : selectedDream.analysis.summary}</Text>
+            </Pressable>
+            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
+            </View>
+            <View style={styles.focusActions}>
+              <Pressable accessibilityRole="button" style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
+              <Pressable accessibilityRole="button" style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
+            </View>
+          </View> ) : null}
+        </ScrollView>
+        <View style={[styles.dock,compactDock&&styles.compactDock,compactLandscape&&styles.landscapeDock]}>
+          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(sceneDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Universe Studio" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>{compactDock?'Studio':'Universe Studio'}</Text></Pressable>
+        </View>
+      </View>:null}
+  </>;
+
   if(vaultError)return <SafeAreaView style={styles.root} edges={['top','left','right']}>
     <ScrollView contentContainerStyle={styles.emptyWrap}>
       <View accessibilityRole="alert" style={styles.emptyCard}>
@@ -274,7 +316,7 @@ export default function DreamMapScreen() {
       {quiet?<View style={styles.headerActions}><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><Text style={styles.atlasText}>Show map controls</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable></View>:<>
         <View testID={compactLandscape?"landscape-map-heading":"portrait-map-heading"} style={compactLandscape?styles.landscapeHeaderRow:undefined}>
         <View style={[styles.header,compactLandscape&&styles.landscapeHeader]}>
-          <View style={styles.headerCopy}><Text style={styles.title}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
+          <View style={styles.headerCopy}><Text style={[styles.title,compactLandscape&&styles.landscapeTitle]}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
           <View style={styles.headerActions}>
             <Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={soundEnabled?colours.cyan:colours.textMuted}/></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Record a dream" disabled={vaultLoading} accessibilityState={{disabled:vaultLoading}} onPress={()=>router.push('/dream/new')} style={styles.add}><WebSafeIcon name="add" size={30} color={colours.white}/></Pressable>
@@ -332,46 +374,9 @@ export default function DreamMapScreen() {
           </ScrollView>
         ) : null}
         </View>
-
+        {compactLandscape?<ScrollView testID="landscape-control-panel" style={[styles.landscapeRail,{width:sideWidth}]} contentContainerStyle={{paddingBottom:4}} nestedScrollEnabled showsVerticalScrollIndicator>{mapControls}</ScrollView>:null}
       </View>
-      {(mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'||TESTER_TOOLS_ENABLED&&!quiet)?<View testID="map-camera-strip" style={styles.cameraStrip}>
-      {!quiet&&mode!=='timeline'&&visibleDreams.length>0&&width>=360&&fontScale<=1.2?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
-        {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={styles.cameraDock}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
-      {TESTER_TOOLS_ENABLED&&!quiet?<Pressable accessibilityRole="button" accessibilityLabel="Controls" onPress={()=>{setDiagnosticsOpen(false);setControlsExpanded(true);}} style={styles.cameraButton}><WebSafeIcon name="bug-outline" size={18} color={colours.textMuted}/></Pressable>:null}
-      </View>:null}
-      {comparing&&mode!=='timeline'&&sceneDreams.length>0?<View testID="material-comparison" style={[styles.comparePanel,compactLandscape&&{padding:5,gap:2}]}><Text style={styles.atlasText}>Live material comparison · same dream shapes</Text><View style={styles.compareRow}>{MATERIALS.map(m=><Pressable key={m} accessibilityRole="button" accessibilityLabel={'Preview '+FINISH_LABELS[m]} accessibilityState={{selected:materialPreview===m}} onPress={()=>setMaterialPreview(m)} style={[styles.compareButton,materialPreview===m&&styles.modeActive]}><Text style={styles.atlasText}>{FINISH_LABELS[m]}</Text></Pressable>)}</View><View style={styles.compareRow}><Pressable accessibilityRole="button" onPress={()=>{setMaterialPreview(null);setStudioOpen(true);}} style={styles.compareButton}><Text style={styles.atlasText}>Cancel preview</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{if(materialPreview)universe.update({material:materialPreview});setMaterialPreview(null);setStudioOpen(true);}} style={[styles.compareButton,styles.modeActive]}><Text style={styles.atlasText}>Apply material</Text></Pressable></View><Text style={styles.hintText}>Preview only until Apply. Motion is paused for comparison.</Text></View>:null}
-      {!quiet&&!comparing?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter]}>
-        <ScrollView style={compactLandscape?{maxHeight:86,flex:1,minWidth:0}:{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
-        {!quiet&&selectedDream ? (
-          <View testID="dream-focus" style={styles.focusCard}>
-            <MoodSeal dreamId={selectedDream.id} size={36} />
-            <View style={styles.focusMain}>
-            <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={() => setPortalId(selectedDream.id)}>
-              <View style={styles.focusMetaRow}>
-                <Text style={[styles.focusMood, { color: MOOD_PALETTE[selectedDream.analysis.dominantMood].glow }]}>{MOOD_PALETTE[selectedDream.analysis.dominantMood].label.toUpperCase()}</Text>
-                <Text style={styles.focusMeta}>{selectedConnectionCount} {selectedConnectionCount === 1 ? 'visible link' : 'visible links'}{selectedDream.isLucid ? ' · LUCID' : ''}</Text>
-              </View>
-              <Text style={styles.focusTitle}>{selectedDream.title}</Text>
-              <Text numberOfLines={2} style={styles.focusSummary}>{mode === 'timeline'
-                ? formatDreamDate(selectedDream.dreamDate)
-                : mode === 'constellations' && selectedDream.analysis.symbols.length
-                  ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
-                  : selectedDream.analysis.summary}</Text>
-            </Pressable>
-            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
-            {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
-            </View>
-            <View style={styles.focusActions}>
-              <Pressable accessibilityRole="button" style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
-              <Pressable accessibilityRole="button" style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
-            </View>
-          </View> ) : null}
-        </ScrollView>
-        <View style={[styles.dock,compactDock&&styles.compactDock,compactLandscape&&styles.landscapeDock]}>
-          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(sceneDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
-          <Pressable accessibilityRole="button" accessibilityLabel="Universe Studio" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>{compactDock?'Studio':'Universe Studio'}</Text></Pressable>
-        </View>
-      </View>:null}
+      {compactLandscape?null:mapControls}
       <Modal visible={controlsExpanded} transparent animationType="fade" onRequestClose={()=>setControlsExpanded(false)}>
         <View testID="formation-controls-sheet" style={styles.sheetBackdrop}><View style={styles.sheet}><Text style={styles.title}>Formations &amp; controls</Text><ScrollView style={{maxHeight:height*.55}}>
           {formation?<><Pressable accessibilityRole="button" onPress={()=>{setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);setControlsExpanded(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>All formations</Text></Pressable>{formation.allIds.length>formation.ids.length?<Pressable accessibilityRole="switch" accessibilityState={{checked:secondaryMembers}} onPress={()=>{setSelectedDream(null);setSecondaryMembers(v=>!v);setControlsExpanded(false);}} style={[styles.atlasButton,{marginTop:8}]}><Text style={styles.atlasText}>{secondaryMembers?'Show primary members only':'Include overlapping motif dreams'}</Text></Pressable>:null}<Text style={styles.hintText}>Primary placements remain stable in this view. Overlapping membership uses the same dreams, not copies.</Text></>:null}
@@ -388,7 +393,7 @@ export default function DreamMapScreen() {
 }
 
 const styles = StyleSheet.create({
-  landscapeHeaderRow:{flexDirection:'row',alignItems:'center',gap:12},landscapeHeader:{flex:1,minWidth:0,paddingBottom:2},landscapeModes:{flex:1,minWidth:0},landscapeFooter:{flexDirection:'row',alignItems:'center',gap:8,maxHeight:94},landscapeDock:{flex:1,minWidth:0},
+  landscapeHeaderRow:{flexDirection:'row',alignItems:'center',gap:12},landscapeHeader:{flex:1,minWidth:0,paddingBottom:2},landscapeModes:{flex:1,minWidth:0},landscapeFooter:{gap:4},landscapeDock:{flexWrap:'wrap',minWidth:0},landscapeRail:{flexShrink:0,minHeight:0,backgroundColor:'#0D1021',borderLeftWidth:1,borderLeftColor:colours.border},landscapeTitle:{fontSize:20,lineHeight:24},
   root: { flex: 1, backgroundColor: colours.void },
   topPanel:{flexShrink:0,paddingHorizontal:10,paddingTop:2,paddingBottom:4,backgroundColor:'#0D1021'},modeTabs:{flexDirection:'row',gap:4},modeTab:{flex:1,minHeight:44,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,paddingHorizontal:3},contextRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4,marginTop:4},contextText:{...typography.caption,color:colours.textMuted,flex:1},contextButton:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:8},sceneRow:{flex:1,flexBasis:0,minHeight:0,flexDirection:'row',backgroundColor:'#080B18'},scene:{flex:1,minHeight:0,minWidth:0,position:'relative',overflow:'hidden'},cameraStrip:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',justifyContent:'center',alignItems:'center',gap:5,paddingHorizontal:6,paddingVertical:3,backgroundColor:'#0D1021'},cameraHint:{...typography.caption,color:colours.textMuted,flex:1,minWidth:80},cameraDock:{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:4},compactDock:{flexWrap:'nowrap'},formationChip:{minHeight:44,borderRadius:12,borderWidth:1,paddingHorizontal:10,justifyContent:'center',backgroundColor:'#101729'},bottomPanel:{flexShrink:0,backgroundColor:'#0D1021',paddingHorizontal:8,paddingTop:4,paddingBottom:4},dock:{flexDirection:'row',flexWrap:'wrap',gap:3,justifyContent:'center'},dockButton:{flexGrow:1,flexBasis:60,minHeight:48,alignItems:'center',justifyContent:'center',gap:2,paddingHorizontal:2},dockText:{...typography.caption,fontSize:11,color:colours.text,textAlign:'center'},sheetBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#0009'},sheet:{backgroundColor:'#15182A',padding:18,borderTopLeftRadius:22,borderTopRightRadius:22},
   comparePanel:{padding:10,gap:4,backgroundColor:'#111327',borderTopWidth:1,borderColor:colours.border},compareRow:{flexDirection:'row',flexWrap:'wrap',gap:4},compareButton:{minHeight:44,flexGrow:1,alignItems:'center',justifyContent:'center',paddingHorizontal:8,borderWidth:1,borderColor:colours.borderStrong,borderRadius:10},
