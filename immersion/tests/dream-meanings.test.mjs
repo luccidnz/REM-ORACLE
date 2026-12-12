@@ -37,3 +37,26 @@ test('coercion before guidance does not manufacture a guided-to-pushed sequence'
  const r=interpretDreamMeanings('Someone pushed me. Later a person guided me towards a cliff.');
  assert.ok(!r.together.some(t=>t.includes('movement from being guided to being pushed')));
 });
+
+test('exact symbol and alias searches lead before incidental matches',()=>{
+ assert.equal(searchDreamMeanings('water')[0].id,'water');
+ assert.equal(searchDreamMeanings('azure')[0].id,'blue');
+ assert.equal(searchDreamMeanings('murky water')[0].id,'dirty-water');
+ assert.equal(searchDreamMeanings('spider')[0].id,'spider');
+});
+test('water context changes the reading and preserves distinct motifs',()=>{
+ const clear=interpretDreamMeanings('I was swimming in clear water.');
+ const murky=interpretDreamMeanings('I was swimming in murky water.');
+ assert.ok(clear.matches.some(m=>m.entry.id==='clear-water'));
+ assert.ok(murky.matches.some(m=>m.entry.id==='dirty-water'));
+ assert.ok(clear.together.some(t=>t.includes('active exploration')));
+ assert.ok(murky.together.some(t=>t.includes('without full visibility')));
+ assert.ok(!murky.together.some(t=>t.includes('active exploration')));
+});
+test('spiritual whole-dream synthesis differs from symbolic and stays hypothetical',()=>{
+ const r=interpretDreamMeanings('I crossed a bridge over a river.');
+ assert.ok(r.together.some(t=>t.includes('navigating change')));
+ assert.ok(r.spiritualTogether.some(t=>t.includes('archetypal passage')));
+ assert.notDeepEqual(r.together,r.spiritualTogether);
+ assert.deepEqual(interpretDreamMeanings('Something happened.').spiritualTogether,[]);
+});
