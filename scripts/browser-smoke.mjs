@@ -478,9 +478,10 @@ try{
  const beforeSealedRecovery=identities((await exportVault()).data.dreams);
  const initialInvalidDialogs=dialogMessages.length;
  await selectSealed(Buffer.from(JSON.stringify(sealedSubset)));
- await page.getByRole('button',{name:'Recover encrypted backup',exact:true}).filter({visible:true}).first().waitFor();
+ let invalidReported=false;
+ for(let i=0;i<150;i++){if(dialogMessages.slice(initialInvalidDialogs).some(m=>m.includes('Encrypted backup selection failed'))||await page.getByText('Encrypted backup selection failed',{exact:false}).filter({visible:true}).first().isVisible()){invalidReported=true;break;}await page.waitForTimeout(100);}
+ assert.ok(invalidReported,'Unsupported file must report a selection error');
  assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0,'Unsupported file cannot request a passphrase');
- assert.ok(dialogMessages.slice(initialInvalidDialogs).some(m=>m.includes('Encrypted backup selection failed'))||await page.getByText('Encrypted backup selection failed',{exact:false}).filter({visible:true}).first().isVisible(),'Unsupported file must report a selection error');
  await dismiss();
  await selectSealed(sealedBytes);
  await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
