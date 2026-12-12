@@ -52,12 +52,13 @@ export function matchDreamMeanings(content:string):MatchedMeaning[]{
  const text=normalise(content);
  return DREAM_MEANINGS.flatMap(entry=>{
   const found=entry.terms.flatMap(term=>{
-   const m=new RegExp('\\b'+escape(term)+'\\b','i').exec(text);
-   if(!m)return [];
-   // Suppress straightforward explicit negation; ambiguity is not inferred.
-   const prefix=text.slice(Math.max(0,m.index-45),m.index);
-   if(/\b(?:no|not|never|without)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix))return [];
-   return [{term,index:m.index}];
+   for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
+    const index=m.index??0;
+    const prefix=text.slice(Math.max(0,index-45),index);
+    if(/\b(?:no|not|never|without)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix))continue;
+    return [{term,index}];
+   }
+   return [];
   }).sort((a,b)=>a.index-b.index||b.term.length-a.term.length);
   return found.length?[{entry,evidence:[...new Set(found.map(x=>x.term))].slice(0,4),index:found[0]!.index}]:[];
  }).sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
@@ -70,15 +71,16 @@ export function interpretDreamMeanings(content:string){
  const matches=matchDreamMeanings(content);
  const has=(id:string)=>matches.some(x=>x.entry.id===id);
  const together:string[]=[];
+ const at=(id:string)=>matches.find(x=>x.entry.id===id)?.index??Infinity;
  // Specific combinations depend on matched actions and objects, not guessed feelings.
- if(has('guide')&&has('coercion')&&(has('falling')||has('cliff'))){
+ if(has('guide')&&has('coercion')&&at('guide')<at('coercion')&&(has('falling')||has('cliff'))){
   together.push('The movement from being guided to being pushed changes the possible meaning of the journey. One reading is a shift from following another person’s direction to losing the ability to choose what happens next. The edge or fall makes that change especially vivid.');
-  if(has('confinement'))together.push('The enclosure adds a second possible layer: the loss of choice may continue even after the fall, through an image of restriction or containment. This is a symbolic possibility, not evidence of a particular past experience.');
+  if(has('confinement'))together.push('The enclosure adds a second possible layer: restriction or containment may echo the loss of choice. This is a symbolic possibility, not evidence of a particular past experience.');
  }else if(has('cliff')&&has('falling'))together.push('The cliff and fall place the focus on a transition between standing at an edge and moving beyond it. Consider whether that passage felt chosen, unexpected or inevitable.');
  if(has('family')&&has('water'))together.push('The family figure and water bring together a relationship and an emotionally evocative setting. One possible reading is the importance of connection, care or memory in a changing emotional landscape; the person’s actual role matters more than a generic definition.');
  if(has('blue')&&has('gold'))together.push('Blue and gold can offer a contrast between depth or quiet and warmth or value. Treat that contrast as an invitation to explore the colours you remember, rather than assuming either colour has a fixed message.');
  if(has('bridge')&&has('water'))together.push('The bridge and water can form an image of navigating change while remaining connected to what lies on either side. Whether the crossing succeeds can change the possible meaning.');
  if(has('recurrence'))together.push('You describe repetition. Compare the earliest and most recent versions of the dream: the recurring sequence may matter more than any isolated symbol, and a changed ending or feeling may be especially worth noting.');
- if(!together.length&&matches.length>=2)together.push('These images can be read together rather than treated as separate answers. Consider the sequence in which they appear, the actions linking them and whether their possible meanings reinforce or contrast with one another.');
+ if(!together.length&&matches.length>=2)together.push('Your account brings together '+matches.slice(0,4).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider the sequence, the actions linking these motifs and whether their possible meanings reinforce or contrast with one another.');
  return {matches,together,limited:matches.length===0};
 }
