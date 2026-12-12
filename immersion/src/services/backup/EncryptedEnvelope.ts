@@ -32,14 +32,20 @@ export async function encryptBackup(payload:string,passphrase:string):Promise<st
   return JSON.stringify({format:FORMAT,version:1,kdf:'PBKDF2-SHA256',iterations:ITERATIONS,cipher:'AES-256-GCM',salt:encode(salt),iv:encode(iv),data:encode(new Uint8Array(data))});
  }finally{plain.fill(0);}
 }
-export async function decryptBackup(envelope:string,passphrase:string):Promise<string>{
- if(!available())throw new Error('Encrypted backups are unavailable in this browser.');
+function parseEnvelope(envelope:string){
  if(envelope.length>MAX_ENVELOPE)throw new Error('Encrypted backup is too large.');
  let value;
  try{value=JSON.parse(envelope);}catch{throw new Error('Not a valid encrypted REM ORACLE backup.');}
  if(!value||value.format!==FORMAT||value.version!==1||value.kdf!=='PBKDF2-SHA256'||value.iterations!==ITERATIONS||value.cipher!=='AES-256-GCM')throw new Error('Unsupported encrypted backup format.');
  const salt=decode(value.salt,16),iv=decode(value.iv,12),data=decode(value.data,MAX_BYTES+16);
  if(salt.length!==16||iv.length!==12||data.length<16)throw new Error('Invalid encrypted backup.');
+ return {salt,iv,data};
+}
+// Structure only. Authentication still requires the passphrase and GCM tag.
+export function validateEncryptedEnvelope(envelope:string):void{parseEnvelope(envelope);}
+export async function decryptBackup(envelope:string,passphrase:string):Promise<string>{
+ if(!available())throw new Error('Encrypted backups are unavailable in this browser.');
+ const {salt,iv,data}=parseEnvelope(envelope);
  const secret=await key(passphrase,salt);
  let plaintext:ArrayBuffer;
  try{plaintext=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad,tagLength:128},secret,data);}catch{throw new Error('Unable to unlock backup. Check your passphrase or file integrity.');}
