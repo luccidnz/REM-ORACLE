@@ -110,28 +110,31 @@ try{
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
  for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
- // Landscape smoke uses the same disposable vault and does not imply native rotation support.
- await page.setViewportSize({width:840,height:412});
- // Wait for React Native's responsive layout to commit, then measure all regions
- // in one DOM read. Independent locator reads can straddle a resize.
- await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
- const landscape=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
+ // Short mobile browser viewports must reserve the majority of available
+ // content height for the renderer, even with a selected dream.
+ for(const viewport of [{width:840,height:412},{width:736,height:300},{width:700,height:260}]){
+  await page.setViewportSize(viewport);
+  await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
+  const landscape=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
    const root=row.parentElement;
-   const snapshot=()=>Object.fromEntries(['map-header','map-scene','map-camera-strip','map-footer'].map(id=>{const b=root.querySelector('[data-testid="'+id+'"]').getBoundingClientRect();return [id,{x:b.x,y:b.y,width:b.width,height:b.height}];}));
+   const snapshot=()=>Object.fromEntries(['map-header','map-scene','landscape-control-panel','map-scene-row'].map(id=>{const b=root.querySelector('[data-testid="'+id+'"]').getBoundingClientRect();return [id,{x:b.x,y:b.y,width:b.width,height:b.height}];}));
    let old='',stable=0,result=snapshot();
    for(let i=0;i<60;i++){await new Promise(resolve=>requestAnimationFrame(resolve));result=snapshot();const next=JSON.stringify(result);stable=next===old?stable+1:0;old=next;if(stable>=4)break;}
    return result;
- });
- const landscapeHeader=landscape['map-header'],landscapeScene=landscape['map-scene'],landscapeFooter=landscape['map-footer'],landscapeCamera=landscape['map-camera-strip'];
- step('Settled landscape bounds '+JSON.stringify(landscape));
- assert.ok(landscapeHeader.y+landscapeHeader.height<=landscapeScene.y+1,'landscape header overlaps scene');
- assert.ok(landscapeScene.width>=836,'landscape full-width scene');
- assert.ok(landscapeScene.height>=100,'landscape scene retains usable height with selected dream');
- assert.ok(landscapeScene.y+landscapeScene.height<=landscapeCamera.y+1,'landscape camera overlaps scene');
- assert.ok(landscapeCamera.y+landscapeCamera.height<=landscapeFooter.y+1,'landscape footer overlaps camera');
- assert.ok(landscapeFooter.x+landscapeFooter.width<=841,'landscape footer clipped');
- await capture('layout-landscape');
- step('Selected dream retains full-width, usable landscape viewport');
+  });
+  const h=landscape['map-header'],s=landscape['map-scene'],rail=landscape['landscape-control-panel'],row=landscape['map-scene-row'];
+  step('Settled short landscape '+viewport.width+'x'+viewport.height+' bounds '+JSON.stringify(landscape));
+  assert.ok(h.y+h.height<=s.y+1,'landscape header overlaps scene');
+  assert.ok(s.width>=viewport.width*.60,'landscape scene must occupy majority of width');
+  assert.ok(s.height>=viewport.height*.42&&s.height>=110,'landscape scene retains useful height');
+  assert.ok(s.x+s.width<=rail.x+1,'landscape controls overlap scene');
+  assert.ok(rail.x+rail.width<=viewport.width+1,'landscape rail clipped');
+  assert.ok(Math.abs(s.height-row.height)<=1,'landscape map fills available row');
+  await label('Universe Studio').scrollIntoViewIfNeeded();
+  await label('Universe Studio').click();await waitText('Sculpture material');await text('Return to universe').click();
+  await capture('layout-landscape-'+viewport.height);
+ }
+ step('Selected dream retains usable short-landscape canvas and reachable Studio controls');
  await page.setViewportSize({width:412,height:840});
  await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await text('Quiet view').click();
@@ -156,7 +159,68 @@ try{
  await label('Focus Browser smoke river').click();
  await label('Universe Studio').click();
  await waitText('Sculpture material');
- await text('Crystal').click();
+ // Material acceptance: identical focused dream, camera and reduced-motion
+ // configuration. Compare the actual canvas, not Studio labels or thumbnails.
+ const materialFrames={};
+ const preferenceKey='rem-oracle.universe.preferences.v1';
+ const beforePreview=await page.evaluate(key=>localStorage.getItem(key),preferenceKey);
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await text('Compare materials on map').click();
+ await page.getByTestId('material-comparison').waitFor({state:'visible'});
+ // Expo retains the previous route's canvas; never use a global first match.
+ const sceneCanvas=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]').filter({visible:true});
+ const waitFinish=async key=>{
+   const target=page.getByTestId('map-scene').filter({visible:true}).locator('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"][data-rem-oracle-finish="'+key+'"]').filter({visible:true});
+   await target.waitFor({state:'visible',timeout:30000});
+   assert.equal(await sceneCanvas.count(),1,'Exactly one visible map renderer');
+   assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key);
+   return target;
+ };
+ await sceneCanvas.waitFor({state:'visible'});
+ const captureFinish=async(labelName,key,saveName=key)=>{
+   await label('Preview '+labelName).click();
+   try{await waitFinish(key);}catch(error){console.log('[material diagnostics]',JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({active:node.getAttribute('data-rem-oracle-active'),finish:node.getAttribute('data-rem-oracle-finish'),observed:node.getAttribute('data-rem-oracle-finish-observed'),width:node.width,height:node.height})))));throw error;}
+   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+   await page.waitForTimeout(1200);
+   await mkdir('browser-smoke',{recursive:true});
+   const bounds=await sceneCanvas.boundingBox();assert.ok(bounds&&bounds.width>80&&bounds.height>80,'Visible marked WebGL canvas bounds');
+   assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key,'Captured surface must be the observed finish');
+   // Use the composited screen rather than a possibly cleared drawing buffer.
+   const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
+   materialFrames[saveName]=image.toString('base64');
+   assert.equal(await page.evaluate(key=>localStorage.getItem(key),preferenceKey),beforePreview,'Preview must not persist a temporary finish');
+ };
+ await captureFinish('Natural','original');
+ await captureFinish('Crystal','crystal');
+ await captureFinish('Ethereal','ethereal');
+ await captureFinish('Ember','ember');
+ await captureFinish('Natural','original','original-repeat');
+ const differences=await page.evaluate(async frames=>{
+   const decoded={};
+   for(const [name,raw] of Object.entries(frames)){
+     const image=await createImageBitmap(new Blob([Uint8Array.from(atob(raw),v=>v.charCodeAt(0))],{type:'image/png'}));
+     const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+     const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+     decoded[name]={width:image.width,height:image.height,pixels:ctx.getImageData(0,0,image.width,image.height).data};image.close();
+   }
+   const diff=(a,b)=>{
+     const x=decoded[a],y=decoded[b];if(x.width!==y.width||x.height!==y.height)throw Error('Material comparison viewport changed');
+     let total=0,changed=0;
+     for(let i=0;i<x.pixels.length;i+=4){const d=(Math.abs(x.pixels[i]-y.pixels[i])+Math.abs(x.pixels[i+1]-y.pixels[i+1])+Math.abs(x.pixels[i+2]-y.pixels[i+2]))/3;total+=d;if(d>12)changed++;}
+     return {mean:total/(x.pixels.length/4),fraction:changed/(x.pixels.length/4)};
+   };
+   const names=['original','crystal','ethereal','ember'],pairs=[];
+   for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++)pairs.push({a:names[i],b:names[j],...diff(names[i],names[j])});
+   const base=decoded.original.pixels;let min=255,max=0;for(let i=0;i<base.length;i+=4){const lum=(base[i]+base[i+1]+base[i+2])/3;min=Math.min(min,lum);max=Math.max(max,lum);}return {repeat:diff('original','original-repeat'),pairs,range:max-min};
+ },materialFrames);
+ step('Actual sculpture material canvas differences: '+JSON.stringify(differences));
+ assert.ok(differences.range>25,'Rendered canvas must contain visible tonal variation');
+ for(const pair of differences.pairs)assert.ok(pair.mean>Math.max(.15,differences.repeat.mean*2+.06)&&pair.fraction>.002,'Material pair must differ above repeated-Natural baseline: '+JSON.stringify(pair));
+ await text('Cancel preview').click();await waitText('Sculpture material');
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),preferenceKey),beforePreview,'Cancel must preserve original preference');
+ await text('Compare materials on map').click();await label('Preview Crystal').click();await text('Apply material').click();await waitText('Sculpture material');
+ await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'null')?.material==='crystal',preferenceKey);
+ step('Live material comparison preserves preferences until explicit Apply');
  await text('Mist Forest').click();
  await text('Whisper').click();
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='mist-forest');
@@ -376,6 +440,85 @@ try{
  const restored=await exportVault();
  assert.deepEqual(identities(restored.data.dreams),originalIdentity,'backup round-trip preserves identity and narrative');
  step('Real JSON export, replacement and restore verified');
+ // Test encrypted export/recovery exclusively with the disposable fictional vault.
+ const sealedPhrase='fictional secure QA passphrase only';
+ await text('Create encrypted backup').click();
+ await label('Backup passphrase').fill(sealedPhrase);
+ await label('Confirm backup passphrase').fill('different fictional passphrase');
+ assert.equal(await page.getByRole('button',{name:'Encrypt and download',exact:true}).isDisabled(),true,'mismatched confirmation must disable export');
+ await label('Confirm backup passphrase').fill(sealedPhrase);
+ const [sealedDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),text('Encrypt and download').click()]);
+ const sealedBytes=await readFile(await sealedDownload.path());
+ const sealed=JSON.parse(sealedBytes.toString('utf8'));
+ assert.equal(sealed.format,'rem-oracle-encrypted-backup');
+ assert.equal(sealed.cipher,'AES-256-GCM');
+ assert.ok(!sealedBytes.toString('utf8').includes(original.data.dreams[0].content));
+ assert.ok(!sealedBytes.toString('utf8').includes(sealedPhrase));
+ await dismiss();await text('Create encrypted backup').waitFor();
+ const selectSealed=async bytes=>{
+  const chooser=page.waitForEvent('filechooser',{timeout:20000});
+  await text('Recover encrypted backup').click();
+  assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0,'No password field before file selection');
+  await (await chooser).setFiles({name:'fictional-encrypted.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
+ };
+ const recoverSealed=async(phrase,bytes,expected)=>{
+  const initial=dialogMessages.length;
+  await selectSealed(bytes);
+  await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
+  await label('Backup passphrase').fill(phrase);
+  await text('Unlock and recover missing dreams').click();
+  let found=false;
+  for(let i=0;i<150;i++){if(dialogMessages.slice(initial).some(m=>m.includes(expected))||await page.getByText(expected,{exact:false}).filter({visible:true}).first().isVisible()){found=true;break;}await page.waitForTimeout(100);}
+  assert.ok(found,'Expected encrypted recovery outcome: '+expected);
+  await dismiss();
+  await text('Create encrypted backup').waitFor();
+ };
+ const sealedSubset={...original.data,dreams:original.data.dreams.slice(1)};
+ await importVault(Buffer.from(JSON.stringify(sealedSubset)),'sealed-qa-subset.json','Vault restored');
+ const beforeSealedRecovery=identities((await exportVault()).data.dreams);
+ const initialInvalidDialogs=dialogMessages.length;
+ await selectSealed(Buffer.from(JSON.stringify(sealedSubset)));
+ let invalidReported=false;
+ for(let i=0;i<150;i++){if(dialogMessages.slice(initialInvalidDialogs).some(m=>m.includes('Encrypted backup selection failed'))||await page.getByText('Encrypted backup selection failed',{exact:false}).filter({visible:true}).first().isVisible()){invalidReported=true;break;}await page.waitForTimeout(100);}
+ assert.ok(invalidReported,'Unsupported file must report a selection error');
+ assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0,'Unsupported file cannot request a passphrase');
+ await dismiss();
+ await selectSealed(sealedBytes);
+ await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
+ await label('Backup passphrase').fill('fictional cancelled passphrase');
+ await text('Cancel encrypted backup').click();
+ assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0);
+ await selectSealed(sealedBytes);await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
+ assert.equal(await label('Backup passphrase').inputValue(),'','Cancelled passphrase must not reappear');
+ await text('Cancel encrypted backup').click();
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery,'Invalid file and cancelled unlock must not mutate vault');
+ step('File-first recovery rejects unsupported file and clears cancelled unlock without changing vault');
+ await recoverSealed('incorrect fictional passphrase',sealedBytes,'Encrypted backup operation failed');
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
+ const damaged=JSON.parse(sealedBytes.toString('utf8'));const altered=Buffer.from(damaged.data,'base64');altered[0]^=1;damaged.data=altered.toString('base64');
+ await recoverSealed(sealedPhrase,Buffer.from(JSON.stringify(damaged)),'Encrypted backup operation failed');
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
+ // Recovery of a genuinely missing record must work with networking disabled.
+ // The application and Settings are already loaded; this is not an offline cold-start test.
+ await context.setOffline(true);
+ try{
+  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Offline encrypted recovery must restore the missing dream');
+  await text('Create encrypted backup').click();
+  await label('Backup passphrase').fill(sealedPhrase);
+  await label('Confirm backup passphrase').fill(sealedPhrase);
+  const [offlineDownload]=await Promise.all([page.waitForEvent('download',{timeout:30000}),text('Encrypt and download').click()]);
+  const offlineEnvelope=JSON.parse(await readFile(await offlineDownload.path(),'utf8'));
+  assert.equal(offlineEnvelope.format,'rem-oracle-encrypted-backup');
+  assert.notEqual(offlineEnvelope.salt,sealed.salt,'Offline export still uses independent random salt');
+  assert.notEqual(offlineEnvelope.iv,sealed.iv,'Offline export still uses independent random nonce');
+  await dismiss();await text('Create encrypted backup').waitFor();
+  step('Encrypted backup export and missing-dream recovery work with browser networking disabled');
+ }finally{await context.setOffline(false);}
+ await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+ assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity);
+ step('Encrypted external backup roundtrip, wrong passphrase, tampering and idempotent merge verified');
  // Opt-in checkpoints are exercised only with this disposable fictional vault.
  const echoKey='rem-oracle.vault-echo.v1';
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'no hidden checkpoint before consent');
@@ -447,6 +590,14 @@ try{
  const calls=Number(/Draw calls: (\d+)/.exec(largeMetrics)?.[1]);assert.ok(calls<40,'dense overview should reduce previous 56 draw calls; actual '+calls);
  step('50-dream actual renderer: '+largeMetrics.replace(/\n/g,' | '));
  await capture('50-dream-diagnostics');await text('Return to map').click();await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
+ // Verify the mounted uniforms in the dense overview as well as the sparse visual comparison.
+ await label('Universe Studio').click();await waitText('Sculpture material');
+ await text('Compare materials on map').click();await label('Preview Ember').click();
+ await waitFinish('ember');
+ await capture('dense-material-ember');
+ await text('Cancel preview').click();await waitText('Sculpture material');await text('Return to universe').click();
+ await waitFinish('crystal');
+ step('Dense overview shader finish changes and reverts after temporary preview');
  // Exercise focus and repeated selection without dropping the dense overview.
  for(const title of ['QA memory 01','QA memory 25']){
    await text('Dream Atlas').click();await label('Search map dreams').fill(title);await label('Focus '+title).click();
@@ -480,6 +631,32 @@ try{
  step('Fictional 12-dream vault, Pro features and Free entitlement restoration');
 
  await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/insights.png',fullPage:true});
+ // A new isolated browser profile must recover from the independent file
+ // without any previous local storage, vault, checkpoint, account or paid tier.
+ const firstPage=page;
+ const recoveryContext=await browser.newContext({viewport:{width:412,height:840},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ try{
+  page=await recoveryContext.newPage();page.setDefaultTimeout(20000);
+  // Simulate browser decisions without touching actual vault storage or permissions.
+  await page.addInitScript(()=>{let granted=false,requests=0;Object.defineProperty(navigator.storage,'persisted',{configurable:true,value:async()=>granted});Object.defineProperty(navigator.storage,'persist',{configurable:true,value:async()=>{requests++;if(requests===2)granted=true;return granted;}});});
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('dialog',dialog=>{dialogMessages.push(dialog.message());void dialog.accept();});
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.getByText('Skip',{exact:true}).or(page.getByText('Dream Map',{exact:true})).filter({visible:true}).first().waitFor({timeout:45000});
+  if(await text('Skip').isVisible())await text('Skip').click();
+  await waitText('Dream Map');await waitText('Light your first orb');
+  assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.vault-echo.v1')),null);
+  await text('Profile').click();await text('Settings & appearance').click();
+  await page.getByTestId('tester-build-identity').filter({hasText:'Vault Sanctuary encrypted backup available'}).filter({visible:true}).first().waitFor();
+  await text('Request storage protection').click();await page.getByTestId('storage-protection-result').filter({hasText:'Browser did not grant protection'}).filter({visible:true}).first().waitFor();
+  await text('Request storage protection').click();await page.getByText('Browser protection granted. Keep an external backup as well.',{exact:true}).filter({visible:true}).first().waitFor();
+  step('Storage protection request visibly reports simulated browser refusal and grant');
+  await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
+  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'Independent encrypted file restores all identities into a new isolated vault');
+  assert.equal(await page.evaluate(phrase=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>typeof v==='string'&&v.includes(phrase)),sealedPhrase),false,'Do not persist the entered passphrase in web storage');
+  await capture('fresh-profile-encrypted-recovery');
+  step('Fresh isolated browser profile recovered all 12 fictional dream identities from encrypted file');
+ }finally{await recoveryContext.close();page=firstPage;}
  assert.deepEqual(errors,[],'uncaught browser exceptions');
  step('All smoke checks passed');
 }catch(e){

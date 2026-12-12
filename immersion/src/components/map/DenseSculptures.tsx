@@ -1,6 +1,6 @@
 import {useEffect,useMemo} from 'react';
 import type {ThreeEvent,useFrame as frameHook} from '@react-three/fiber';
-import {BufferAttribute,BufferGeometry,Color,DoubleSide,Euler,Matrix4,Quaternion,SphereGeometry,Vector3} from 'three';
+import {BufferAttribute,BufferGeometry,Color,DoubleSide,Euler,Matrix4,Quaternion,ShaderMaterial,SphereGeometry,Vector3} from 'three';
 import type {DreamRecord} from '@/core/models';
 import {batchFaceOwner,type FaceRange} from '@/core/map/denseUniverse';
 import {orbAppearance,orbFamilies} from '@/core/map/orbAppearance';
@@ -36,10 +36,11 @@ export function bindDenseSculptures(useFrame:typeof frameHook){
   const hit=useMemo(()=>new SphereGeometry(1.8,12,8),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>hit.dispose(),[hit]);
   const byId=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
-  const uniforms=useMemo(()=>({uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)}}),[material]);
-  useFrame(({clock})=>{uniforms.uTime.value=reduceMotion?0:clock.elapsedTime;});
+  const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)}},vertexShader:batchOrbVertex,fragmentShader:batchOrbFragment,side:DoubleSide}),[material]);
+  useEffect(()=>()=>opticalMaterial.dispose(),[opticalMaterial]);
+  useFrame(({clock})=>{opticalMaterial.uniforms.uTime!.value=reduceMotion?0:clock.elapsedTime;});
   const select=(e:ThreeEvent<MouseEvent>)=>{const id=batchFaceOwner(ranges,e.faceIndex),d=id&&byId.get(id);if(d){e.stopPropagation();onPress(d);}};
-  return <group><mesh geometry={geometry} onClick={select}><shaderMaterial uniforms={uniforms} vertexShader={batchOrbVertex} fragmentShader={batchOrbFragment} side={DoubleSide}/></mesh>
+  return <group><mesh geometry={geometry} material={opticalMaterial} onClick={select}/>
    {dreams.map(d=><mesh key={d.id} dispose={null} visible={false} geometry={hit} position={[d.position.x,d.position.y,d.position.z]} scale={sculptureScale(d.analysis.emotionalIntensity,d.isLucid,sceneCount)} onClick={e=>{e.stopPropagation();onPress(d);}}/>)}
   </group>;
  };

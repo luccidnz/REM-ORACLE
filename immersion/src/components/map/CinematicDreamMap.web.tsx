@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
-import { Canvas,useFrame } from '@react-three/fiber';
+import { Canvas,useFrame,useThree } from '@react-three/fiber';
 import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
 import {adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
-import { FogExp2 } from 'three';
+import { FogExp2,type Mesh,type ShaderMaterial } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
 import { DreamConnections } from './DreamConnections';
@@ -19,18 +19,47 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
-import type { UniverseMaterial } from '@/core/map/universePreferences';
+import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
+// Observe mounted shader values, not preferences. This is a local debugging
+// marker, not a GPU timing measurement or an upload of dream data.
+function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;scope:string;active:boolean}){
+ const observed=useRef('');
+ const gl=useThree(state=>state.gl);
+ // Retained navigation routes may keep their canvas in the DOM. Explicitly
+ // distinguish the foreground renderer and clear the marker on suspension.
+ useEffect(()=>{if(active)gl.domElement.setAttribute('data-rem-oracle-active','true');else gl.domElement.removeAttribute('data-rem-oracle-active');return()=>gl.domElement.removeAttribute('data-rem-oracle-active');},[gl,active]);
+ useEffect(()=>{observed.current='';},[material,scope]);
+ useFrame(({gl,scene})=>{
+  if(!active)return;
+  const expected=MATERIALS.indexOf(material),key=material+':'+scope;
+  if(observed.current===key)return;
+  const values:number[]=[];
+  scene.traverse(object=>{
+   const mesh=object as Mesh;if(!mesh.isMesh)return;
+   for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+    const candidate=item as ShaderMaterial;
+    if(!candidate?.isShaderMaterial||!candidate.uniforms?.uFinish)continue;
+    values.push(Number(candidate.uniforms.uFinish.value));
+   }
+  });
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)]}));
+  if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
+  else gl.domElement.removeAttribute('data-rem-oracle-finish');
+ });
+ return null;
+}
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
   active: boolean;
+  comparisonMode?:boolean;
   cameraCommand?:CameraCommand|null;
   material?: UniverseMaterial;
   waves?: boolean;
@@ -51,7 +80,7 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -77,8 +106,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
     if(typeof document!=='undefined'&&document.hidden)return;
     onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
-    if(quality==='auto'&&active){const next=adaptResolution(resolution.current,sample.approxFps);resolution.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
-  },[quality,active,onPerformanceSample,appliedScale]);
+    if(quality==='auto'&&active&&!comparisonMode){const next=adaptResolution(resolution.current,sample.approxFps);resolution.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
+  },[quality,active,onPerformanceSample,appliedScale,comparisonMode]);
   const dprScale=quality==='auto'?appliedScale:1;
 
   const clearAutoResume = useCallback(() => {
@@ -104,11 +133,11 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     onRendererStatus?.('waiting');
   }, [onRendererStatus, rendererKey]);
 
-  const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
+  const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
   const lastFormation=useRef<string|null>(null);
-  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
+  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height,overviewSculpturePadding(dreams.length)):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
     control.current.target = overview.target;
@@ -223,7 +252,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
             // alone must not override a deliberately positioned camera.
             if(selectedDreamId)onClearSelection?.();
           }}
-          onCreated={({ scene }) => {
+          onCreated={({ scene,gl }) => {
+            gl.domElement.setAttribute('data-rem-oracle-renderer','universe');
             scene.fog = new FogExp2(theme.background, 0.028);
             onRendererStatus?.('ready');
           }}
@@ -240,6 +270,7 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>

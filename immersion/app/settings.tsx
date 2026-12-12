@@ -1,9 +1,9 @@
 import appConfig from '../app.json';
 import {clearDraft} from '@/services/draft/draftStorage';
-import {useEffect,useRef,useState} from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import { AppState,Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router,useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { Screen } from '@/components/ui/Screen';
@@ -26,6 +26,15 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 export default function SettingsScreen() {
   const settings = useSettingsStore();
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [sealedMode,setSealedMode]=useState<'export'|'recover'|null>(null);
+  const [passphrase,setPassphrase]=useState('');
+  const [confirmPhrase,setConfirmPhrase]=useState('');
+  const [selectedEnvelope,setSelectedEnvelope]=useState<string|null>(null);
+  const pickerActive=useRef(false);
+  const recoveryEpoch=useRef(0);
+  const closeSealed=useCallback(()=>{recoveryEpoch.current++;setSelectedEnvelope(null);setPassphrase('');setConfirmPhrase('');setSealedMode(null);},[]);
+  useFocusEffect(useCallback(()=>()=>closeSealed(),[closeSealed]));
+  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active'&&!pickerActive.current)closeSealed();});return()=>subscription.remove();},[closeSealed]);
   const [echoFailed,setEchoFailed]=useState(false);
   const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
   useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
@@ -34,8 +43,21 @@ export default function SettingsScreen() {
   const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{await refreshEchoStatus();vaultLock.current=false;setVaultBusy(false);}};
   const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
   const [protecting,setProtecting]=useState(false);
+  const protectionLock=useRef(false);
+  const [protectionResult,setProtectionResult]=useState<string|null>(null);
   useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
-  const protectStorage=async()=>{if(protecting||Platform.OS!=='web')return;setProtecting(true);try{if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');return;}await navigator.storage.persist();setProtection(await navigator.storage.persisted()?'granted':'unprotected');}catch{setProtection('unavailable');}finally{setProtecting(false);}};
+  const protectStorage=async()=>{
+    if(protectionLock.current||Platform.OS!=='web')return;
+    protectionLock.current=true;setProtecting(true);setProtectionResult(null);
+    try{
+      if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');setProtectionResult('This browser does not support storage protection requests. Keep an external backup.');return;}
+      await navigator.storage.persist();
+      const granted=await navigator.storage.persisted();
+      setProtection(granted?'granted':'unprotected');
+      setProtectionResult(granted?'Browser protection granted. Keep an external backup as well.':'Browser did not grant protection. Chrome may decide automatically without showing a prompt. Your local vault is unchanged; keep an external backup.');
+    }catch{setProtection('unavailable');setProtectionResult('The browser could not complete the protection request. Your local vault is unchanged. Try again or keep an external backup.');}
+    finally{protectionLock.current=false;setProtecting(false);}
+  };
   const vaultError=useDreamStore((state)=>state.error);
   const vaultReading=useDreamStore((state)=>state.loading||state.saving);
   const mutationBlocked=Boolean(vaultError)||vaultReading;
@@ -64,6 +86,37 @@ export default function SettingsScreen() {
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
     }
+  };
+
+  const chooseEncrypted=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    closeSealed();
+    const epoch=recoveryEpoch.current;
+    pickerActive.current=true;
+    void runVaultAction(async()=>{
+      try{
+        const envelope=await BackupService.pickEncrypted();
+        if(envelope===null||recoveryEpoch.current!==epoch)return;
+        setSelectedEnvelope(envelope);setSealedMode('recover');
+      }catch(error){if(recoveryEpoch.current===epoch)OracleAlert.alert('Encrypted backup selection failed',error instanceof Error?error.message:'The selected file could not be read.');}
+      finally{pickerActive.current=false;}
+    });
+  };
+  const runEncrypted=()=>{
+    if(vaultLock.current||!sealedMode||!mayMutateVault()||passphrase.length<16||passphrase.length>1024||(sealedMode==='export'&&passphrase!==confirmPhrase)||(sealedMode==='recover'&&!selectedEnvelope))return;
+    const mode=sealedMode,phrase=passphrase,envelope=selectedEnvelope;closeSealed();
+    void runVaultAction(async()=>{try{
+      if(mode==='export'){
+        const records=await DreamRepository.list();if(!records.length){OracleAlert.alert('No records available to export','If you expected dreams, stop and inspect your vault.');return;}
+        await BackupService.exportEncrypted(records,phrase);
+        OracleAlert.alert('Encrypted download requested','Check that the file was saved outside the app. Keep another copy and your passphrase separately. No automatic upload has occurred.');
+      }else{
+        if(envelope===null)return;
+        const result=await BackupService.mergeEncrypted(envelope,phrase,mayMutateVault);
+        if(!await verifyVaultCount(result.total))return;
+        OracleAlert.alert('Encrypted recovery complete',result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
+      }
+    }catch(error){OracleAlert.alert('Encrypted backup operation failed',error instanceof Error?error.message:'The encrypted backup could not be processed.');}});
   };
 
   // The store may report hydration errors without rejecting its promise.
@@ -208,6 +261,11 @@ export default function SettingsScreen() {
 
   return (
     <Screen header={<View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => router.back()}><WebSafeIcon name="chevron-back" size={28} color={colours.text} /></Pressable><Text style={styles.headerTitle}>Settings</Text><View style={styles.back} /></View>}>
+      {TESTER_TOOLS_ENABLED?<View testID="tester-build-identity" style={{padding:10,gap:4,borderRadius:radius.md,borderWidth:1,borderColor:colours.border,marginBottom:8}}>
+        <Text style={styles.rowTitle}>Tester build · {process.env.EXPO_PUBLIC_REM_ORACLE_BUILD?.slice(0,7)||'local'}</Text>
+        {Platform.OS==='web'&&typeof window!=='undefined'?<Text style={styles.backupNote}>{window.location.hostname==='rem-oracle-testers.pages.dev'?'Live tester':'Separate preview or local origin'} · {window.location.hostname}</Text>:null}
+        <Text style={styles.backupNote}>{BackupService.encryptedAvailable()?'Vault Sanctuary encrypted backup available.':'Encrypted backup unavailable on this platform.'} Separate site addresses use separate local vaults.</Text>
+      </View>:null}
       <SectionLabel style={styles.section}>Identity</SectionLabel>
       <GlassCard>
         <View style={styles.nameWrap}>
@@ -279,6 +337,19 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}><Text style={styles.rowTitle}>Local-first vault</Text><Text style={styles.rowBody}>Dreams, analysis, map positions, and settings stay in the app database on this device.</Text></View>
         </View>
         <View style={styles.backupActions}>
+          {BackupService.encryptedAvailable()?<View style={{gap:8,padding:12,borderWidth:1,borderColor:colours.border,borderRadius:radius.md}}>
+            <Text style={styles.rowTitle}>Vault Sanctuary · encrypted external backup</Text>
+            <Text style={styles.backupNote}>Protect dream text and readings with a passphrase before downloading. Save the file outside this app, ideally on another device or in your private cloud storage. Audio is excluded. We cannot reset a lost passphrase.</Text>
+            {sealedMode===null?<><OracleButton label="Create encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('export')}/><OracleButton label="Recover encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={chooseEncrypted}/></>:<>
+              <Text style={styles.rowTitle}>{sealedMode==='export'?'Choose a unique passphrase':'Enter backup passphrase'}</Text>
+              {sealedMode==='recover'?<Text testID="encrypted-file-selected" style={styles.backupNote}>Supported encrypted file selected. Enter its passphrase to authenticate and unlock it.</Text>:null}
+              <TextInput accessibilityLabel="Backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={passphrase} onChangeText={setPassphrase} style={styles.nameInput}/>
+              {sealedMode==='export'?<TextInput accessibilityLabel="Confirm backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={confirmPhrase} onChangeText={setConfirmPhrase} style={styles.nameInput}/>:null}
+              <Text style={styles.backupNote}>{sealedMode==='export'?'Use at least 16 characters; several random words are better. Keep the passphrase separate from the file.':'Only missing dream IDs will be restored. Existing records are not replaced.'}</Text>
+              <OracleButton label={sealedMode==='export'?'Encrypt and download':'Unlock and recover missing dreams'} disabled={vaultBusy||mutationBlocked||passphrase.length<16||(sealedMode==='export'&&passphrase!==confirmPhrase)} onPress={runEncrypted}/>
+              <OracleButton label="Cancel encrypted backup" secondary onPress={closeSealed}/>
+            </>}
+          </View>:<Text style={styles.backupNote}>Encrypted external backups require a supported secure browser. Native support is not yet available; existing JSON backup options remain available.</Text>}
           <OracleButton label="Export JSON backup (audio excluded)" onPress={() => { void exportBackup(); }} disabled={vaultBusy} secondary />
           <View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
@@ -299,7 +370,9 @@ export default function SettingsScreen() {
           {Platform.OS==='web'?<View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Browser storage protection</Text>
             <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{protection==='granted'?'Granted — reduces automatic browser eviction, but does not prevent manual deletion or device loss.':protection==='unprotected'?'Not granted — this browser may evict local storage. Request protection and keep an external backup.':protection==='checking'?'Checking browser protection…':'Protection status is unavailable. Keep an external backup.'}</Text>
-            {protection==='unprotected'?<OracleButton label="Request storage protection" secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
+            {protecting?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Requesting browser protection…</Text>:null}
+             {protectionResult?<Text testID="storage-protection-result" accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.backupNote,{color:protection==='granted'?colours.cyan:colours.amber}]}>{protectionResult}</Text>:null}
+             {protection==='unprotected'||protection==='unavailable'?<OracleButton label={protecting?'Requesting storage protection…':'Request storage protection'} secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
           </View>:null}
         </View>
       </GlassCard>
@@ -326,7 +399,7 @@ export default function SettingsScreen() {
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
       <Pressable style={styles.dangerButton} accessibilityRole="button" accessibilityState={{disabled:vaultBusy||mutationBlocked}} disabled={vaultBusy||mutationBlocked} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
-      <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
+      <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation{TESTER_TOOLS_ENABLED?' · Build '+(process.env.EXPO_PUBLIC_REM_ORACLE_BUILD?.slice(0,7)||'local'):''}</Text>
     </Screen>
   );
 }

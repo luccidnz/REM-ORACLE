@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent, useFrame as frameHook } from '@react-three/fiber';
-import { Color, DoubleSide, Group } from 'three';
+import { Color, DoubleSide, Group, ShaderMaterial } from 'three';
 import { bindDreamPresence } from './DreamPresence';
 import type { DreamRecord } from '@/core/models';
 import { sculptureScale,sculptureDetail } from '@/core/map/mapExploration';
@@ -38,20 +38,25 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
       uAccent: { value: new Color(shape.accent) }, uPhase: { value: shape.phase },
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
-      uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:0},
-    }), [shape]);
+      uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)},
+    }), [shape,material]);
+    // Own the actual Three material rather than asking Fiber to merge uniforms.
+    // The geometry and mesh remain mounted; only the optical material changes.
+    const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms,vertexShader:orbVertex,fragmentShader:orbFragment,side:DoubleSide,transparent:shape.family==='veil',depthWrite:shape.family!=='veil'}),[uniforms,shape.family]);
+    useEffect(()=>()=>opticalMaterial.dispose(),[opticalMaterial]);
     const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
       if (!root.current || !body.current) return;
       const t = reduceMotion ? 0 : clock.elapsedTime;
-      uniforms.uTime.value = t;
-      uniforms.uFocus.value = selected ? 1 : 0;
-      uniforms.uLucid.value = dream.isLucid ? 1 : 0;
+      // R3F can retain a mounted uniform map distinct from the incoming object.
+      const live=opticalMaterial.uniforms;
+      live.uTime!.value = t;
+      live.uFocus!.value = selected ? 1 : 0;
+      live.uLucid!.value = dream.isLucid ? 1 : 0;
       waveAge.current+=Math.min(delta,.1);
       const arrival=Math.max(0,Math.min(1,(waveAge.current-.90)*2.1));
-      uniforms.uResonance.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
-      uniforms.uFinish.value=MATERIALS.indexOf(material);
-      uniforms.uKept.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
+      live.uResonance!.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
+      live.uKept!.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       // World-space orientation: orbit reveals depth instead of a billboard.
       root.current.rotation.y = shape.phase*.24+(reduceMotion?0:t*.045);
       root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
@@ -71,9 +76,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     return (
       <group ref={root} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
         <group ref={body} rotation={[.11, .18 * Math.sin(shape.phase), shape.tilt]}>
-          <mesh geometry={geometry} onClick={select}>
-            <shaderMaterial uniforms={uniforms} vertexShader={orbVertex} fragmentShader={orbFragment} side={DoubleSide} transparent={shape.family==='veil'} depthWrite={shape.family!=='veil'} />
-          </mesh>
+          <mesh geometry={geometry} material={opticalMaterial} onClick={select} />
         </group>
         {selected&&quality!=='battery'?<DreamPresence dreamId={dream.id} quality={quality} reduceMotion={reduceMotion}/>:null}
         {/* Negative space within each sculpture is tappable as part of the dream. */}

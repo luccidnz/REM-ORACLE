@@ -2,6 +2,8 @@
 set -euo pipefail
 
 ROOT="$(pwd)"
+# Embed the exact hosted revision for tester diagnosis, not private user data.
+export EXPO_PUBLIC_REM_ORACLE_BUILD="${CF_PAGES_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || printf local)}"
 BUILD_DIR="$(mktemp -d "$ROOT/.rem-web.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR"' EXIT
 WORKDIR="$BUILD_DIR/REM-ORACLE"

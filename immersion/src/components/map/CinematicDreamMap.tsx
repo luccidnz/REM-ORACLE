@@ -19,7 +19,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -31,6 +31,7 @@ export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
   active: boolean;
+  comparisonMode?:boolean;
   cameraCommand?:CameraCommand|null;
   material?: UniverseMaterial;
   waves?: boolean;
@@ -51,7 +52,7 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -77,8 +78,8 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
   const budget=nativeAtmosphereBudget(renderProfile.nebulaOctaves,renderProfile.maxAnimatedPulses,quality==='auto'?appliedScale:1);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
     onPerformanceSample?.({...sample,adaptiveScale:quality==='auto'?appliedScale:1});
-    if(quality==='auto'&&active){const next=adaptResolution(adaptive.current,sample.approxFps);adaptive.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
-  },[quality,active,onPerformanceSample,appliedScale]);
+    if(quality==='auto'&&active&&!comparisonMode){const next=adaptResolution(adaptive.current,sample.approxFps);adaptive.current=next;if(next.scale!==appliedScale)setAppliedScale(next.scale);}
+  },[quality,active,onPerformanceSample,appliedScale,comparisonMode]);
 
   const clearAutoResume = useCallback(() => {
     if (resumeTimer.current) {
@@ -103,11 +104,11 @@ export function CinematicDreamMap({ active, dreams, connections, selectedDreamId
     onRendererStatus?.('waiting');
   }, [onRendererStatus, rendererKey]);
 
-  const overview=useMemo(()=>fitDreamBounds(dreams,width,height),[dreams,width,height]);
+  const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
   const lastFormation=useRef<string|null>(null);
-  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
+  const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height,overviewSculpturePadding(dreams.length)):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
     clearAutoResume();
     control.current.target = overview.target;

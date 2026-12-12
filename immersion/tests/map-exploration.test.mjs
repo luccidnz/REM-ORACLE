@@ -32,3 +32,15 @@ test('portrait focus framing expands distance without overzooming desktop or inv
 });
 
 test('discrete orbit steps are finite and reciprocal',async()=>{const {orbitYaw}=await import('../.core-build/src/core/map/mapExploration.js');assert.ok(Math.abs(orbitYaw(orbitYaw(.25,'left'),'right')-.25)<1e-9);assert.ok(Math.abs(orbitYaw(100,'left'))<=Math.PI);assert.ok(Number.isFinite(orbitYaw(NaN,'right')));});
+
+test('overview framing includes sparse sculpture margin across scene aspect ratios',async()=>{
+ const {fitDreamBounds,overviewSculpturePadding,sculptureScale}=await import('../.core-build/src/core/map/mapExploration.js');
+ const dreams=[{position:{x:-4,y:0,z:0}},{position:{x:4,y:2,z:1}}];
+ for(const count of [1,12,50,100]){
+   const pad=overviewSculpturePadding(count);
+   assert.ok(pad>=1.35&&pad>=sculptureScale(1,true,count)*1.22*2.1+.18);
+   const wide=fitDreamBounds(dreams,800,400,pad),narrow=fitDreamBounds(dreams,320,640,pad);
+   assert.deepEqual(wide.target,narrow.target);assert.ok(narrow.distance>wide.distance);
+   assert.ok(Number.isFinite(narrow.distance));
+ }
+});
