@@ -95,6 +95,26 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
  entry("silver","Silver",["silver","silvery"],"Silver may evoke reflection, coolness, value, light or something familiar from jewellery or objects in your life.","Silver can be read as a metaphor for reflection and gentle illumination.","Was silver a colour, a material or a source of light?"),
  entry("fog","Fog or mist",["fog","foggy","mist","misty"],"Fog may evoke uncertainty, reduced visibility or a quiet atmosphere. It may feel protective or disorienting depending on your experience.","Mist can be an image of the space between what is known and what is emerging into awareness.","Were you trying to see through it, or enjoying the obscured surroundings?"),
  entry("clock","Clock or time",["clock","clocks","time stood still","time stopped"],"A clock may evoke deadlines, routines, waiting or an unusual experience of time. A stopped clock differs from one moving rapidly.","A clock can be a metaphor for cycles and the relationship between attention and time.","Was time moving normally, and did it matter to you?"),
+ entry("butterfly","Butterfly",["butterfly","butterflies"],"A butterfly may evoke a change in form, fleeting beauty or a delicate stage of growth. Its condition and your response can change the association.","A butterfly may symbolise renewal or the passage between phases of life.","Was it emerging, resting, flying or struggling?"),
+ entry("wolf","Wolf",["wolf","wolves"],"A wolf may evoke belonging, independence, alertness or threat. A pack and a solitary animal offer different associations.","A wolf can be an image of instinct or collective belonging, depending on your own associations.","Were you alongside the wolf, watching it or avoiding it?"),
+ entry("dragon","Dragon",["dragon","dragons"],"A dragon can evoke immense power, imagination, danger or guardianship. Your relationship to it matters more than its size.","A dragon may be an archetypal image of formidable power or a threshold guardian, not evidence of an actual being.","Did you confront, befriend, ride or observe the dragon?"),
+ entry("whale","Whale",["whale","whales"],"A whale may evoke scale, depth, communication or awe. An encounter at a distance differs from swimming alongside it.","A whale can symbolise the vastness of inner experience or a sense of connection.","How close were you, and what was the whale doing?"),
+ entry("rainbow","Rainbow",["rainbow","rainbows"],"A rainbow may evoke contrast, hope, beauty or a moment of change after difficult conditions. It may simply be a vivid remembered image.","A rainbow can symbolise coexistence, connection or renewal without promising a particular outcome.","What was happening around the rainbow?"),
+ entry("snow","Snow or ice",["snow","snowing","ice","icy","frozen lake"],"Snow and ice may evoke stillness, distance, preservation or difficulty moving. A beautiful winter scene differs from being stranded in cold.","Frozen imagery may symbolise stillness or a pause before change.","Did the cold feel peaceful, uncomfortable or irrelevant?"),
+ entry("desert","Desert",["desert","sand dunes","arid landscape"],"A desert may evoke solitude, scarcity, openness or searching for resources. The presence of shelter or companions can alter the reading.","A desert may be a metaphor for simplicity, retreat or testing one's direction.","Were you crossing the desert, living there or looking for something?"),
+ entry("garden","Garden",["garden","gardens","flowerbed"],"A garden can evoke care, growth, personal space and the consequences of tending something over time.","A garden may symbolise cultivation of attention or the conditions needed for renewal.","Was the garden cultivated, wild, neglected or unfamiliar?"),
+ entry("oasis","Oasis",["oasis"],"An oasis may evoke relief, a pause or finding something valuable in a difficult setting.","An oasis may symbolise restoration or a moment of refuge along a journey.","Did you reach it, or was it still in the distance?"),
+ entry("candle","Candle",["candle","candles","candlelight"],"A candle may evoke focused attention, remembrance, warmth or fragile visibility. An extinguished flame carries a different association.","A candle may be a metaphor for contemplation, remembrance or the persistence of awareness.","Was the flame steady, flickering or extinguished?"),
+ entry("tower","Tower",["tower","towers","skyscraper"],"A tower can evoke perspective, distance, aspiration or isolation. Being high up differs from trying to reach the top.","A tower may symbolise a perspective gained through distance or effort.","Were you inside the tower, climbing it or seeing it from elsewhere?"),
+ entry("island","Island",["island","islands"],"An island may evoke independence, refuge, isolation or a place apart from ordinary obligations.","An island may be read as a metaphor for retreat or a distinct inner space.","Did you want to remain there or find a way off?"),
+ entry("mask","Mask",["mask","masks","masked face"],"A mask may evoke roles, protection, performance or uncertainty about identity. Wearing one differs from encountering someone who is masked.","A mask may invite reflection on the difference between appearance and experience.","Who wore the mask, and what did it conceal or reveal?"),
+ entry("letter","Letter or note",["letter","handwritten note","sealed envelope"],"A letter may evoke connection, memory, expectation or information that is not yet available. Receiving it and reading it are different events.","A written message may symbolise a question worth contemplating, without implying supernatural communication.","Could you read it, and did you recognise the sender?"),
+ entry("empty","Empty space",["empty room","empty house","empty street","empty space"],"An empty setting may evoke absence, freedom, waiting or room for something new. The feeling of the scene is important.","Emptiness may be a contemplative metaphor for openness or stillness.","Did the absence feel welcome, lonely or neutral?"),
+ entry("rescue","Rescue or helping",["rescued me","saved me","i rescued","i saved","came to help"],"Rescue imagery may evoke support, responsibility or the possibility of relief. Helping another person differs from receiving help.","Rescue may symbolise compassion or the recognition that independence and support can coexist.","Who needed help, and what changed when help arrived?"),
+ entry("searching","Searching",["searching for","looking for","trying to find"],"Searching can evoke curiosity, longing, an unfinished task or the need to locate something important. The object of the search matters.","Searching may be a metaphor for inquiry or the process of finding direction.","What were you looking for, and did you find it?"),
+ entry("jumping","Jumping",["i jumped","jumped off","jumping off","i leapt","leapt from"],"A jump may evoke choice, experimentation, escape or willingness to take a risk. Choosing to jump differs from being forced to fall.","A leap may be a metaphor for commitment or entering uncertainty voluntarily.","What made you decide to jump, and where did you land?"),
+ entry("return","Returning",["returned to","went back to","came back to"],"Returning to a place or person can evoke memory, continuity, unfinished business or a changed relationship to something familiar.","A return may symbolise revisiting a familiar theme from a different perspective.","What was different when you returned?"),
+ entry("childhood","Childhood setting",["childhood home","childhood house","as a child","when i was little"],"A childhood setting may evoke memory, earlier roles or the contrast between past and present. It does not establish that a particular event happened.","A childhood image may invite reflection on continuity between earlier and present experience.","Did the place resemble your memory, or had it changed?"),
 ];
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
@@ -118,6 +138,12 @@ export const MEANING_CATEGORIES=["All","Nature","People","Animals","Colours","Pl
 export type MeaningCategory=typeof MEANING_CATEGORIES[number];
 const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
  "Nature": [
+  "rainbow",
+  "snow",
+  "desert",
+  "garden",
+  "oasis",
+  "island",
   "water",
   "forest",
   "cliff",
@@ -148,6 +174,10 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "shadow"
  ],
  "Animals": [
+  "butterfly",
+  "wolf",
+  "dragon",
+  "whale",
   "snake",
   "dog",
   "bird",
@@ -169,6 +199,11 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "silver"
  ],
  "Places & objects": [
+  "candle",
+  "tower",
+  "mask",
+  "letter",
+  "empty",
   "bridge",
   "door",
   "house",
@@ -192,6 +227,10 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "clock"
  ],
  "Body & actions": [
+  "rescue",
+  "searching",
+  "jumping",
+  "return",
   "falling",
   "confinement",
   "coercion",
@@ -210,6 +249,7 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "journey"
  ],
  "Dream experiences": [
+  "childhood",
   "death",
   "recurrence",
   "paralysis",
@@ -262,6 +302,11 @@ export function interpretDreamMeanings(content:string){
  if(has('breathing-underwater')&&!has('drowning'))together.push('The unusual ability to breathe beneath water opens a possible reading of adaptation: being able to remain present in a setting normally difficult to inhabit. Notice whether that felt natural or surprising.');
  if(has('lucidity'))together.push('Your wording describes awareness of dreaming. This opens a distinct question about agency: did recognising the dream change how you responded, or did the scene continue independently of your awareness?');
  if(has('transformation'))together.push('The account contains a transformation. Compare the original and resulting images, including whether the change was chosen or unexpected. The contrast may reveal more useful associations than interpreting the two images separately.');
+ if(has('mask')&&has('mirror'))together.push('The mask and reflection can be explored as a contrast between presentation and recognition. The scene may invite reflection on roles, visibility or identity, particularly if you remember who wore the mask.');
+ if(has('childhood')&&has('return'))together.push('Returning alongside a childhood image brings past and present into the same account. Consider whether the familiar place felt different now, without treating the dream as evidence of a forgotten event.');
+ if(has('jumping')&&!has('coercion')&&has('cliff'))together.push('The cliff and a deliberate jump can evoke choosing to enter uncertainty. Whether the leap was voluntary and what followed are central to this reading.');
+ if(has('desert')&&has('oasis'))together.push('The desert and oasis offer contrasting images of exposure and refuge. Whether the refuge was reached or only seen can change a reading about resources, relief and direction.');
+ if(has('searching')&&has('key'))together.push('Searching and a key suggest a possible concern with access or finding a way forward. What you were searching for need not be the same thing the key opens.');
  if(has('recurrence'))together.push('You describe repetition. Compare the earliest and most recent versions of the dream: the recurring sequence may matter more than any isolated symbol, and a changed ending or feeling may be especially worth noting.');
  if(!together.length&&matches.length>=2)together.push('Your account brings together '+matches.slice(0,4).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider the sequence, the actions linking these motifs and whether their possible meanings reinforce or contrast with one another.');
  const spiritualTogether:string[]=[];
@@ -278,6 +323,16 @@ export function interpretDreamMeanings(content:string){
  if(has('breathing-underwater')&&!has('drowning'))spiritualTogether.push('Breathing beneath the surface may be read as an image of remaining present within deeper awareness. It offers a contemplative metaphor rather than evidence of an unusual physical or spiritual ability.');
  if(has('lucidity'))spiritualTogether.push('Recognising the dream can invite contemplation of the relationship between awareness and experience. The distinction between witnessing and directing the scene may be worth exploring.');
  if(has('transformation'))spiritualTogether.push('A changing form can be an image of impermanence or renewal. Consider what the two forms mean to you and what remains continuous through the change.');
+ if(has('water')&&has('drowning'))spiritualTogether.push('Water and struggling to breathe can be read as images of immersion and the need for space. A contemplative approach may focus on boundaries and grounding rather than treating distress as a spiritual requirement.');
+ if(has('swimming')&&has('clear-water'))spiritualTogether.push('Clear water and swimming may offer an image of moving through experience with awareness and openness. Consider the role of ease or effort in your own spiritual framework.');
+ if(has('dirty-water')&&has('swimming'))spiritualTogether.push('Swimming alongside murky water can be a metaphor for staying present amid uncertainty, without requiring that every hidden detail become clear.');
+ if(has('maze')&&has('lost'))spiritualTogether.push('A labyrinth and difficulty finding direction may invite reflection on a non-linear path of discovery, where a pause or change in approach can matter as much as the destination.');
+ if(has('phone')&&has('friend'))spiritualTogether.push('Communication and friendship can form an image of connection, listening and reciprocity. The dream does not establish that a message has been transmitted outside sleep.');
+ if(has('mask')&&has('mirror'))spiritualTogether.push('A mask and mirror may symbolise the distinction between the roles we inhabit and the experience of witnessing ourselves. Consider what authenticity means to you.');
+ if(has('childhood')&&has('return'))spiritualTogether.push('A return to childhood imagery may be a metaphor for continuity and meeting earlier aspects of your experience with present awareness.');
+ if(has('jumping')&&!has('coercion')&&has('cliff'))spiritualTogether.push('A chosen leap at a threshold may symbolise willingness to encounter uncertainty. It is a metaphor, not encouragement to take physical risks.');
+ if(has('desert')&&has('oasis'))spiritualTogether.push('The desert and oasis may symbolise solitude and restoration: the rhythm between inward exploration and nourishment.');
+ if(has('searching')&&has('key'))spiritualTogether.push('The search and key can be contemplated as images of inquiry and readiness, without assuming the dream holds a single hidden answer.');
  if(has('recurrence'))spiritualTogether.push('Repetition may make this a useful motif for ongoing reflection. It need not be treated as a prophecy, warning or message from an outside source.');
  if(!spiritualTogether.length&&matches.length>=2)spiritualTogether.push('One spiritual lens brings together '+matches.slice(0,3).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider these as metaphors for your inner experience, and notice which associations are meaningful in your own tradition or worldview.');
  return {matches,together,spiritualTogether,limited:matches.length===0};
