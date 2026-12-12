@@ -625,7 +625,8 @@ try{
   await waitText('Dream Map');await waitText('Light your first orb');
   assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.vault-echo.v1')),null);
   await text('Profile').click();await text('Settings & appearance').click();
-  await text('Request storage protection').click();await page.getByTestId('storage-protection-result').getByText(/Browser did not grant protection/).or(page.getByText(/Browser did not grant protection/)).filter({visible:true}).first().waitFor();
+  await page.getByTestId('tester-build-identity').filter({hasText:'Vault Sanctuary encrypted backup available'}).filter({visible:true}).first().waitFor();
+  await text('Request storage protection').click();await page.getByTestId('storage-protection-result').filter({hasText:'Browser did not grant protection'}).filter({visible:true}).first().waitFor();
   await text('Request storage protection').click();await page.getByText('Browser protection granted. Keep an external backup as well.',{exact:true}).filter({visible:true}).first().waitFor();
   step('Storage protection request visibly reports simulated browser refusal and grant');
   await recoverSealed(sealedPhrase,sealedBytes,'Encrypted recovery complete');
