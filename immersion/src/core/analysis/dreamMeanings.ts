@@ -94,8 +94,16 @@ export function matchDreamMeanings(content:string):MatchedMeaning[]{
  }).sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
 }
 export function searchDreamMeanings(query:string){
- const words=normalise(query).split(' ').filter(Boolean);
- return DREAM_MEANINGS.filter(e=>words.every(w=>normalise([e.title,...e.terms,e.symbolic].join(' ')).includes(w))).slice().sort((a,b)=>a.title.localeCompare(b.title));
+ const q=normalise(query),words=q.split(' ').filter(Boolean);
+ const ranked=DREAM_MEANINGS.map(e=>{
+  const title=normalise(e.title),terms=e.terms.map(normalise);
+  const names=[title,...terms].join(' ');
+  const full=normalise([names,e.symbolic,e.spiritual].join(' '));
+  if(!words.every(w=>full.includes(w)))return {e,score:-1};
+  const score=!q?0:title===q?100:terms.includes(q)?90:title.startsWith(q)?80:words.every(w=>names.includes(w))?60:10;
+  return {e,score};
+ });
+ return ranked.filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||a.e.title.localeCompare(b.e.title)).map(x=>x.e);
 }
 export function interpretDreamMeanings(content:string){
  const matches=matchDreamMeanings(content);
@@ -110,6 +118,12 @@ export function interpretDreamMeanings(content:string){
  if(has('family')&&has('water'))together.push('The family figure and water bring together a relationship and an emotionally evocative setting. One possible reading is the importance of connection, care or memory in a changing emotional landscape; the person’s actual role matters more than a generic definition.');
  if(has('blue')&&has('gold'))together.push('Blue and gold can offer a contrast between depth or quiet and warmth or value. Treat that contrast as an invitation to explore the colours you remember, rather than assuming either colour has a fixed message.');
  if(has('bridge')&&has('water'))together.push('The bridge and water can form an image of navigating change while remaining connected to what lies on either side. Whether the crossing succeeds can change the possible meaning.');
+ if(has('water')&&has('drowning'))together.push('The water and difficulty staying afloat can be explored as a contrast between immersion and the need for breathing room. If someone else was drowning, the more relevant association might be concern or helplessness rather than feeling overwhelmed yourself.');
+ if(has('swimming')&&has('clear-water'))together.push('Swimming in a scene that includes clear water invites a different reading from struggling in murky water: perhaps active exploration with some visibility of what lies ahead. Whether you actually swam in that water and how it felt are important distinctions.');
+ if(has('dirty-water')&&has('swimming'))together.push('Murky water and swimming can be read together as navigating a situation without full visibility. Consider whether the uncertainty was uncomfortable or simply part of exploring.');
+ if(has('maze')&&has('lost'))together.push('The maze and being lost make orientation a possible shared theme. The important question may be whether a destination was clear but inaccessible, or whether the destination itself was uncertain.');
+ if(has('phone')&&has('friend'))together.push('The communication device and a friend place connection at the centre of one possible reading. Whether contact succeeded, failed or was never attempted changes the interpretation.');
+ if(has('paralysis'))together.push('The wording includes difficulty moving. If this was specifically during the transition into or out of sleep, a sleep-related bodily experience may be relevant; if it happened within the dream, the scene itself may be a useful symbolic anchor. Neither possibility can be established from the wording alone.');
  if(has('recurrence'))together.push('You describe repetition. Compare the earliest and most recent versions of the dream: the recurring sequence may matter more than any isolated symbol, and a changed ending or feeling may be especially worth noting.');
  if(!together.length&&matches.length>=2)together.push('Your account brings together '+matches.slice(0,4).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider the sequence, the actions linking these motifs and whether their possible meanings reinforce or contrast with one another.');
  return {matches,together,limited:matches.length===0};
