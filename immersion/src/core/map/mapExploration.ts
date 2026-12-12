@@ -56,7 +56,11 @@ export function fitDreamBounds(dreams:readonly {position:Position}[],width:numbe
  const safePadding=Number.isFinite(padding)?Math.max(.2,padding):1.35;
  const radius=valid.reduce((r,d)=>Math.max(r,Math.hypot(d.position.x-target[0],d.position.y-target[1],d.position.z-target[2])),0)+safePadding;
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?Math.max(.15,width/height):1,vertical=54*Math.PI/360,horizontal=Math.atan(Math.tan(vertical)*aspect);
- return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*1.12)};
+ // Wider, short canvases already have substantial horizontal clearance.
+ // Retain the complete conservative bounding sphere, but reduce the extra
+ // framing margin from 12% to 6% on landscape. Never scale scene axes.
+ const margin=aspect>=1.4?1.06:1.12;
+ return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*margin)};
 }
 // A recenter should frame the rendered sculpture as well as its stored centre.
 // Allow space for tilt, selection scale, slow drift and small presence effects.
