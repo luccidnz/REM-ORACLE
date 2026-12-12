@@ -1,7 +1,7 @@
 import type { DreamRecord } from '@/core/models';
 import { createBackupJson, importBackupJson, mergeBackupJson } from '@/services/backup/BackupCore';
 
-import { encryptedBackupAvailable,encryptBackup,decryptBackup } from './EncryptedEnvelope';
+import { encryptedBackupAvailable,encryptBackup,decryptBackup,validateEncryptedEnvelope } from './EncryptedEnvelope';
 
 function downloadJson(payload: string,encrypted=false): string {
   const blob = new Blob([payload], { type: 'application/json' });
@@ -20,7 +20,8 @@ function downloadJson(payload: string,encrypted=false): string {
 export const BackupService = {
   encryptedAvailable: encryptedBackupAvailable,
   async exportEncrypted(dreams:DreamRecord[],passphrase:string){const json=createBackupJson(dreams);const sealed=await encryptBackup(json,passphrase);if(await decryptBackup(sealed,passphrase)!==json)throw new Error('Encrypted backup verification failed.');return downloadJson(sealed,true);},
-  async pickAndMergeEncrypted(passphrase:string,mayMutate:()=>boolean){const sealed=await pickJson(43_000_000);if(sealed===null)return null;const json=await decryptBackup(sealed,passphrase);return mergeBackupJson(json,mayMutate);},
+  async pickEncrypted():Promise<string|null>{const sealed=await pickJson(43_000_000);if(sealed!==null)validateEncryptedEnvelope(sealed);return sealed;},
+  async mergeEncrypted(sealed:string,passphrase:string,mayMutate:()=>boolean){const json=await decryptBackup(sealed,passphrase);return mergeBackupJson(json,mayMutate);},
   async exportDreams(dreams: DreamRecord[]): Promise<string> {
     return downloadJson(createBackupJson(dreams));
   },
