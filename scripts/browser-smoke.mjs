@@ -455,13 +455,18 @@ try{
  assert.ok(!sealedBytes.toString('utf8').includes(original.data.dreams[0].content));
  assert.ok(!sealedBytes.toString('utf8').includes(sealedPhrase));
  await dismiss();await text('Create encrypted backup').waitFor();
+ const selectSealed=async bytes=>{
+  const chooser=page.waitForEvent('filechooser',{timeout:20000});
+  await text('Recover encrypted backup').click();
+  assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0,'No password field before file selection');
+  await (await chooser).setFiles({name:'fictional-encrypted.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
+ };
  const recoverSealed=async(phrase,bytes,expected)=>{
   const initial=dialogMessages.length;
-  await text('Recover encrypted backup').click();
+  await selectSealed(bytes);
+  await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
   await label('Backup passphrase').fill(phrase);
-  const chooser=page.waitForEvent('filechooser',{timeout:20000});
   await text('Unlock and recover missing dreams').click();
-  await (await chooser).setFiles({name:'fictional-encrypted.json',mimeType:'application/json',buffer:Buffer.from(bytes)});
   let found=false;
   for(let i=0;i<150;i++){if(dialogMessages.slice(initial).some(m=>m.includes(expected))||await page.getByText(expected,{exact:false}).filter({visible:true}).first().isVisible()){found=true;break;}await page.waitForTimeout(100);}
   assert.ok(found,'Expected encrypted recovery outcome: '+expected);
@@ -471,6 +476,22 @@ try{
  const sealedSubset={...original.data,dreams:original.data.dreams.slice(1)};
  await importVault(Buffer.from(JSON.stringify(sealedSubset)),'sealed-qa-subset.json','Vault restored');
  const beforeSealedRecovery=identities((await exportVault()).data.dreams);
+ const initialInvalidDialogs=dialogMessages.length;
+ await selectSealed(Buffer.from(JSON.stringify(sealedSubset)));
+ await page.getByRole('button',{name:'Recover encrypted backup',exact:true}).filter({visible:true}).first().waitFor();
+ assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0,'Unsupported file cannot request a passphrase');
+ assert.ok(dialogMessages.slice(initialInvalidDialogs).some(m=>m.includes('Encrypted backup selection failed'))||await page.getByText('Encrypted backup selection failed',{exact:false}).filter({visible:true}).first().isVisible(),'Unsupported file must report a selection error');
+ await dismiss();
+ await selectSealed(sealedBytes);
+ await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
+ await label('Backup passphrase').fill('fictional cancelled passphrase');
+ await text('Cancel encrypted backup').click();
+ assert.equal(await label('Backup passphrase').filter({visible:true}).count(),0);
+ await selectSealed(sealedBytes);await page.getByTestId('encrypted-file-selected').filter({visible:true}).first().waitFor();
+ assert.equal(await label('Backup passphrase').inputValue(),'','Cancelled passphrase must not reappear');
+ await text('Cancel encrypted backup').click();
+ assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery,'Invalid file and cancelled unlock must not mutate vault');
+ step('File-first recovery rejects unsupported file and clears cancelled unlock without changing vault');
  await recoverSealed('incorrect fictional passphrase',sealedBytes,'Encrypted backup operation failed');
  assert.deepEqual(identities((await exportVault()).data.dreams),beforeSealedRecovery);
  const damaged=JSON.parse(sealedBytes.toString('utf8'));const altered=Buffer.from(damaged.data,'base64');altered[0]^=1;damaged.data=altered.toString('base64');
