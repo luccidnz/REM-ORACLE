@@ -243,6 +243,11 @@ export default function SettingsScreen() {
 
   return (
     <Screen header={<View style={styles.header}><Pressable accessibilityRole="button" accessibilityLabel="Back" style={styles.back} onPress={() => router.back()}><WebSafeIcon name="chevron-back" size={28} color={colours.text} /></Pressable><Text style={styles.headerTitle}>Settings</Text><View style={styles.back} /></View>}>
+      {TESTER_TOOLS_ENABLED?<View testID="tester-build-identity" style={{padding:10,gap:4,borderRadius:radius.md,borderWidth:1,borderColor:colours.border,marginBottom:8}}>
+        <Text style={styles.rowTitle}>Tester build · {process.env.EXPO_PUBLIC_REM_ORACLE_BUILD?.slice(0,7)||'local'}</Text>
+        {Platform.OS==='web'&&typeof window!=='undefined'?<Text style={styles.backupNote}>{window.location.hostname==='rem-oracle-testers.pages.dev'?'Live tester':'Separate preview or local origin'} · {window.location.hostname}</Text>:null}
+        <Text style={styles.backupNote}>{BackupService.encryptedAvailable()?'Vault Sanctuary encrypted backup available.':'Encrypted backup unavailable on this platform.'} Separate site addresses use separate local vaults.</Text>
+      </View>:null}
       <SectionLabel style={styles.section}>Identity</SectionLabel>
       <GlassCard>
         <View style={styles.nameWrap}>
