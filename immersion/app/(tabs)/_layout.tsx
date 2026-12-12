@@ -1,4 +1,6 @@
 import { Tabs } from 'expo-router';
+import { useState } from 'react';
+import { ImmersiveMapContext } from '@/components/map/ImmersiveMapContext';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -13,8 +15,10 @@ const icons = {
 
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
+  const [immersive,setImmersive]=useState(false);
   const inset = Math.max(8, bottom);
   return (
+    <ImmersiveMapContext.Provider value={setImmersive}>
     <Tabs screenOptions={{
       headerShown: false,
       sceneStyle: { backgroundColor: colours.void },
@@ -27,6 +31,7 @@ export default function TabsLayout() {
       {Object.entries(icons).map(([name, pair]) => (
         <Tabs.Screen key={name} name={name} options={{
           title: name[0]!.toUpperCase() + name.slice(1),
+          ...(name==='map'&&immersive?{tabBarStyle:{display:'none' as const}}:{}),
           tabBarIcon: ({ focused, color, size }) => (
             <View style={[styles.icon, focused && styles.selected]}>
               <WebSafeIcon name={focused ? pair[1] : pair[0]} color={focused ? colours.cyan : color} size={size - 1} />
@@ -35,6 +40,7 @@ export default function TabsLayout() {
         }} />
       ))}
     </Tabs>
+    </ImmersiveMapContext.Provider>
   );
 }
 
