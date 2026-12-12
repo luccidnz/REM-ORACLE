@@ -143,6 +143,36 @@ try{
  await label('Orbit left').click();
  await label('Orbit right').click();
  await capture('quiet-map');
+ // Quiet view must use the entire canvas width after rotation, not retain
+ // a mostly empty side panel. Check each actual control, not just its parent.
+ for(const viewport of [{width:840,height:412},{width:736,height:300},{width:700,height:260},{width:480,height:260}]){
+  await page.setViewportSize(viewport);
+  const heading=page.getByTestId('quiet-map-heading').filter({visible:true}).first();
+  await heading.waitFor();
+  await heading.locator('[data-testid="camera-rail"]').waitFor();
+  const layout=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
+   const root=row.parentElement;
+   const bounds=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+   const snapshot=()=>({scene:bounds(root.querySelector('[data-testid="map-scene"]')),header:bounds(root.querySelector('[data-testid="map-header"]')),row:bounds(row),rail:!!row.querySelector('[data-testid="landscape-control-panel"]'),buttons:[...root.querySelectorAll('[data-testid="camera-rail"] [role="button"]')].map(bounds)});
+   let old='',stable=0,result=snapshot();
+   for(let i=0;i<60;i++){await new Promise(resolve=>requestAnimationFrame(resolve));result=snapshot();const next=JSON.stringify(result);stable=next===old?stable+1:0;old=next;if(stable>=4)break;}
+   return result;
+  });
+  step('Quiet landscape '+viewport.width+'x'+viewport.height+' '+JSON.stringify(layout));
+  assert.equal(layout.rail,false,'Quiet view must not reserve a side rail');
+  assert.ok(layout.scene.width>=layout.row.width-1&&layout.scene.width>=viewport.width-4,'Quiet landscape must use full width');
+  assert.ok(layout.scene.height>=110&&layout.scene.height>=viewport.height*.42,'Quiet scene must retain usable height');
+  assert.ok(layout.header.y+layout.header.height<=layout.scene.y+1,'Quiet controls overlap canvas');
+  assert.equal(layout.buttons.length,5);
+  for(const b of layout.buttons){assert.ok(b.width>=43&&b.height>=43,'44px touch targets retained');assert.ok(b.x>=layout.header.x-1&&b.x+b.width<=layout.header.x+layout.header.width+1&&b.y>=layout.header.y-1&&b.y+b.height<=layout.header.y+layout.header.height+1,'Camera button clipped outside quiet header');}
+  for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right'])await label(name).click({trial:true});
+  await capture('quiet-landscape-'+viewport.width+'x'+viewport.height);
+ }
+ await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('map-scene-row').filter({visible:true}).first().waitFor();
+ await page.getByTestId('quiet-map-heading').filter({visible:true}).first().locator('[data-testid="camera-rail"]').waitFor({state:'detached'});
+ await label('Orbit right').click({trial:true});
+ step('Quiet landscape full-width canvas and all five reachable camera controls verified through rotation');
  await text('Show map controls').click();
  await text('Follow echo →').click();
  await label('Return to previous dream').click();
