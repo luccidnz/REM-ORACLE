@@ -27,6 +27,15 @@ export function zoomDistance(distance:number,kind:'in'|'out',max=28){
  return Math.max(2.4,Math.min(upper,value*(kind==='in'?.78:1/.78)));
 }
 
+// Keep a deliberate zoom relative to the fitted scene when only the viewport
+// changes. At default zoom this remains exactly the new safe fit distance.
+export function resizeCameraDistance(distance:number,previousFit:number,nextFit:number,max:number){
+ const fit=Number.isFinite(nextFit)&&nextFit>0?nextFit:12;
+ const upper=Math.max(2.4,fit,Number.isFinite(max)?max:48);
+ const ratio=Number.isFinite(distance)&&distance>0&&Number.isFinite(previousFit)&&previousFit>0?distance/previousFit:1;
+ return Math.max(2.4,Math.min(upper,fit*ratio));
+}
+
 // Narrow portrait viewports need extra distance to frame the full signature.
 export function focusDistanceForViewport(width:number,height:number,base=3.4){
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?width/height:1;
