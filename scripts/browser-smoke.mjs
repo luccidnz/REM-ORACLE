@@ -173,7 +173,31 @@ try{
  await page.getByTestId('quiet-map-heading').filter({visible:true}).first().locator('[data-testid="camera-rail"]').waitFor({state:'detached'});
  await label('Orbit right').click({trial:true});
  step('Quiet landscape full-width canvas and all five reachable camera controls verified through rotation');
- await text('Show map controls').click();
+ // Immersion is transient app chrome, not a browser fullscreen permission.
+ // Test actual reclaimed height, navigation disappearance and safe exit.
+ for(const viewport of [{width:700,height:260},{width:480,height:260},{width:412,height:840}]){
+  await page.setViewportSize(viewport);
+  const heading=page.getByTestId('quiet-map-heading').filter({visible:true}).first();
+  await heading.locator('[data-testid="camera-rail"]').waitFor({state:viewport.width>viewport.height?'visible':'detached'});
+  await text('Journal').waitFor();
+  const normal=await region('map-scene');
+  await label('Enter immersive universe').click();
+  await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor();
+  await text('Journal').waitFor({state:'hidden'});
+  await page.waitForFunction(h=>[...document.querySelectorAll('[data-testid="immersive-universe"] [data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().height>=h+48),normal.height);
+  const immersive=await region('map-scene');
+  step('Immersive viewport '+viewport.width+'x'+viewport.height+' quiet height '+normal.height+' -> '+immersive.height);
+  assert.ok(immersive.width>=viewport.width-4,'Immersive universe keeps full canvas width');
+  assert.ok(immersive.height>=normal.height+48,'Immersive mode must actually reclaim navigation space');
+  for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right','Exit immersive universe'])await label(name).click({trial:true});
+  await capture('immersive-'+viewport.width+'x'+viewport.height);
+  if(viewport.width===700)await page.keyboard.press('Escape');
+  else if(viewport.width===412)await text('Show map controls').click();
+  else await label('Exit immersive universe').click();
+  await text('Journal').waitFor();
+  await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor({state:'hidden'});
+ }
+ step('Immersive universe reclaims app navigation height and restores tabs by Escape, exit toggle and Show map controls');
  await text('Follow echo →').click();
  await label('Return to previous dream').click();
  await waitText('Browser smoke river');
