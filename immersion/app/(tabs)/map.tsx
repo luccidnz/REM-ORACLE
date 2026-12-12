@@ -1,6 +1,6 @@
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, BackHandler, Platform, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { CinematicDreamMap, type DreamMapRendererStatus } from '@/components/map/CinematicDreamMap';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DreamPortal } from '@/components/map/DreamPortal';
+import { ImmersiveMapContext } from '@/components/map/ImmersiveMapContext';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
 import { ambienceGain,ambienceEnvelope,MATERIALS,type UniverseMaterial,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
@@ -81,6 +82,9 @@ export default function DreamMapScreen() {
   const [atlasConnected,setAtlasConnected]=useState(false);
   const [controlsExpanded,setControlsExpanded]=useState(false);
   const [quiet,setQuiet]=useState(false);
+  const [immersive,setImmersive]=useState(false);
+  const setMapImmersive=useContext(ImmersiveMapContext);
+  useFocusEffect(useCallback(()=>()=>{setImmersive(false);setMapImmersive(false);},[setMapImmersive]));
   const [trail,setTrail]=useState<string[]>([]);
   const [visited,setVisited]=useState<string[]>([]);
   const [cameraCommand,setCameraCommand]=useState<CameraCommand|null>(null);
@@ -149,6 +153,20 @@ export default function DreamMapScreen() {
   const formation=constellation?.groups.find(g=>g.key===focusedConstellation);
   const sceneDreams=useMemo(()=>{const members=formationMembers(visibleDreams,formation,secondaryMembers);return formation?focusFormationLayout(members,formation.key):members;},[formation,secondaryMembers,visibleDreams]);
   useEffect(()=>{if(!sceneDreams.length||rendererStatus==='error'||vaultError)setMaterialPreview(null);},[sceneDreams.length,rendererStatus,vaultError]);
+  const immersiveAvailable=mode!=='timeline'&&sceneDreams.length>0&&rendererStatus==='ready'&&!vaultError&&!vaultLoading&&!comparing;
+  const immersiveActive=immersive&&quiet&&immersiveAvailable&&sceneActive;
+  useEffect(()=>{setMapImmersive(immersiveActive);return()=>setMapImmersive(false);},[immersiveActive,setMapImmersive]);
+  useEffect(()=>{if(!quiet||!immersiveAvailable)setImmersive(false);},[quiet,immersiveAvailable]);
+  useEffect(()=>{
+    if(!immersiveActive)return;
+    if(Platform.OS==='web'){
+      const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();setImmersive(false);}};
+      window.addEventListener('keydown',escape);
+      return()=>window.removeEventListener('keydown',escape);
+    }
+    const back=BackHandler.addEventListener('hardwareBackPress',()=>{setImmersive(false);return true;});
+    return()=>back.remove();
+  },[immersiveActive]);
   const sceneGroups=useMemo(()=>formation?[{...formation,ids:sceneDreams.map(d=>d.id)}]:constellation?.groups,[formation,sceneDreams,constellation]);
   useEffect(()=>{if(focusedConstellation&&!formation){setFocusedConstellation(null);setSecondaryMembers(false);}},[focusedConstellation,formation]);
   const renderProfile = useMemo(() => mapRenderProfile(mapQuality, sceneDreams.length), [mapQuality, sceneDreams.length]);
@@ -311,9 +329,9 @@ export default function DreamMapScreen() {
     </ScrollView>
   </SafeAreaView>;
   return (
-    <SafeAreaView style={styles.root} edges={['top','left','right']}>
+    <SafeAreaView testID={immersiveActive?'immersive-universe':'dream-map-screen'} style={styles.root} edges={immersiveActive?['top','left','right','bottom']:['top','left','right']}>
       <View testID="map-header" style={styles.topPanel}>
-      {quiet?<View testID="quiet-map-heading" style={[styles.headerActions,compactLandscape&&styles.quietLandscapeHeader]}><Pressable accessibilityRole="button" onPress={()=>setQuiet(false)} style={styles.atlasButton}><Text style={styles.atlasText}>Show map controls</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable>{compactLandscape?mapControls:null}</View>:<>
+      {quiet?<View testID="quiet-map-heading" style={[styles.headerActions,styles.quietLandscapeHeader]}><Pressable accessibilityRole="button" accessibilityLabel="Show map controls" onPress={()=>{setImmersive(false);setQuiet(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>{compactLandscape?'Controls':'Show map controls'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable>{immersiveAvailable?<Pressable accessibilityRole="button" accessibilityLabel={immersiveActive?'Exit immersive universe':'Enter immersive universe'} accessibilityState={{selected:immersiveActive}} onPress={()=>setImmersive(v=>!v)} style={[compactLandscape?styles.cameraButton:styles.atlasButton,immersiveActive&&styles.modeActive]}><Text style={compactLandscape?styles.cameraGlyph:styles.atlasText}>{compactLandscape?(immersiveActive?'×':'⛶'):(immersiveActive?'Exit immersive':'Immersive')}</Text></Pressable>:null}{compactLandscape?mapControls:null}</View>:<>
         <View testID={compactLandscape?"landscape-map-heading":"portrait-map-heading"} style={compactLandscape?styles.landscapeHeaderRow:undefined}>
         <View style={[styles.header,compactLandscape&&styles.landscapeHeader]}>
           <View style={styles.headerCopy}><Text style={[styles.title,compactLandscape&&styles.landscapeTitle]}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
