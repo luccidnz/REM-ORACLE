@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {pbkdf2Sync,createCipheriv,createDecipheriv} from 'node:crypto';
-import {encryptBackup,decryptBackup} from '../src/services/backup/EncryptedEnvelope.ts';
+import {encryptBackup,decryptBackup,validateEncryptedEnvelope} from '../src/services/backup/EncryptedEnvelope.ts';
 const phrase='fictional random test passphrase only';
 const payload=JSON.stringify({dreams:[{content:'Fictional private memory 🌌 — ngā moemoeā'}]});
 test('encrypted envelope round trips Unicode and does not expose plaintext',async()=>{
@@ -52,4 +52,15 @@ test('v1 envelope interoperates with independent Node cipher APIs in both direct
    await assert.rejects(decryptBackup(JSON.stringify({...fixture,[field]:bad.toString('base64')}),password),/Unable to unlock/);
   }
  }finally{fixtureKey.fill(0);}
+});
+
+test('file selection checks envelope shape without claiming authentication',async()=>{
+ const a=JSON.parse(await encryptBackup(payload,phrase));
+ assert.doesNotThrow(()=>validateEncryptedEnvelope(JSON.stringify(a)));
+ for(const patch of [{version:2},{iterations:1},{salt:'AA=='},{iv:'AA=='},{data:'!invalid'}])assert.throws(()=>validateEncryptedEnvelope(JSON.stringify({...a,...patch})));
+ assert.throws(()=>validateEncryptedEnvelope(payload));
+ const bytes=Buffer.from(a.data,'base64');bytes[0]^=1;
+ const modified=JSON.stringify({...a,data:bytes.toString('base64')});
+ assert.doesNotThrow(()=>validateEncryptedEnvelope(modified),'Shape validation is not authentication');
+ await assert.rejects(decryptBackup(modified,phrase),/Unable to unlock/);
 });
