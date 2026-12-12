@@ -19,7 +19,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { fitDreamBounds,overviewSculpturePadding,zoomDistance,resizeCameraDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -136,6 +136,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
+  const lastFit=useRef<{identity:string;distance:number}|null>(null);
   const lastFormation=useRef<string|null>(null);
   const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height,overviewSculpturePadding(dreams.length)):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
@@ -146,9 +147,17 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   }, [clearAutoResume,overview,drift,reduceMotion,active,focusedConstellation,selectedDreamId]);
 
   useEffect(() => {
-    const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
+    const identity=JSON.stringify([sceneKey,selectedDreamId,focusedConstellation]);
+    const key=identity+';'+width+';'+height;
     if(lastFrame.current===key)return;
     lastFrame.current=key;
+    const fit=selectedDreamId?focusedDistance:(groupFrame??overview).distance;
+    const previous=lastFit.current;
+    lastFit.current={identity,distance:fit};
+    if(previous?.identity===identity){
+      control.current.distance=resizeCameraDistance(control.current.distance,previous.distance,fit,Math.max(48,overview.distance*1.15));
+      return;
+    }
     if(lastFormation.current!==focusedConstellation){lastFormation.current=focusedConstellation;if(focusedConstellation){control.current.yaw=.25;control.current.pitch=.12;}}
     if (!selectedDreamId) {
       if(groupFrame){clearAutoResume();control.current.target=groupFrame.target;control.current.distance=groupFrame.distance;control.current.autoDrift=false;}
@@ -161,7 +170,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
-  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation,overview]);
   useEffect(()=>{control.current.autoDrift=active&&drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
