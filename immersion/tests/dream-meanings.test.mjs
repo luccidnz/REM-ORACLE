@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DREAM_MEANINGS,interpretDreamMeanings,searchDreamMeanings,matchDreamMeanings} from '../.core-build/src/core/analysis/dreamMeanings.js';
+import {DREAM_MEANINGS,interpretDreamMeanings,searchDreamMeanings,matchDreamMeanings,MEANING_CATEGORIES,meaningCategory} from '../.core-build/src/core/analysis/dreamMeanings.js';
 
 test('original dictionary contains unique complete entries and is searchable by alias and colour',()=>{
  assert.ok(DREAM_MEANINGS.length>=35);
@@ -59,4 +59,43 @@ test('spiritual whole-dream synthesis differs from symbolic and stays hypothetic
  assert.ok(r.spiritualTogether.some(t=>t.includes('archetypal passage')));
  assert.notDeepEqual(r.together,r.spiritualTogether);
  assert.deepEqual(interpretDreamMeanings('Something happened.').spiritualTogether,[]);
+});
+
+test('every entry belongs to exactly one browse collection and category search stays scoped',()=>{
+ assert.equal(DREAM_MEANINGS.length,90);
+ const groups=MEANING_CATEGORIES.filter(c=>c!=='All');
+ const entries=groups.flatMap(c=>searchDreamMeanings('',c));
+ assert.equal(entries.length,90);
+ assert.equal(new Set(entries.map(e=>e.id)).size,90);
+ for(const c of groups)assert.ok(searchDreamMeanings('',c).every(e=>meaningCategory(e.id)===c));
+ assert.equal(searchDreamMeanings('azure','Colours')[0].id,'blue');
+ assert.deepEqual(searchDreamMeanings('azure','Animals'),[]);
+ assert.equal(searchDreamMeanings('','All').length,90);
+});
+test('specific threshold and ancestral combinations have distinct whole-reading lenses',()=>{
+ const door=interpretDreamMeanings('I held a key beside a locked door.');
+ assert.ok(door.together.some(p=>p.includes('tension between access')));
+ assert.ok(door.spiritualTogether.some(p=>p.includes('closed threshold')));
+ const elder=interpretDreamMeanings('My grandfather offered me a gift.');
+ assert.ok(elder.together.some(p=>p.includes('inherited values')));
+ assert.ok(elder.spiritualTogether.some(p=>p.includes('Lineage and receiving')));
+});
+test('lucid awareness, transformation and underwater adaptation do not imply supernatural certainty',()=>{
+ const lucid=interpretDreamMeanings('I realised I was dreaming. A chair transformed into a tree.');
+ assert.ok(lucid.matches.some(m=>m.entry.id==='lucidity'));
+ assert.ok(lucid.together.some(p=>p.includes('distinct question about agency')));
+ assert.ok(lucid.together.some(p=>p.includes('contains a transformation')));
+ const wet=interpretDreamMeanings('I could breathe underwater.');
+ assert.ok(wet.matches.some(m=>m.entry.id==='breathing-underwater'));
+ assert.ok(wet.spiritualTogether.some(p=>p.includes('contemplative metaphor')));
+});
+test('negative and ambiguous wording does not invent motifs',()=>{
+ const ids=s=>matchDreamMeanings(s).map(m=>m.entry.id);
+ assert.ok(!ids("I wasn't drowning.").includes('drowning'));
+ assert.ok(!ids("I couldn't breathe underwater.").includes('breathing-underwater'));
+ assert.ok(ids("I couldn't breathe underwater.").includes('drowning'));
+ assert.ok(!ids('A leaf was floating on the river.').includes('flight'));
+ assert.ok(ids('I floated above the trees.').includes('flight'));
+ assert.ok(!ids('The music made me smile.').includes('coercion'));
+ assert.ok(!ids('A stranger followed me.').includes('guide'));
 });
