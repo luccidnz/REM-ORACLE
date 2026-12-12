@@ -83,6 +83,9 @@ try{
  // await create('Browser smoke ocean','I walked beside the ocean and crossed a bridge over deep water. I felt peaceful as I watched the waves.');
  await page.getByTestId('dream-meanings-reading').filter({visible:true}).first().waitFor();
  const meanings=page.getByTestId('dream-meanings-reading').filter({visible:true}).first();
+ await meanings.getByText('FEELINGS YOU DESCRIBED',{exact:true}).waitFor();
+ await meanings.getByText('peaceful',{exact:true}).waitFor();
+ await meanings.getByText(/These words come from your account, not an emotion score/).waitFor();
  await meanings.getByText('THE DREAM AS A WHOLE',{exact:true}).waitFor();
  await meanings.getByText(/The bridge and water can form an image/).waitFor();
  await meanings.getByText('Spiritual lens',{exact:true}).click();
