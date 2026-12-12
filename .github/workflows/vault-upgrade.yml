@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        previous: ['21b59afe69b169db2d2ae56ac79487da4bc55a7e', 'bd8142691ecc114d862eeeb0b08d41d9b2f1d51e', '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7', 'ced30ad3c2a3966ebe601eb94fc7e04d24699414']
+        previous: ['21b59afe69b169db2d2ae56ac79487da4bc55a7e', 'bd8142691ecc114d862eeeb0b08d41d9b2f1d51e', '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7', 'ced30ad3c2a3966ebe601eb94fc7e04d24699414', 'd9f799ab3711719dc01b3b8f8e9f189f7feff644']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,5 +56,6 @@ jobs:
           node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Verify previous vault survives upgrade
         env:
-          REM_ORACLE_CURRENT_BASELINE: ${{ matrix.previous == '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7' || matrix.previous == 'ced30ad3c2a3966ebe601eb94fc7e04d24699414' }}
+          REM_ORACLE_CURRENT_BASELINE: ${{ matrix.previous == '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7' || matrix.previous == 'ced30ad3c2a3966ebe601eb94fc7e04d24699414' || matrix.previous == 'd9f799ab3711719dc01b3b8f8e9f189f7feff644' }}
+          REM_ORACLE_ENCRYPTED_BASELINE: ${{ matrix.previous == 'd9f799ab3711719dc01b3b8f8e9f189f7feff644' }}
         run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/vault-upgrade-smoke.mjs "$RUNNER_TEMP/previous-rem/dist" "$GITHUB_WORKSPACE/dist"
