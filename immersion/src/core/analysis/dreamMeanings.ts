@@ -106,7 +106,7 @@ export function matchDreamMeanings(content:string):MatchedMeaning[]{
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
     const prefix=text.slice(Math.max(0,index-45),index);
-    if(/\b(?:no|not|never|without)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix))continue;
+    if(/\b(?:no|not|never|without|[a-z]+n't)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix)&&!/\bnot only\s+$/i.test(prefix))continue;
     return [{term,index}];
    }
    return [];
@@ -114,9 +114,120 @@ export function matchDreamMeanings(content:string):MatchedMeaning[]{
   return found.length?[{entry,evidence:[...new Set(found.map(x=>x.term))].slice(0,4),index:found[0]!.index}]:[];
  }).sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
 }
-export function searchDreamMeanings(query:string){
+export const MEANING_CATEGORIES=["All","Nature","People","Animals","Colours","Places & objects","Body & actions","Dream experiences"] as const;
+export type MeaningCategory=typeof MEANING_CATEGORIES[number];
+const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
+ "Nature": [
+  "water",
+  "forest",
+  "cliff",
+  "night",
+  "light",
+  "fire",
+  "mountain",
+  "storm",
+  "moon",
+  "tree",
+  "cave",
+  "earthquake",
+  "ocean-depth",
+  "flood",
+  "clear-water",
+  "dirty-water",
+  "stone",
+  "fog"
+ ],
+ "People": [
+  "witch",
+  "guide",
+  "family",
+  "stranger",
+  "friend",
+  "ex",
+  "ancestor",
+  "shadow"
+ ],
+ "Animals": [
+  "snake",
+  "dog",
+  "bird",
+  "spider",
+  "cat",
+  "horse",
+  "insect",
+  "fish"
+ ],
+ "Colours": [
+  "blue",
+  "gold",
+  "red",
+  "green",
+  "white",
+  "black",
+  "purple",
+  "yellow",
+  "silver"
+ ],
+ "Places & objects": [
+  "bridge",
+  "door",
+  "house",
+  "mirror",
+  "vehicle",
+  "road",
+  "key",
+  "stairs",
+  "school",
+  "money",
+  "hospital",
+  "clothing",
+  "phone",
+  "maze",
+  "temple",
+  "book",
+  "city",
+  "window",
+  "locked-door",
+  "open-door",
+  "clock"
+ ],
+ "Body & actions": [
+  "falling",
+  "confinement",
+  "coercion",
+  "flight",
+  "pursuit",
+  "teeth",
+  "hands",
+  "ocean-crossing",
+  "drowning",
+  "swimming",
+  "lost",
+  "late",
+  "voice",
+  "breathing-underwater",
+  "gift",
+  "journey"
+ ],
+ "Dream experiences": [
+  "death",
+  "recurrence",
+  "paralysis",
+  "pregnancy",
+  "wedding",
+  "music",
+  "name",
+  "lucidity",
+  "false-awakening",
+  "transformation"
+ ]
+};
+export function meaningCategory(id:string):Exclude<MeaningCategory,'All'>|undefined{
+ return (Object.keys(categoryGroups) as Exclude<MeaningCategory,'All'>[]).find(category=>categoryGroups[category].includes(id));
+}
+export function searchDreamMeanings(query:string,category:MeaningCategory='All'){
  const q=normalise(query),words=q.split(' ').filter(Boolean);
- const ranked=DREAM_MEANINGS.map(e=>{
+ const ranked=DREAM_MEANINGS.filter(e=>category==='All'||meaningCategory(e.id)===category).map(e=>{
   const title=normalise(e.title),terms=e.terms.map(normalise);
   const names=[title,...terms].join(' ');
   const full=normalise([names,e.symbolic,e.spiritual].join(' '));
