@@ -40,8 +40,21 @@ export default function SettingsScreen() {
   const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{await refreshEchoStatus();vaultLock.current=false;setVaultBusy(false);}};
   const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
   const [protecting,setProtecting]=useState(false);
+  const protectionLock=useRef(false);
+  const [protectionResult,setProtectionResult]=useState<string|null>(null);
   useEffect(()=>{let active=true;const check=async()=>{try{const status=Platform.OS==='web'&&typeof navigator!=='undefined'&&navigator.storage?.persisted?await navigator.storage.persisted()?'granted':'unprotected':'unavailable';if(active)setProtection(status);}catch{if(active)setProtection('unavailable');}};void check();return()=>{active=false;};},[]);
-  const protectStorage=async()=>{if(protecting||Platform.OS!=='web')return;setProtecting(true);try{if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');return;}await navigator.storage.persist();setProtection(await navigator.storage.persisted()?'granted':'unprotected');}catch{setProtection('unavailable');}finally{setProtecting(false);}};
+  const protectStorage=async()=>{
+    if(protectionLock.current||Platform.OS!=='web')return;
+    protectionLock.current=true;setProtecting(true);setProtectionResult(null);
+    try{
+      if(!navigator.storage?.persist||!navigator.storage?.persisted){setProtection('unavailable');setProtectionResult('This browser does not support storage protection requests. Keep an external backup.');return;}
+      await navigator.storage.persist();
+      const granted=await navigator.storage.persisted();
+      setProtection(granted?'granted':'unprotected');
+      setProtectionResult(granted?'Browser protection granted. Keep an external backup as well.':'Browser did not grant protection. Chrome may decide automatically without showing a prompt. Your local vault is unchanged; keep an external backup.');
+    }catch{setProtection('unavailable');setProtectionResult('The browser could not complete the protection request. Your local vault is unchanged. Try again or keep an external backup.');}
+    finally{protectionLock.current=false;setProtecting(false);}
+  };
   const vaultError=useDreamStore((state)=>state.error);
   const vaultReading=useDreamStore((state)=>state.loading||state.saving);
   const mutationBlocked=Boolean(vaultError)||vaultReading;
@@ -333,7 +346,9 @@ export default function SettingsScreen() {
           {Platform.OS==='web'?<View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Browser storage protection</Text>
             <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{protection==='granted'?'Granted — reduces automatic browser eviction, but does not prevent manual deletion or device loss.':protection==='unprotected'?'Not granted — this browser may evict local storage. Request protection and keep an external backup.':protection==='checking'?'Checking browser protection…':'Protection status is unavailable. Keep an external backup.'}</Text>
-            {protection==='unprotected'?<OracleButton label="Request storage protection" secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
+            {protecting?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Requesting browser protection…</Text>:null}
+             {protectionResult?<Text testID="storage-protection-result" accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.backupNote,{color:protection==='granted'?colours.cyan:colours.amber}]}>{protectionResult}</Text>:null}
+             {protection==='unprotected'||protection==='unavailable'?<OracleButton label={protecting?'Requesting storage protection…':'Request storage protection'} secondary disabled={protecting} onPress={()=>{void protectStorage();}}/>:null}
           </View>:null}
         </View>
       </GlassCard>
@@ -360,7 +375,7 @@ export default function SettingsScreen() {
       <SectionLabel style={styles.section}>Danger Zone</SectionLabel>
       <Pressable style={styles.dangerButton} accessibilityRole="button" accessibilityState={{disabled:vaultBusy||mutationBlocked}} disabled={vaultBusy||mutationBlocked} onPress={confirmClear}><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /><Text style={styles.dangerText}>Erase the entire local vault</Text></Pressable>
 
-      <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation</Text>
+      <Text style={styles.footer}>REM ORACLE {appConfig.expo.version} · Tohunga-Tech · Sovereign local foundation{TESTER_TOOLS_ENABLED?' · Build '+(process.env.EXPO_PUBLIC_REM_ORACLE_BUILD?.slice(0,7)||'local'):''}</Text>
     </Screen>
   );
 }
