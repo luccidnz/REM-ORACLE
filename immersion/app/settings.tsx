@@ -29,9 +29,12 @@ export default function SettingsScreen() {
   const [sealedMode,setSealedMode]=useState<'export'|'recover'|null>(null);
   const [passphrase,setPassphrase]=useState('');
   const [confirmPhrase,setConfirmPhrase]=useState('');
-  const closeSealed=useCallback(()=>{setPassphrase('');setConfirmPhrase('');setSealedMode(null);},[]);
+  const [selectedEnvelope,setSelectedEnvelope]=useState<string|null>(null);
+  const pickerActive=useRef(false);
+  const recoveryEpoch=useRef(0);
+  const closeSealed=useCallback(()=>{recoveryEpoch.current++;setSelectedEnvelope(null);setPassphrase('');setConfirmPhrase('');setSealedMode(null);},[]);
   useFocusEffect(useCallback(()=>()=>closeSealed(),[closeSealed]));
-  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active')closeSealed();});return()=>subscription.remove();},[closeSealed]);
+  useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active'&&!pickerActive.current)closeSealed();});return()=>subscription.remove();},[closeSealed]);
   const [echoFailed,setEchoFailed]=useState(false);
   const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
   useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
@@ -85,16 +88,31 @@ export default function SettingsScreen() {
     }
   };
 
+  const chooseEncrypted=()=>{
+    if(vaultLock.current||!mayMutateVault())return;
+    closeSealed();
+    const epoch=recoveryEpoch.current;
+    pickerActive.current=true;
+    void runVaultAction(async()=>{
+      try{
+        const envelope=await BackupService.pickEncrypted();
+        if(envelope===null||recoveryEpoch.current!==epoch)return;
+        setSelectedEnvelope(envelope);setSealedMode('recover');
+      }catch(error){if(recoveryEpoch.current===epoch)OracleAlert.alert('Encrypted backup selection failed',error instanceof Error?error.message:'The selected file could not be read.');}
+      finally{pickerActive.current=false;}
+    });
+  };
   const runEncrypted=()=>{
-    if(vaultLock.current||!sealedMode||!mayMutateVault()||passphrase.length<16||passphrase.length>1024||(sealedMode==='export'&&passphrase!==confirmPhrase))return;
-    const mode=sealedMode,phrase=passphrase;closeSealed();
+    if(vaultLock.current||!sealedMode||!mayMutateVault()||passphrase.length<16||passphrase.length>1024||(sealedMode==='export'&&passphrase!==confirmPhrase)||(sealedMode==='recover'&&!selectedEnvelope))return;
+    const mode=sealedMode,phrase=passphrase,envelope=selectedEnvelope;closeSealed();
     void runVaultAction(async()=>{try{
       if(mode==='export'){
         const records=await DreamRepository.list();if(!records.length){OracleAlert.alert('No records available to export','If you expected dreams, stop and inspect your vault.');return;}
         await BackupService.exportEncrypted(records,phrase);
         OracleAlert.alert('Encrypted download requested','Check that the file was saved outside the app. Keep another copy and your passphrase separately. No automatic upload has occurred.');
       }else{
-        const result=await BackupService.pickAndMergeEncrypted(phrase,mayMutateVault);if(result===null)return;
+        if(envelope===null)return;
+        const result=await BackupService.mergeEncrypted(envelope,phrase,mayMutateVault);
         if(!await verifyVaultCount(result.total))return;
         OracleAlert.alert('Encrypted recovery complete',result.added+' restored · '+result.skipped+' already present · '+result.total+' total dreams.');
       }
@@ -322,8 +340,9 @@ export default function SettingsScreen() {
           {BackupService.encryptedAvailable()?<View style={{gap:8,padding:12,borderWidth:1,borderColor:colours.border,borderRadius:radius.md}}>
             <Text style={styles.rowTitle}>Vault Sanctuary · encrypted external backup</Text>
             <Text style={styles.backupNote}>Protect dream text and readings with a passphrase before downloading. Save the file outside this app, ideally on another device or in your private cloud storage. Audio is excluded. We cannot reset a lost passphrase.</Text>
-            {sealedMode===null?<><OracleButton label="Create encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('export')}/><OracleButton label="Recover encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('recover')}/></>:<>
+            {sealedMode===null?<><OracleButton label="Create encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={()=>setSealedMode('export')}/><OracleButton label="Recover encrypted backup" secondary disabled={vaultBusy||mutationBlocked} onPress={chooseEncrypted}/></>:<>
               <Text style={styles.rowTitle}>{sealedMode==='export'?'Choose a unique passphrase':'Enter backup passphrase'}</Text>
+              {sealedMode==='recover'?<Text testID="encrypted-file-selected" style={styles.backupNote}>Supported encrypted file selected. Enter its passphrase to authenticate and unlock it.</Text>:null}
               <TextInput accessibilityLabel="Backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={passphrase} onChangeText={setPassphrase} style={styles.nameInput}/>
               {sealedMode==='export'?<TextInput accessibilityLabel="Confirm backup passphrase" secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="off" maxLength={1024} value={confirmPhrase} onChangeText={setConfirmPhrase} style={styles.nameInput}/>:null}
               <Text style={styles.backupNote}>{sealedMode==='export'?'Use at least 16 characters; several random words are better. Keep the passphrase separate from the file.':'Only missing dream IDs will be restored. Existing records are not replaced.'}</Text>
