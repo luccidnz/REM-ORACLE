@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DREAM_MEANINGS,interpretDreamMeanings,searchDreamMeanings,matchDreamMeanings,MEANING_CATEGORIES,meaningCategory} from '../.core-build/src/core/analysis/dreamMeanings.js';
+import {DREAM_MEANINGS,interpretDreamMeanings,searchDreamMeanings,matchDreamMeanings,MEANING_CATEGORIES,meaningCategory,reportedDreamFeelings} from '../.core-build/src/core/analysis/dreamMeanings.js';
 
 test('original dictionary contains unique complete entries and is searchable by alias and colour',()=>{
  assert.ok(DREAM_MEANINGS.length>=35);
@@ -128,4 +128,13 @@ test('coercion suppresses voluntary threshold inference',()=>{
  const r=interpretDreamMeanings('Someone forced me and I jumped off a cliff.');
  assert.ok(!r.together.some(t=>t.includes('choosing to enter uncertainty')));
  assert.ok(!r.spiritualTogether.some(t=>t.includes('chosen leap')));
+});
+
+test('reported feelings use explicit first-person wording and preserve mixed emotions',()=>{
+ assert.deepEqual(reportedDreamFeelings('I felt calm, curious and relieved.'),['calm','curious','relieved']);
+ assert.deepEqual(reportedDreamFeelings('I woke with grief and relief.'),['grief','relief']);
+ assert.deepEqual(reportedDreamFeelings('The angry man was scared. The sea was calm.'),[]);
+ assert.deepEqual(reportedDreamFeelings('I felt no fear. I was not feeling sad.'),[]);
+ assert.deepEqual(reportedDreamFeelings('I felt confused. Later I felt calm.'),['confused','calm']);
+ assert.deepEqual(interpretDreamMeanings('I felt happy beside a tree.').reportedFeelings,['happy']);
 });
