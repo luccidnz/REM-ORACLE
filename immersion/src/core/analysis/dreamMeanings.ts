@@ -277,6 +277,25 @@ export function searchDreamMeanings(query:string,category:MeaningCategory='All')
  });
  return ranked.filter(x=>x.score>=0).sort((a,b)=>b.score-a.score||a.e.title.localeCompare(b.e.title)).map(x=>x.e);
 }
+// Only first-person feeling statements qualify. Do not infer the dreamer's
+// emotion from an object, another person's expression or a keyword alone.
+export function reportedDreamFeelings(content:string):string[]{
+ const text=normalise(content);
+ const found:string[]=[];
+ const emotion="calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed";
+ const re=new RegExp("\\b(?:i felt|i was feeling|i woke feeling|i woke with|i became)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+emotion+")\\b","gi");
+ for(const m of text.matchAll(re)){
+  const first=m[1];if(first&&!found.includes(first))found.push(first);
+  let rest=text.slice((m.index??0)+m[0].length);
+  for(let i=0;i<4;i++){
+   const next=new RegExp("^(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s+but\\s+)(?:(?:very|quite|really|so)\\s+)?("+emotion+")\\b","i").exec(rest);
+   if(!next)break;
+   if(next[1]&&!found.includes(next[1]))found.push(next[1]);
+   rest=rest.slice(next[0].length);
+  }
+ }
+ return found.slice(0,8);
+}
 export function interpretDreamMeanings(content:string){
  const matches=matchDreamMeanings(content);
  const has=(id:string)=>matches.some(x=>x.entry.id===id);
@@ -335,5 +354,6 @@ export function interpretDreamMeanings(content:string){
  if(has('searching')&&has('key'))spiritualTogether.push('The search and key can be contemplated as images of inquiry and readiness, without assuming the dream holds a single hidden answer.');
  if(has('recurrence'))spiritualTogether.push('Repetition may make this a useful motif for ongoing reflection. It need not be treated as a prophecy, warning or message from an outside source.');
  if(!spiritualTogether.length&&matches.length>=2)spiritualTogether.push('One spiritual lens brings together '+matches.slice(0,3).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider these as metaphors for your inner experience, and notice which associations are meaningful in your own tradition or worldview.');
- return {matches,together,spiritualTogether,limited:matches.length===0};
+ const reportedFeelings=reportedDreamFeelings(content);
+ return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0};
 }
