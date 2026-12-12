@@ -191,7 +191,7 @@ try{
  };
  // Immersion is transient app chrome, not a browser fullscreen permission.
  // Test actual reclaimed height, navigation disappearance and safe exit.
- for(const viewport of [{width:700,height:260},{width:480,height:260},{width:412,height:840}]){
+ for(const viewport of [{width:700,height:260},{width:480,height:260},{width:320,height:640},{width:412,height:840}]){
   await page.setViewportSize(viewport);
   const heading=page.getByTestId('quiet-map-heading').filter({visible:true}).first();
   await heading.locator('[data-testid="camera-rail"]').waitFor({state:viewport.width>viewport.height?'visible':'detached'});
@@ -216,6 +216,9 @@ try{
   step('Immersive viewport '+viewport.width+'x'+viewport.height+' quiet height '+normal.height+' -> '+immersive.height);
   assert.ok(immersive.width>=viewport.width-4,'Immersive universe keeps full canvas width');
   assert.ok(immersive.height>=normal.height+48,'Immersive mode must actually reclaim navigation space');
+  assert.ok(immersive.height>=viewport.height-4,'Floating HUD must not consume canvas layout height');
+  const hud=await region('map-header');assert.ok(hud.y>=immersive.y-1&&hud.y+hud.height<=immersive.y+immersive.height+1,'HUD stays within canvas');
+  if(viewport.width<viewport.height){const bottom=await region('immersive-camera-overlay');assert.ok(bottom.y>=immersive.y&&bottom.y+bottom.height<=immersive.y+immersive.height+1,'Portrait HUD stays within canvas');}
   for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right','Exit immersive universe'])await label(name).click({trial:true});
   await capture('immersive-'+viewport.width+'x'+viewport.height);
   if(viewport.width===700)await page.keyboard.press('Escape');
@@ -394,6 +397,22 @@ try{
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ // Unselected landscape overview must not reserve a permanent side rail.
+ for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
+  await page.setViewportSize(viewport);
+  await page.getByTestId('landscape-inline-controls').filter({visible:true}).first().waitFor();
+  await page.waitForFunction(w=>[...document.querySelectorAll('[data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().width>=w-4),viewport.width);
+  const s=await region('map-scene'),h=await region('map-header'),dock=await region('landscape-inline-controls');
+  assert.ok(s.width>=viewport.width-4,'Unselected landscape uses full width');
+  assert.ok(s.height>=100&&s.height>=viewport.height*.38,'Normal landscape retains usable height');
+  assert.ok(h.y+h.height<=s.y+1&&s.y+s.height<=dock.y+1,'Inline controls do not overlap canvas');
+  for(const name of ['Zoom in','Zoom out','Recentre map','Universe Studio'])await label(name).click({trial:true});
+  for(const name of ['Dream Atlas','Rediscover','Quiet view'])await text(name).click({trial:true});
+  step('Full-width normal overview '+viewport.width+'x'+viewport.height+' '+JSON.stringify({scene:s,header:h,dock}));
+  await capture('canvas-first-normal-'+viewport.width);
+ }
+ await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await page.waitForTimeout(6500);
  await label('Controls').click();await text('Map diagnostics').click();
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();
