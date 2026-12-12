@@ -87,6 +87,7 @@ try{
  await meanings.getByText(/The bridge and water can form an image/).waitFor();
  await meanings.getByText('Spiritual lens',{exact:true}).click();
  await meanings.getByText(/In a spiritual reading, water may be a metaphor/).waitFor();
+ await meanings.getByText(/The bridge and water may form an archetypal passage/).waitFor();
  await capture('dream-meanings-spiritual');
  await meanings.getByText('Symbolic lens',{exact:true}).click();
  await meanings.getByText(/Water can represent the emotional life/).waitFor();
