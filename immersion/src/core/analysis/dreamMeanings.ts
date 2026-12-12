@@ -126,5 +126,15 @@ export function interpretDreamMeanings(content:string){
  if(has('paralysis'))together.push('The wording includes difficulty moving. If this was specifically during the transition into or out of sleep, a sleep-related bodily experience may be relevant; if it happened within the dream, the scene itself may be a useful symbolic anchor. Neither possibility can be established from the wording alone.');
  if(has('recurrence'))together.push('You describe repetition. Compare the earliest and most recent versions of the dream: the recurring sequence may matter more than any isolated symbol, and a changed ending or feeling may be especially worth noting.');
  if(!together.length&&matches.length>=2)together.push('Your account brings together '+matches.slice(0,4).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider the sequence, the actions linking these motifs and whether their possible meanings reinforce or contrast with one another.');
- return {matches,together,limited:matches.length===0};
+ const spiritualTogether:string[]=[];
+ if(has('guide')&&has('coercion')&&at('guide')<at('coercion')&&(has('cliff')||has('falling'))){
+  spiritualTogether.push('As an archetypal reading, the guide and the threshold may invite reflection on discernment: when to trust guidance and when to retain your own direction. The forced movement makes personal sovereignty a possible theme, rather than implying a supernatural attack or an instruction to surrender.');
+  if(has('confinement'))spiritualTogether.push('The enclosure can be read as an image of a boundary that no longer feels freely chosen. Consider what inner freedom means to you, without treating the dream as evidence of hidden forces.');
+ }
+ if(has('family')&&has('water'))spiritualTogether.push('The family figure and water may symbolise continuity, care and the depths of personal connection. This reading invites contemplation of the relationship as you experience it, not a claim about the other person.');
+ if(has('blue')&&has('gold'))spiritualTogether.push('Blue and gold may be read as complementary images of contemplation and illumination. The contrast could invite reflection on what is quietly meaningful and what you treasure.');
+ if(has('bridge')&&has('water'))spiritualTogether.push('The bridge and water may form an archetypal passage: movement between familiar and unfamiliar experience while retaining a connection to both. Consider what a crossing means in your own spiritual framework.');
+ if(has('recurrence'))spiritualTogether.push('Repetition may make this a useful motif for ongoing reflection. It need not be treated as a prophecy, warning or message from an outside source.');
+ if(!spiritualTogether.length&&matches.length>=2)spiritualTogether.push('One spiritual lens brings together '+matches.slice(0,3).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider these as metaphors for your inner experience, and notice which associations are meaningful in your own tradition or worldview.');
+ return {matches,together,spiritualTogether,limited:matches.length===0};
 }
