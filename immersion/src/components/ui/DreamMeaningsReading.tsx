@@ -15,12 +15,13 @@ export function DreamMeaningsReading({content}:{content:string}){
  const reading=useMemo(()=>interpretDreamMeanings(content),[content]);
  const [spiritual,setSpiritual]=useState(false);
  const [expanded,setExpanded]=useState(false);
+ const whole=spiritual?reading.spiritualTogether:reading.together;
  return <View testID="dream-meanings-reading" style={styles.root}>
  <Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text>
  <Text style={styles.note}>Explore the images in your dream through symbolic and spiritual lenses. These are possible interpretations, not fixed truths or predictions.</Text>
- {reading.together.length?<GlassCard strong style={styles.card}><Text style={styles.kicker}>THE DREAM AS A WHOLE</Text>{reading.together.map(p=><Text selectable key={p} style={styles.body}>{p}</Text>)}</GlassCard>:null}
+ {!reading.limited?<View style={styles.switcher}>{[false,true].map(value=><Pressable key={String(value)} accessibilityRole="button" accessibilityState={{selected:spiritual===value}} onPress={()=>setSpiritual(value)} style={[styles.button,spiritual===value&&styles.selected]}><Text style={styles.buttonText}>{value?'Spiritual lens':'Symbolic lens'}</Text></Pressable>)}</View>:null}
+ {whole.length?<GlassCard strong style={styles.card}><Text style={styles.kicker}>THE DREAM AS A WHOLE</Text>{whole.map(p=><Text selectable key={p} style={styles.body}>{p}</Text>)}</GlassCard>:null}
  {reading.limited?<GlassCard style={styles.card}><Text style={styles.body}>There aren't enough matched motifs for a specific dictionary reading yet. Your dream still matters. Explore a detail, colour, action or feeling in your own words, or browse the dictionary below.</Text></GlassCard>:<>
- <View style={styles.switcher}>{[false,true].map(value=><Pressable key={String(value)} accessibilityRole="button" accessibilityState={{selected:spiritual===value}} onPress={()=>setSpiritual(value)} style={[styles.button,spiritual===value&&styles.selected]}><Text style={styles.buttonText}>{value?'Spiritual lens':'Symbolic lens'}</Text></Pressable>)}</View>
  {reading.matches.slice(0,expanded?reading.matches.length:4).map(m=><MeaningCard key={m.entry.id} entry={m.entry} evidence={m.evidence} spiritual={spiritual}/>)}
  {reading.matches.length>4?<Pressable accessibilityRole="button" accessibilityState={{expanded}} style={styles.button} onPress={()=>setExpanded(v=>!v)}><Text style={styles.buttonText}>{expanded?'Show fewer meanings':'Reveal all '+reading.matches.length+' matched meanings'}</Text></Pressable>:null}
  </>}
