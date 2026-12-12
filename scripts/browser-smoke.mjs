@@ -95,6 +95,14 @@ try{
  await waitText('Dream Dictionary');
  await label('Search dream dictionary').fill('azure');
  await waitText('Blue');
+ await label('Collection: Animals').click();
+ await waitText('No matching entry yet. Try a shorter word or another image.');
+ await text('Search all collections').click();
+ await waitText('Blue');
+ await label('Collection: Colours').click();
+ await waitText('Blue');
+ await label('Collection: All').click();
+ step('Codex collections combine with search and recover from empty results');
  await text('Spiritual lens').click();
  await text('Blue is sometimes used as a metaphor for contemplation or spacious awareness.').waitFor();
  await label('Search dream dictionary').fill('zzzznotamatch');
