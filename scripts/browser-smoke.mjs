@@ -244,6 +244,7 @@ try{
     if(expected.sequence!==undefined&&p.sequence<expected.sequence)return false;
     if(expected.ratio!==undefined&&Math.abs(p.ratio-expected.ratio)>.015)return false;
     if(expected.minActual!==undefined&&p.actual<expected.minActual)return false;
+    if(expected.settled&&Math.abs(p.actual-p.distance)>Math.max(.025,p.distance*.025))return false;
     return p;
    }catch{return false;}
   },{bounds,expected},{timeout:30000}).catch(async error=>{step('Camera evidence timeout '+JSON.stringify({bounds,expected,observed:await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(n=>({active:n.getAttribute('data-rem-oracle-active'),camera:n.getAttribute('data-rem-oracle-camera'),width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height})))}));throw error;});
@@ -257,11 +258,11 @@ try{
   await heading.locator('[data-testid="camera-rail"]').waitFor({state:viewport.width>viewport.height?'visible':'detached'});
   await text('Journal').waitFor();
   const normal=await region('map-scene');
-  let before=await cameraEvidence(normal);
+  let before=await cameraEvidence(normal,{settled:true});
   if(viewport.width===700){
    step('Camera before zoom-out '+JSON.stringify(before));
    await label('Zoom out').click();
-   const zoomed=await cameraEvidence(normal,{sequence:before.sequence+1,ratio:before.ratio/.78,minActual:before.actual*1.08});
+   const zoomed=await cameraEvidence(normal,{sequence:before.sequence+1,ratio:before.ratio/.78,minActual:before.actual*1.08,settled:true});
    assert.ok(zoomed.distance>before.distance*1.1,'Real camera command changes requested zoom');
    step('Camera zoom-out observed '+JSON.stringify({before,zoomed}));
    before=zoomed;
@@ -271,7 +272,7 @@ try{
   await text('Journal').waitFor({state:'hidden'});
   await page.waitForFunction(h=>[...document.querySelectorAll('[data-testid="immersive-universe"] [data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().height>=h+48),normal.height);
   const immersive=await region('map-scene');
-  const after=await cameraEvidence(immersive,{ratio:before.ratio});
+  const after=await cameraEvidence(immersive,{ratio:before.ratio,settled:true});
   assert.ok(Math.abs(after.ratio-before.ratio)<.015,'Immersive resize preserves the selected zoom ratio');
   step('Camera continuity across immersion '+JSON.stringify({before,after}));
   step('Immersive viewport '+viewport.width+'x'+viewport.height+' quiet height '+normal.height+' -> '+immersive.height);
