@@ -43,20 +43,20 @@ jobs:
       - name: Record validation scope
         run: |
           echo "Source: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "Full acceptance requested: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "Full acceptance requested: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Hosted tester build
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: bash cloudflare-build.sh
       - name: Install isolated browser test runner
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: |
           npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Hosted app browser smoke test
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/browser-smoke.mjs
       - name: Preserve browser QA screenshots
-        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false) }}
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false)) }}
         uses: actions/upload-artifact@v4
         with:
           name: rem-oracle-browser-qa

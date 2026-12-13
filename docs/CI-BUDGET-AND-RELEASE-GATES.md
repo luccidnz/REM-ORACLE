@@ -5,7 +5,7 @@ Keep working PRs in draft. Batch related edits, run core tests/typecheck locally
 ## Full release acceptance
 
 1. Freeze the intended candidate SHA. Bring it up to date with main if necessary.
-2. Mark the PR ready for review (or manually dispatch both existing workflows on the exact branch). The ready_for_review event starts full checks; later updates invalidate the previous acceptance. Returning to draft cancels superseded PR runs.
+2. Mark the PR ready for review (or manually dispatch both existing workflows on the exact branch). The ready_for_review action explicitly starts full checks even if the event's draft flag is stale; later updates invalidate the previous acceptance. Returning to draft cancels superseded PR runs.
 3. Inspect the workflow runs for the exact head SHA. Require the SQLite inspector, core tests, typecheck, hosted build and full browser smoke to execute successfully. Require the shared vault candidate build AND every one of the five historical upgrade jobs to execute successfully, including the current live encrypted baseline. A green workflow with skipped jobs is insufficient.
 4. Verify main/base has not changed since acceptance; if it has, update the branch and repeat full checks. Verify the release SHA and target before merging or deploying. This repository's actual branch protection settings must be checked by an administrator; this change does not claim to configure them.
 5. Preserve evidence (workflow URLs, SHA, conclusions). Do not promote on failed, cancelled, incomplete or skipped acceptance.
