@@ -1,4 +1,5 @@
 import {matchDreamMeanings,type MatchedMeaning} from './dreamMeanings.js';
+import {dreamNarrative} from './dreamNarrative.js';
 
 // Original archetypal metaphors, not assessments of personality, external beings,
 // universal religious teachings or evidence of events outside the dream.
@@ -32,7 +33,9 @@ export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRe
  const unique=records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)).filter(r=>{if(seen.has(r.id))return false;seen.add(r.id);return true;});
  const candidates=unique.slice(0,60);
  const own=matchDreamMeanings(current.content).filter(m=>!excluded.has(m.entry.id));
- const indexed=candidates.map(r=>({record:r,ids:new Set(matchDreamMeanings(r.content).map(m=>m.entry.id))}));
- const motifs=own.map(m=>({id:m.entry.id,title:m.entry.title,records:indexed.filter(r=>r.ids.has(m.entry.id)).map(r=>({id:r.record.id,title:r.record.title,dreamDate:r.record.dreamDate}))})).filter(m=>m.records.length>0).sort((a,b)=>b.records.length-a.records.length||a.title.localeCompare(b.title));
- return {checked:candidates.length,available:unique.length,motifs};
+ const ownIds=new Set(own.map(m=>m.entry.id));
+ const indexed=candidates.flatMap(r=>{const ids=new Set(matchDreamMeanings(r.content).map(m=>m.entry.id).filter(id=>ownIds.has(id)));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8)}];});
+ const motifs=own.map(m=>({id:m.entry.id,title:m.entry.title,records:indexed.filter(r=>r.ids.has(m.entry.id)).map(r=>({id:r.record.id,title:r.record.title,dreamDate:r.record.dreamDate,feelings:r.feelings,waking:r.waking}))})).filter(m=>m.records.length>0).sort((a,b)=>b.records.length-a.records.length||a.title.localeCompare(b.title));
+ const narrative=dreamNarrative(current.content);
+ return {checked:candidates.length,available:unique.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
 }
