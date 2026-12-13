@@ -113,7 +113,10 @@ try{
  await personal.getByText(/Notes are temporary for this reading/).waitFor();
  await label('Personal symbol Water').click();
  await label('Your association').fill('Fictional family holiday');
- await personal.getByText('Fictional family holiday',{exact:true}).waitFor();
+ assert.equal(await label('Your association').inputValue(),'Fictional family holiday');
+ const waterReflection=personal.getByTestId('personal-association-water');
+ await waterReflection.waitFor({state:'visible'});
+ assert.equal(await waterReflection.textContent(),'Fictional family holiday');
  await label('Personal symbol Bridge').click();
  assert.equal(await label('Your association').inputValue(),'');
  await label('Your association').fill('Fictional journey');
@@ -121,6 +124,10 @@ try{
  assert.equal(await label('Your association').inputValue(),'Fictional family holiday');
  await personal.getByText('Clear personal reflections',{exact:true}).click();
  assert.equal(await label('Your association').inputValue(),'');
+ await waterReflection.waitFor({state:'detached'});
+ await label('Your association').fill('Temporary navigation check');
+ await waterReflection.waitFor({state:'visible'});
+ assert.equal(await waterReflection.textContent(),'Temporary navigation check');
  await label('Explore personal symbolism').click();
  step('Personal symbolism is motif-scoped, editable and clearable');
  await label('Explore archetypal patterns').click();
@@ -151,6 +158,12 @@ try{
  await waitText('No matching entry yet. Try a shorter word or another image.');
  await label('Back from dream dictionary').click();
  await waitText('Browser smoke ocean');
+ await label('Explore personal symbolism').click();
+ await label('Personal symbol Water').click();
+ assert.equal(await label('Your association').inputValue(),'','Personal reflections clear on leaving reading');
+ assert.equal(await meanings.getByTestId('personal-association-water').count(),0);
+ await label('Explore personal symbolism').click();
+ step('Personal reflections do not survive navigation away from the reading');
  await capture('reading');
  step('Dream Meanings whole-dream reading, both lenses, dictionary search and safe return');
  await text('How the oracle found these symbols').click();
