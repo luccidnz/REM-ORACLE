@@ -52,3 +52,14 @@ test('unmatched and distinct imagery produces no overlap rather than invented li
  assert.deepEqual(recordedMotifEchoes(current,[record('a','A phone.')]).motifs,[]);
  assert.deepEqual(recordedMotifEchoes(record('current','Something happened.'),[]).motifs,[]);
 });
+
+test('echoes preserve different reported feelings rather than assigning a common emotion to shared imagery',()=>{
+ const current=record('current','A river. I felt worried.');
+ const other=record('other','A river. I felt calm. I woke feeling relieved.');
+ const r=recordedMotifEchoes(current,[other]);
+ assert.deepEqual(r.currentFeelings,['worried']);
+ const echo=r.motifs.find(m=>m.id==='water').records[0];
+ assert.deepEqual(echo.feelings,['calm','relieved']);
+ assert.deepEqual(echo.waking,['relieved']);
+ assert.equal(echo.dreamDate,other.dreamDate);
+});
