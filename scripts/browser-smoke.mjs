@@ -85,6 +85,11 @@ try{
  const meanings=page.getByTestId('dream-meanings-reading').filter({visible:true}).first();
  await meanings.getByText('FEELINGS YOU DESCRIBED',{exact:true}).waitFor();
  await meanings.getByText('peaceful',{exact:true}).waitFor();
+ await meanings.getByText("The dream's narrative",{exact:true}).click();
+ const narrative=meanings.getByTestId('dream-narrative');
+ await narrative.getByText('OPENING WORDS',{exact:true}).waitFor();
+ await narrative.getByText('CLOSING WORDS',{exact:true}).waitFor();
+ await meanings.getByText("The dream's narrative",{exact:true}).click();
  await meanings.getByText(/These words come from your account, not an emotion score/).waitFor();
  await meanings.getByText('THE DREAM AS A WHOLE',{exact:true}).waitFor();
  await meanings.getByText(/The bridge and water can form an image/).waitFor();
