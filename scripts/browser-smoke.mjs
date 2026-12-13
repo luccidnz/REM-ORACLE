@@ -99,6 +99,15 @@ try{
  await capture('dream-meanings-spiritual');
  await meanings.getByText('Symbolic lens',{exact:true}).click();
  await meanings.getByText(/Water can represent the emotional life/).waitFor();
+ await label('Explore deeper themes').click();
+ const deeper=meanings.getByTestId('oracle-deeper-themes');
+ await deeper.getByText('Passage and changing direction',{exact:true}).waitFor();
+ await deeper.getByText(/A boundary and an action or changing condition/).waitFor();
+ await meanings.getByText('Spiritual lens',{exact:true}).click();
+ await deeper.getByText(/The passage may be contemplated/).waitFor();
+ await meanings.getByText('Symbolic lens',{exact:true}).click();
+ await label('Explore deeper themes').click();
+ step('Deeper themes link distinct motifs and switch interpretation lens');
  await label('Explore personal symbolism').click();
  const personal=meanings.getByTestId('oracle-personal-symbolism');
  await personal.getByText(/Notes are temporary for this reading/).waitFor();
