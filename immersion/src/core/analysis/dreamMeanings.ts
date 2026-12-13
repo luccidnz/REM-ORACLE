@@ -167,7 +167,7 @@ export function matchDreamMeanings(content:string):MatchedMeaning[]{
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
     const prefix=text.slice(Math.max(0,index-45),index);
-    if(/\b(?:no|not|never|without|[a-z]+n't)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix)&&!/\bnot only\s+$/i.test(prefix))continue;
+    if(/\b(?:no one|nobody|no|not|never|without|[a-z]+n't)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix)&&!/\bnot only\s+$/i.test(prefix))continue;
     return [{term,index}];
    }
    return [];
