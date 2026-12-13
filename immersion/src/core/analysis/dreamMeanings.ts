@@ -160,13 +160,17 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
 export interface MatchedMeaning{entry:MeaningEntry;evidence:string[];index:number}
-export function matchDreamMeanings(content:string):MatchedMeaning[]{
+export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):MatchedMeaning[]{
  const text=normalise(content);
  return DREAM_MEANINGS.flatMap(entry=>{
+  if(onlyIds&&!onlyIds.has(entry.id))return [];
   const found=entry.terms.flatMap(term=>{
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
     const prefix=text.slice(Math.max(0,index-45),index);
+    // An adjective in a compound is not necessarily an object or action.
+    if(entry.id==='crystal'&&term==='crystal'&&/^\s+clear\b/.test(text.slice(index+term.length)))continue;
+    if(entry.id==='running'&&term==='i ran'&&/^\s+into\b/.test(text.slice(index+term.length)))continue;
     if(/\b(?:no one|nobody|no|not|never|without|[a-z]+n't)\s+(?:a |an |any |the )?(?:\w+\s+){0,1}$/i.test(prefix)&&!/\bnot only\s+$/i.test(prefix))continue;
     return [{term,index}];
    }
