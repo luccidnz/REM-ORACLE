@@ -62,15 +62,15 @@ test('spiritual whole-dream synthesis differs from symbolic and stays hypothetic
 });
 
 test('every entry belongs to exactly one browse collection and category search stays scoped',()=>{
- assert.equal(DREAM_MEANINGS.length,130);
+ assert.equal(DREAM_MEANINGS.length,150);
  const groups=MEANING_CATEGORIES.filter(c=>c!=='All');
  const entries=groups.flatMap(c=>searchDreamMeanings('',c));
- assert.equal(entries.length,130);
- assert.equal(new Set(entries.map(e=>e.id)).size,130);
+ assert.equal(entries.length,150);
+ assert.equal(new Set(entries.map(e=>e.id)).size,150);
  for(const c of groups)assert.ok(searchDreamMeanings('',c).every(e=>meaningCategory(e.id)===c));
  assert.equal(searchDreamMeanings('azure','Colours')[0].id,'blue');
  assert.deepEqual(searchDreamMeanings('azure','Animals'),[]);
- assert.equal(searchDreamMeanings('','All').length,130);
+ assert.equal(searchDreamMeanings('','All').length,150);
 });
 test('specific threshold and ancestral combinations have distinct whole-reading lenses',()=>{
  const door=interpretDreamMeanings('I held a key beside a locked door.');
@@ -146,4 +146,21 @@ test('specific variations have their own searchable entries without confusing br
  assert.ok(matchDreamMeanings('My teeth fell out.').some(m=>m.entry.id==='teeth-loss'));
  assert.ok(!matchDreamMeanings('I heard a bell ring.').some(m=>m.entry.id==='ring'));
  for(const id of ['teeth-loss','broken-mirror','elevator','train','station','window-broken','volcano','beach','turtle','crow','bee','flowers','ring','clock-broken','food','music-performance','alien','space','time-travel','double'])assert.ok(meaningCategory(id),id);
+});
+
+test('150-entry expansion includes specific contextual variations in both lenses',()=>{
+ assert.equal(searchDreamMeanings('broken bridge')[0].id,'bridge-broken');
+ assert.equal(searchDreamMeanings('seashell')[0].id,'shell');
+ for(const [scene,symbolic,spiritual] of [
+  ['A broken bridge over water.','interrupted bridge','damaged crossing'],
+  ['I was at school and had not studied.','expectations and readiness','assess your readiness'],
+  ['I was locked out of my house.','belonging, privacy','contemplation of boundaries'],
+  ['I lost my keys.','interrupted means of access','shift in how you approach access'],
+  ['I saw the high tide on the beach.','boundary that is not fixed','metaphor for rhythms'],
+  ['I got lost while holding a map.','having a plan','finding your own way']
+ ]){
+  const r=interpretDreamMeanings(scene);
+  assert.ok(r.together.some(p=>p.includes(symbolic)),scene);
+  assert.ok(r.spiritualTogether.some(p=>p.includes(spiritual)),scene);
+ }
 });
