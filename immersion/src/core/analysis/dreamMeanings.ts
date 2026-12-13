@@ -136,6 +136,26 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
  entry("space","Outer space",["outer space","star field","galaxy","galaxies","in space"],"Outer space may evoke scale, freedom, distance or disorientation. The presence of a destination or familiar companion changes the association.","Cosmic imagery may symbolise a wider perspective or contemplation of the unknown.","Were you exploring, drifting, travelling towards something or observing from afar?"),
  entry("time-travel","Time travel",["time travel","travelled back in time","traveled back in time","went back in time","travelled into the future"],"Time travel may evoke memory, anticipation, alternative possibilities or a wish to revisit a decision. It does not predict future events.","Time travel may be a metaphor for reflecting on continuity between different phases of experience.","Which period did you visit, and what was different there?"),
  entry("double","Double or duplicate self",["my double","another version of me","another version of myself","doppelganger","doppelgänger"],"Encountering a duplicate of yourself may evoke recognition, contrast, alternative choices or unfamiliar aspects of identity. The scene does not establish a separate entity exists.","A double may be explored as an archetypal image of self-observation or alternative perspectives.","How did the other version of you behave, and what felt familiar or different?"),
+ entry("crossing","Crossing a boundary",["crossed a bridge","crossed the bridge","crossing a bridge","crossing the bridge","crossed the road","crossing the road","stepped through the doorway"],"Crossing a boundary may evoke a movement between conditions, places or roles. Reaching the other side differs from pausing midway or deciding to return.","Crossing can be contemplated as a metaphor for passage between familiar and unfamiliar experience.","What changed when you crossed, and did you choose to do it?"),
+ entry("exam-unprepared","Unprepared for an exam",["unprepared for an exam","hadn't studied","had not studied","forgot to study","didn't study for the exam"],"An unprepared exam may evoke expectations, uncertainty about readiness or the pressure of being evaluated. It need not be about school itself.","The image may invite reflection on the standards by which you judge yourself rather than an imposed spiritual test.","What was expected of you, and who set that expectation?"),
+ entry("locked-out","Being locked out",["locked out","couldn't get inside","could not get inside","couldn't get in the house"],"Being excluded from a place may evoke a boundary, a missed opportunity or uncertainty about belonging. A familiar locked home differs from an unfamiliar building.","A closed entrance may invite contemplation of access and boundaries without assuming a hidden force is withholding something.","What did you want to enter, and did you have another way in?"),
+ entry("hiding","Hiding",["i hid","i was hiding","hid from","hiding from"],"Hiding may evoke privacy, protection, avoidance or the wish to remain unseen. Whether the hiding place felt safe matters.","Hiding may be a metaphor for withdrawing attention or choosing what to reveal, rather than a judgement about courage.","What were you hiding from, and did you want to be found?"),
+ entry("crying","Crying",["i cried","i was crying","i started crying","tears rolled down my face"],"Crying may accompany grief, relief, joy or another intense experience. Tears alone do not reveal which feeling was present.","Tears may be contemplated as a metaphor for release or tenderness, without assigning a single spiritual meaning.","Did you remember why you were crying, or only the sensation?"),
+ entry("laughing","Laughing",["i laughed","i was laughing","i started laughing"],"Laughter may evoke joy, connection, discomfort or a surprising response to a situation. Its meaning depends on the scene.","Laughter may be a metaphor for openness, lightness or a shift in perspective.","Was the laughter shared, spontaneous or uncomfortable?"),
+ entry("blindness","Difficulty seeing",["couldn't see anything","could not see anything","lost my sight","my vision went dark"],"Difficulty seeing may evoke uncertainty, loss of orientation or the need to rely on other cues. It can also reflect ordinary features of dream imagery.","A lack of visibility may serve as a metaphor for uncertainty, not a judgement about spiritual awareness.","What other details helped you orient yourself?"),
+ entry("running","Running",["i ran","i was running","i started running"],"Running may evoke effort, urgency, freedom or movement towards something. Running for enjoyment differs from trying to escape.","Running can be a metaphor for momentum or the pace of an experience.","Were you moving towards something, away from it or simply enjoying the movement?"),
+ entry("waterfall","Waterfall",["waterfall","waterfalls"],"A waterfall may evoke flow, force, a change in level or the contrast between movement and stillness. Watching one differs from being carried over it.","A waterfall may symbolise a transition or release within a larger flow of experience.","Were you above, beneath or beside the waterfall?"),
+ entry("tide","Tide",["rising tide","falling tide","high tide","low tide","tide coming in","tide going out"],"A changing tide may evoke cycles, shifting access or circumstances that move according to their own timing. Your location matters.","A tide may be contemplated as a metaphor for rhythms and changing boundaries.","Did the changing water open a route, close one or simply mark time?"),
+ entry("eclipse","Eclipse",["eclipse","solar eclipse","lunar eclipse"],"An eclipse may evoke a temporary change in visibility, an interruption to something familiar or a moment of wonder.","An eclipse can symbolise a temporary shift in perspective rather than a warning or prediction.","What changed in the scene when the light changed?"),
+ entry("canyon","Canyon",["canyon","gorge","ravine"],"A canyon may evoke distance, separation, depth or the practical challenge of reaching another side. Its scale can shape the experience.","A canyon can be a metaphor for contemplating distance or the space between perspectives.","Were you crossing it, looking into it or moving along its floor?"),
+ entry("feather","Feather",["feather","feathers"],"A feather may evoke lightness, fragility, memory or a connection with birds. Its meaning can depend on where it appeared.","A feather may be contemplated as a metaphor for lightness or attention, without assuming it is an external sign.","Did you find, receive, lose or simply notice the feather?"),
+ entry("shell","Seashell",["seashell","seashells","sea shell"],"A seashell may evoke memory, protection, a trace of life or an association with the shore. An empty shell differs from an inhabited one.","A shell can symbolise the relationship between an outer boundary and inner space.","Was the shell empty, inhabited, collected or left where it was?"),
+ entry("crystal","Crystal",["crystal","crystals","quartz","amethyst"],"A crystal may evoke structure, clarity, beauty, value or your personal experience of collecting and handling stones.","A crystal may serve as a metaphor for clarity or focused attention. The dream does not establish an energetic or healing effect.","What drew your attention to the crystal: its colour, shape, location or something else?"),
+ entry("map","Map or compass",["map","maps","compass"],"A map or compass may evoke orientation, a plan or the wish to locate yourself in unfamiliar circumstances. An inaccurate map changes the association.","Navigation tools may symbolise inquiry or choosing direction within your own framework.","Could you read the map or compass, and did it help you?"),
+ entry("bridge-broken","Broken bridge",["broken bridge","bridge collapsed","bridge broke","collapsed bridge"],"A damaged bridge may evoke an interrupted connection, a blocked route or an uncertain way forward. It matters whether an alternative route was available.","A broken bridge can be a metaphor for a passage that is not currently available, rather than a command to repair a relationship.","What lay on the other side, and what did you do when the route changed?"),
+ entry("lost-object","Losing an object",["lost my keys","lost my phone","lost my wallet","couldn't find my keys","could not find my keys"],"Losing a useful object may evoke interrupted access, communication or security. The specific object helps distinguish the possible association.","A missing object may invite reflection on what you rely upon, rather than suggesting that something will be taken from you.","What did the missing object normally allow you to do?"),
+ entry("familiar-unfamiliar","Familiar place changed",["my house looked different","my home looked different","familiar place looked different","my childhood home had changed"],"A familiar place appearing different may evoke a contrast between memory and present experience, or the discovery of an unfamiliar detail within something known.","The changed familiar place may symbolise revisiting experience from a new perspective.","What was recognisable, and which details had changed?"),
+ entry("impossible-space","Impossible architecture",["room inside a room","endless hallway","endless corridor","stairs that never ended","impossible staircase"],"Impossible architecture may evoke repetition, curiosity or the unusual spatial logic of dreams. The difficulty of navigating it may be more important than the geometry.","An impossible space can be contemplated as a metaphor for exploring without a familiar map.","Were you trying to escape, understand or simply explore the space?"),
 ];
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
@@ -159,6 +179,10 @@ export const MEANING_CATEGORIES=["All","Nature","People","Animals","Colours","Pl
 export type MeaningCategory=typeof MEANING_CATEGORIES[number];
 const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
  "Nature": [
+  "waterfall",
+  "tide",
+  "eclipse",
+  "canyon",
   "volcano",
   "beach",
   "flowers",
@@ -226,6 +250,11 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "silver"
  ],
  "Places & objects": [
+  "feather",
+  "shell",
+  "crystal",
+  "map",
+  "bridge-broken",
   "broken-mirror",
   "elevator",
   "train",
@@ -261,6 +290,14 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "clock"
  ],
  "Body & actions": [
+  "crossing",
+  "locked-out",
+  "hiding",
+  "crying",
+  "laughing",
+  "blindness",
+  "running",
+  "lost-object",
   "teeth-loss",
   "food",
   "music-performance",
@@ -286,6 +323,9 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "journey"
  ],
  "Dream experiences": [
+  "exam-unprepared",
+  "familiar-unfamiliar",
+  "impossible-space",
   "alien",
   "space",
   "time-travel",
