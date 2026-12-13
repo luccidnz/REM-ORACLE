@@ -126,7 +126,7 @@ export default function DreamDetailScreen() {
         )}
       </GlassCard>
 
-      <DreamMeaningsReading key={dream.id} content={dream.content}/>
+      <DreamMeaningsReading key={dream.id} content={dream.content} current={dream} records={dreams}/>
 
       <SectionLabel style={styles.section}>Oracle Summary</SectionLabel>
       <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{dream.analysis.summary}</Text></GlassCard>
