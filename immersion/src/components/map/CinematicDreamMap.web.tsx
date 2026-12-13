@@ -56,7 +56,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
  return null;
 }
 // Tester-only local evidence: no dream IDs, positions, narratives or network calls.
-function CameraContinuityProbe({control,fit,width,height,sequence,active}:{control:{current:MapCameraControl};fit:number;width:number;height:number;sequence:number;active:boolean}){
+function CameraContinuityProbe({control,fit,width,height,sequence,active}:{control:{current:MapCameraControl};fit:number;width:number;height:number;sequence:{current:number};active:boolean}){
  const last=useRef(0);
  const gl=useThree(state=>state.gl);
  useEffect(()=>()=>gl.domElement.removeAttribute('data-rem-oracle-camera'),[gl]);
@@ -65,7 +65,7 @@ function CameraContinuityProbe({control,fit,width,height,sequence,active}:{contr
   const now=performance.now();if(now-last.current<200)return;last.current=now;
   const c=control.current;
   const actual=Math.hypot(camera.position.x-c.target[0],camera.position.y-c.target[1],camera.position.z-c.target[2]);
-  gl.domElement.setAttribute('data-rem-oracle-camera',JSON.stringify({width,height,sequence,fit,distance:c.distance,ratio:c.distance/fit,actual}));
+  gl.domElement.setAttribute('data-rem-oracle-camera',JSON.stringify({width,height,sequence:sequence.current,fit,distance:c.distance,ratio:c.distance/fit,actual}));
  });
  return null;
 }
@@ -293,7 +293,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
-          {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={cameraCommand?.sequence??0} active={active}/>:null}
+          {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
           <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
