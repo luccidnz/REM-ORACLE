@@ -2,7 +2,7 @@
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
 export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number};
-const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
+const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|stressed|upset|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
 export function narrativeBeats(content:string):NarrativeBeat[]{
  const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(Boolean)??[];

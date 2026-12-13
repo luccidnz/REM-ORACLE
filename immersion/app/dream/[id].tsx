@@ -129,6 +129,7 @@ export default function DreamDetailScreen() {
       <DreamMeaningsReading key={dream.id} content={dream.content} current={dream} records={dreams}/>
 
       <SectionLabel style={styles.section}>Oracle Summary</SectionLabel>
+      <Text style={styles.date}>Saved keyword-based analysis for journal and map connections. The contextual reading above explores the story in more depth.</Text>
       <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{dream.analysis.summary}</Text></GlassCard>
 
       <SectionLabel style={styles.section}>Symbolic Reflection</SectionLabel>
@@ -143,7 +144,8 @@ export default function DreamDetailScreen() {
       <Text style={[styles.mood, { color: palette.glow }]}>{palette.label}</Text><Text style={styles.date}>Relative intensity of language cues, not a measurement of your actual emotional state.</Text>
       </>}
 
-      <SectionLabel style={styles.section}>Emotions</SectionLabel>
+      <SectionLabel style={styles.section}>Matched emotion words</SectionLabel>
+      <Text style={styles.date}>These are language associations, not necessarily feelings you reported.</Text>
       <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
       <SectionLabel style={styles.section}>Symbols</SectionLabel>

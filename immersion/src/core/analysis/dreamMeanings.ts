@@ -1,3 +1,4 @@
+import { contextualMotifUsage } from './dreamContext.js';
 import { dreamNarrative } from './dreamNarrative.js';
 // Original offline interpretive reference. These are possible symbolic readings,
 // not universal meanings, clinical findings, predictions or quotations from books.
@@ -168,6 +169,7 @@ export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
     const prefix=text.slice(Math.max(0,index-45),index);
+    if(contextualMotifUsage(entry.id,term,text,index))continue;
     // An adjective in a compound is not necessarily an object or action.
     if(entry.id==='crystal'&&term==='crystal'&&/^\s+clear\b/.test(text.slice(index+term.length)))continue;
     if(entry.id==='running'&&term==='i ran'&&/^\s+into\b/.test(text.slice(index+term.length)))continue;
