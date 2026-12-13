@@ -224,7 +224,7 @@ try{
     if(expected.minActual!==undefined&&p.actual<expected.minActual)return false;
     return p;
    }catch{return false;}
-  },{bounds,expected},{timeout:30000});
+  },{bounds,expected},{timeout:30000}).catch(async error=>{step('Camera evidence timeout '+JSON.stringify({bounds,expected,observed:await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(n=>({active:n.getAttribute('data-rem-oracle-active'),camera:n.getAttribute('data-rem-oracle-camera'),width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height})))}));throw error;});
   const value=await handle.jsonValue();await handle.dispose();return value;
  };
  // Immersion is transient app chrome, not a browser fullscreen permission.
@@ -237,6 +237,7 @@ try{
   const normal=await region('map-scene');
   let before=await cameraEvidence(normal);
   if(viewport.width===700){
+   step('Camera before zoom-out '+JSON.stringify(before));
    await label('Zoom out').click();
    const zoomed=await cameraEvidence(normal,{sequence:before.sequence+1,ratio:before.ratio/.78,minActual:before.actual*1.08});
    assert.ok(zoomed.distance>before.distance*1.1,'Real camera command changes requested zoom');
