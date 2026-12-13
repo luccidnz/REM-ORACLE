@@ -154,6 +154,8 @@ try{
  const motifEchoes=page.getByTestId('oracle-motif-echoes').filter({visible:true}).first();
  await motifEchoes.getByText(/Compared with 1 other saved dream/).waitFor();
  await motifEchoes.getByText('Water · 1 other dream',{exact:true}).waitFor();
+ await motifEchoes.getByText(/Feelings in this account: calm · peaceful/).waitFor();
+ await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().getByText('Reported feelings: peaceful',{exact:true}).waitFor();
  await capture('oracle-motif-echoes');
  await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().click();
  await waitText('Browser smoke ocean');
