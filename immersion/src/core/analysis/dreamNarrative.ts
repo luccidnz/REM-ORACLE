@@ -1,11 +1,11 @@
 // Read-only narrative cues. This is a conservative text parser, not a
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
-export type FeelingCue={feeling:string;phase:'dream'|'waking'|'unspecified';index:number};
+export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number};
 const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
 export function narrativeBeats(content:string):NarrativeBeat[]{
- const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|$)/g)?.map(s=>s.trim()).filter(Boolean)??[];
+ const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(Boolean)??[];
  if(!sentences.length)return [];
  const result:NarrativeBeat[]=[{kind:'opening',excerpt:clip(sentences[0]!)}];
  const pivot=sentences.findIndex((s,i)=>i>0&&/\b(?:suddenly|unexpectedly|at that moment|everything changed|turned into|transformed into|but then)\b/i.test(s)&&!/\b(?:not|never)\s+(?:suddenly|unexpectedly|turned into|transformed into)\b/i.test(s));
