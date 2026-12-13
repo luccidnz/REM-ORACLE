@@ -1,3 +1,4 @@
+import { dreamNarrative } from './dreamNarrative.js';
 // Original offline interpretive reference. These are possible symbolic readings,
 // not universal meanings, clinical findings, predictions or quotations from books.
 export interface MeaningEntry {
@@ -280,21 +281,7 @@ export function searchDreamMeanings(query:string,category:MeaningCategory='All')
 // Only first-person feeling statements qualify. Do not infer the dreamer's
 // emotion from an object, another person's expression or a keyword alone.
 export function reportedDreamFeelings(content:string):string[]{
- const text=normalise(content);
- const found:string[]=[];
- const emotion="calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed";
- const re=new RegExp("\\b(?:i felt|i was feeling|i woke feeling|i woke with|i became)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+emotion+")\\b","gi");
- for(const m of text.matchAll(re)){
-  const first=m[1];if(first&&!found.includes(first))found.push(first);
-  let rest=text.slice((m.index??0)+m[0].length);
-  for(let i=0;i<4;i++){
-   const next=new RegExp("^(?:,\\s*(?:and\\s+)?|\\s+and\\s+|\\s+but\\s+)(?:(?:very|quite|really|so)\\s+)?("+emotion+")\\b","i").exec(rest);
-   if(!next)break;
-   if(next[1]&&!found.includes(next[1]))found.push(next[1]);
-   rest=rest.slice(next[0].length);
-  }
- }
- return found.slice(0,8);
+ return dreamNarrative(content).distinct.slice(0,8);
 }
 export function interpretDreamMeanings(content:string){
  const matches=matchDreamMeanings(content);
@@ -354,6 +341,15 @@ export function interpretDreamMeanings(content:string){
  if(has('searching')&&has('key'))spiritualTogether.push('The search and key can be contemplated as images of inquiry and readiness, without assuming the dream holds a single hidden answer.');
  if(has('recurrence'))spiritualTogether.push('Repetition may make this a useful motif for ongoing reflection. It need not be treated as a prophecy, warning or message from an outside source.');
  if(!spiritualTogether.length&&matches.length>=2)spiritualTogether.push('One spiritual lens brings together '+matches.slice(0,3).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider these as metaphors for your inner experience, and notice which associations are meaningful in your own tradition or worldview.');
- const reportedFeelings=reportedDreamFeelings(content);
+ const narrative=dreamNarrative(content);
+ const reportedFeelings=narrative.distinct.slice(0,8);
+ // Complement the motif reading only when the account contains direct feeling evidence.
+ if(matches.length&&narrative.waking.length&&narrative.cues.some(c=>c.phase!=='waking')){
+  together.push('Your account includes feelings elsewhere in the dream report as well as on waking ('+narrative.waking.join(', ')+'). The contrast may help you decide which symbolic associations fit, without assuming that one feeling caused another.');
+  spiritualTogether.push('Consider the feelings on waking ('+narrative.waking.join(', ')+') alongside the other feelings you recorded. The difference or continuity may offer a personal contemplative focus beyond the images alone.');
+ }else if(matches.length&&reportedFeelings.length>1){
+  together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. The same image may carry different associations depending on those feelings.');
+  spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the imagery. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
+ }
  return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0};
 }
