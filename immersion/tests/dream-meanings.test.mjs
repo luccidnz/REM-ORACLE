@@ -62,15 +62,15 @@ test('spiritual whole-dream synthesis differs from symbolic and stays hypothetic
 });
 
 test('every entry belongs to exactly one browse collection and category search stays scoped',()=>{
- assert.equal(DREAM_MEANINGS.length,110);
+ assert.equal(DREAM_MEANINGS.length,130);
  const groups=MEANING_CATEGORIES.filter(c=>c!=='All');
  const entries=groups.flatMap(c=>searchDreamMeanings('',c));
- assert.equal(entries.length,110);
- assert.equal(new Set(entries.map(e=>e.id)).size,110);
+ assert.equal(entries.length,130);
+ assert.equal(new Set(entries.map(e=>e.id)).size,130);
  for(const c of groups)assert.ok(searchDreamMeanings('',c).every(e=>meaningCategory(e.id)===c));
  assert.equal(searchDreamMeanings('azure','Colours')[0].id,'blue');
  assert.deepEqual(searchDreamMeanings('azure','Animals'),[]);
- assert.equal(searchDreamMeanings('','All').length,110);
+ assert.equal(searchDreamMeanings('','All').length,130);
 });
 test('specific threshold and ancestral combinations have distinct whole-reading lenses',()=>{
  const door=interpretDreamMeanings('I held a key beside a locked door.');
@@ -100,7 +100,7 @@ test('negative and ambiguous wording does not invent motifs',()=>{
  assert.ok(!ids('A stranger followed me.').includes('guide'));
 });
 
-test('expanded dictionary covers every new entry in exactly one collection',()=>{
+test('first expansion covers every new entry in exactly one collection',()=>{
  for(const id of ['butterfly','wolf','dragon','whale','rainbow','snow','desert','garden','oasis','candle','tower','island','mask','letter','empty','rescue','searching','jumping','return','childhood']){
   const e=DREAM_MEANINGS.find(e=>e.id===id);
   assert.ok(e,id);
@@ -137,4 +137,13 @@ test('reported feelings use explicit first-person wording and preserve mixed emo
  assert.deepEqual(reportedDreamFeelings('I felt no fear. I was not feeling sad.'),[]);
  assert.deepEqual(reportedDreamFeelings('I felt confused. Later I felt calm.'),['confused','calm']);
  assert.deepEqual(interpretDreamMeanings('I felt happy beside a tree.').reportedFeelings,['happy']);
+});
+
+test('specific variations have their own searchable entries without confusing broad motifs',()=>{
+ assert.equal(searchDreamMeanings('teeth falling out')[0].id,'teeth-loss');
+ assert.equal(searchDreamMeanings('broken mirror')[0].id,'broken-mirror');
+ assert.equal(searchDreamMeanings('doppelgänger')[0].id,'double');
+ assert.ok(matchDreamMeanings('My teeth fell out.').some(m=>m.entry.id==='teeth-loss'));
+ assert.ok(!matchDreamMeanings('I heard a bell ring.').some(m=>m.entry.id==='ring'));
+ for(const id of ['teeth-loss','broken-mirror','elevator','train','station','window-broken','volcano','beach','turtle','crow','bee','flowers','ring','clock-broken','food','music-performance','alien','space','time-travel','double'])assert.ok(meaningCategory(id),id);
 });
