@@ -164,3 +164,14 @@ test('150-entry expansion includes specific contextual variations in both lenses
   assert.ok(r.spiritualTogether.some(p=>p.includes(spiritual)),scene);
  }
 });
+
+test('targeted matching is identical to a filtered full reading and compound phrases stay distinct',()=>{
+ const text='I saw crystal clear water beside a tree. I ran into a friend. Later I found a crystal.';
+ const ids=new Set(['water','clear-water','crystal','running']);
+ assert.deepEqual(matchDreamMeanings(text,ids),matchDreamMeanings(text).filter(m=>ids.has(m.entry.id)));
+ assert.ok(!matchDreamMeanings('I saw crystal clear water.').some(m=>m.entry.id==='crystal'));
+ assert.ok(matchDreamMeanings('I held a crystal.').some(m=>m.entry.id==='crystal'));
+ assert.ok(!matchDreamMeanings('I ran into a friend.').some(m=>m.entry.id==='running'));
+ assert.ok(matchDreamMeanings('I ran across a field.').some(m=>m.entry.id==='running'));
+ assert.deepEqual(matchDreamMeanings(text,new Set()),[]);
+});
