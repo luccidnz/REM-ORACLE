@@ -161,7 +161,8 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
 export interface MatchedMeaning{entry:MeaningEntry;evidence:string[];index:number}
-export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):MatchedMeaning[]{
+export type ContextualMotifNote={id:string;title:string;wording:string;kind:'place-name'|'comparison'};
+export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>,onContext?:(note:ContextualMotifNote)=>void):MatchedMeaning[]{
  const text=normalise(content);
  return DREAM_MEANINGS.flatMap(entry=>{
   if(onlyIds&&!onlyIds.has(entry.id))return [];
@@ -169,7 +170,8 @@ export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
     const prefix=text.slice(Math.max(0,index-45),index);
-    if(contextualMotifUsage(entry.id,term,text,index))continue;
+    const usage=contextualMotifUsage(entry.id,term,text,index);
+    if(usage){onContext?.({id:entry.id,title:entry.title,wording:term,kind:usage});continue;}
     // An adjective in a compound is not necessarily an object or action.
     if(entry.id==='crystal'&&term==='crystal'&&/^\s+clear\b/.test(text.slice(index+term.length)))continue;
     if(entry.id==='running'&&term==='i ran'&&/^\s+into\b/.test(text.slice(index+term.length)))continue;
@@ -370,7 +372,8 @@ export function reportedDreamFeelings(content:string):string[]{
  return dreamNarrative(content).distinct.slice(0,8);
 }
 export function interpretDreamMeanings(content:string){
- const matches=matchDreamMeanings(content);
+ const contextNotes:ContextualMotifNote[]=[];
+ const matches=matchDreamMeanings(content,undefined,note=>{if(contextNotes.length<12&&!contextNotes.some(n=>n.id===note.id&&n.wording===note.wording&&n.kind===note.kind))contextNotes.push(note);});
  const has=(id:string)=>matches.some(x=>x.entry.id===id);
  const together:string[]=[];
  const at=(id:string)=>matches.find(x=>x.entry.id===id)?.index??Infinity;
@@ -451,5 +454,5 @@ export function interpretDreamMeanings(content:string){
   together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. The same image may carry different associations depending on those feelings.');
   spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the imagery. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
  }
- return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0};
+ return {matches,together,spiritualTogether,reportedFeelings,contextNotes,limited:matches.length===0};
 }

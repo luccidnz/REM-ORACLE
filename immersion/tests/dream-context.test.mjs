@@ -8,11 +8,14 @@ test('relational account preserves ordered actions and grounded interpretations'
  assert.deepEqual(r.events.map(e=>e.id),['departure','arrival','concealment','search','communication','unanswered','decision','disclosure','handover']);
  assert.ok(r.summary.includes('arrival at a home; concealing someone; others searching'));
  assert.ok(r.summary.includes('considering what to say; a disclosure; a handover'));
- assert.deepEqual(r.readings.map(x=>x.id),['care','communication','integrity','belonging']);
+ assert.deepEqual(r.readings.map(x=>x.id),['care','communication','integrity','belonging','resolution']);
  for(const e of r.events)assert.ok(fixture.includes(e.excerpt));
  for(const p of r.readings){assert.notEqual(p.symbolic,p.spiritual);assert.ok(p.evidence.length>=2);}
  assert.deepEqual(r.apparentFeelings.map(x=>x.feeling),['worried']);
  assert.deepEqual(interpretDreamMeanings(fixture).reportedFeelings,[]);
+ const notes=interpretDreamMeanings(fixture).contextNotes;
+ assert.ok(notes.some(n=>n.id==='green'&&n.kind==='place-name'));
+ assert.ok(notes.some(n=>n.id==='cat'&&n.kind==='comparison'));
 });
 test('named places and movement similes are not literal dictionary objects',()=>{
  const ids=s=>matchDreamMeanings(s).map(m=>m.entry.id);

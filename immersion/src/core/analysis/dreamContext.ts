@@ -3,6 +3,7 @@
 const colourIds=new Set(['blue','red','green','white','black','purple','yellow','gold','orange','silver','pink','grey','brown']);
 const animalIds=new Set(['dog','cat','bird','snake','horse','wolf','dragon','whale','butterfly','spider','insect','turtle','crow','bee','fish']);
 export function contextualMotifUsage(id:string,term:string,text:string,index:number):'place-name'|'comparison'|null{
+ if(!term)return null;
  const prefix=text.slice(Math.max(0,index-100),index);
  if(colourIds.has(id)&&/\b(?:place|home|house|building|shelter|centre|center|town|school|room)(?:\s+(?:that|which)\s+(?:is|was))?\s+(?:called|named)\s+(?:the\s+)?$/i.test(prefix))return 'place-name';
  if(animalIds.has(id)&&/\b(?:ran|running|walked|walking|moved|moving|crawled|crawling|swam|swimming|flew|flying|jumped|jumping|crept|creeping|behaved|acting)\b[^.!?\n]{0,38}\blike\s+(?:a|an)\s+(?:\w+\s+)?$/i.test(prefix))return 'comparison';
@@ -45,5 +46,5 @@ export function relationalNarrative(content:string){
  if(family)add('belonging',['departure','arrival'],'Leaving one place and arriving at a home in an account involving family may invite reflection on belonging, familiarity and where people turn. Whether the arrival felt safe, welcome or complicated is a question for the dreamer.','Movement between places may symbolise belonging and changing boundaries. Consider the meaning of home in your own experience rather than treating this movement as a message about the people involved.','What did the home represent to you, and how did the arrival change the scene?');
  add('resolution',['disclosure','handover'],'The disclosure and handover or departure introduce an outward change in the situation. Consider whether the resolution felt complete, conflicted or left something unsaid.','The closing actions may be contemplated as a metaphor for releasing responsibility or recognising its limits, rather than an instruction to let go of a particular person.','Did the ending feel resolved, or did something remain unsaid?');
  const summary=events.length>=3&&readings.length?'The account describes '+events.map(e=>e.summary).join('; ')+'.':null;
- return {events,apparentFeelings,readings:readings.slice(0,4),summary};
+ return {events,apparentFeelings,readings:readings.slice(0,5),summary};
 }

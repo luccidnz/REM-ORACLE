@@ -855,6 +855,25 @@ try{
   assert.equal(await page.evaluate(phrase=>[...Object.values(localStorage),...Object.values(sessionStorage)].some(v=>typeof v==='string'&&v.includes(phrase)),sealedPhrase),false,'Do not persist the entered passphrase in web storage');
   await capture('fresh-profile-encrypted-recovery');
   step('Fresh isolated browser profile recovered all 12 fictional dream identities from encrypted file');
+  await label('Back').click();await text('Map').click();
+  await create('Fictional relational narrative',"A young relative left a place called the Green and arrived at a familiar home. They ran like a kitten. We hid them while others searched nearby. Another relative appeared worried and kept looking at a phone. I tried to get them to respond, but they ignored me. When a visitor arrived to collect the child, I considered saying we had not seen them, but we told the truth. The child left with the visitor. I woke.");
+  const contextual=page.getByTestId('oracle-contextual-reading').filter({visible:true}).first();
+  await contextual.getByText('THE STORY AND ITS MEANING',{exact:true}).waitFor();
+  await contextual.getByText(/arrival at a home; concealing someone; others searching/).waitFor();
+  await contextual.getByText(/The concealment and search place care, privacy and responsibility in tension/).waitFor();
+  await contextual.getByText(/Considering what to say and then describing a disclosure/).waitFor();
+  await contextual.getByText(/The disclosure and handover or departure/).waitFor();
+  await label('Explore narrative evidence').click();
+  await page.getByTestId('oracle-context-evidence').getByText('We hid them',{exact:true}).waitFor();
+  await page.getByTestId('oracle-context-evidence').getByText('we told the truth',{exact:true}).waitFor();
+  await page.getByText('APPARENT FEELINGS OF OTHER FIGURES',{exact:true}).waitFor();
+  assert.equal(await page.getByText('FEELINGS YOU DESCRIBED',{exact:true}).filter({visible:true}).count(),0);
+  await page.getByText(/appears in naming a place/).waitFor();
+  await page.getByText(/appears in a movement comparison/).waitFor();
+  await text('Spiritual lens').click();
+  await contextual.getByText(/These actions may be contemplated as a tension between compassion/).waitFor();
+  await capture('contextual-relational-reading');
+  step('Relational narrative preserves evidence, separates feelings and distinguishes nonliteral imagery');
  }finally{await recoveryContext.close();page=firstPage;}
  assert.deepEqual(errors,[],'uncaught browser exceptions');
  step('All smoke checks passed');
