@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchDreamMeanings} from '../.core-build/src/core/analysis/dreamMeanings.js';
+import {archetypalReadings,recordedMotifEchoes} from '../.core-build/src/core/analysis/dreamPatterns.js';
+const roles=s=>archetypalReadings(matchDreamMeanings(s));
+const record=(id,content,day='2026-01-01')=>({id,title:'Fictional '+id,content,createdAt:day+'T12:00:00Z',dreamDate:day});
+test('archetypal lenses require combinations, not isolated figures or colours',()=>{
+ assert.deepEqual(roles('A dragon appeared.'),[]);
+ assert.deepEqual(roles('A blue lake.'),[]);
+ const r=roles('A wizard guided me through a forest and towards a cliff.');
+ assert.ok(r.some(x=>x.id==='guide'));
+ assert.ok(r.some(x=>x.id==='threshold'));
+ for(const x of r){assert.ok(x.evidence.length>=2);assert.notEqual(x.symbolic,x.spiritual);assert.ok(x.question.endsWith('?'));}
+});
+test('all eight archetypes are reachable with specific fictional evidence',()=>{
+ for(const [scene,id] of [
+ ['A person guided me along the road.','guide'],
+ ['I crossed a bridge.','threshold'],
+ ['I realised I was dreaming and saw a mirror.','witness'],
+ ['I saw a shadow figure in a mirror.','shadow'],
+ ['My grandmother offered me a gift.','lineage'],
+ ['A butterfly appeared beside a tree.','renewal'],
+ ['A dog rescued me.','guardian'],
+ ['I got lost in a maze.','seeker']
+ ])assert.ok(roles(scene).some(r=>r.id===id),id);
+ assert.ok(!roles('A wizard appeared. Nobody guided me through the forest.').some(r=>r.id==='guide'));
+});
+test('motif comparison counts distinct other records, not repetitions or self',()=>{
+ const current=record('current','A bridge over a river, blue water and a bridge.');
+ const a=record('a','A bridge over a lake and another bridge.');
+ const b=record('b','There was no water. A tree stood there.');
+ const c=record('c','A blue bird by the river.');
+ const r=recordedMotifEchoes(current,[current,a,a,b,c]);
+ assert.equal(r.checked,3);assert.equal(r.available,3);
+ const water=r.motifs.find(x=>x.id==='water');
+ assert.deepEqual(water.records.map(x=>x.id),['a','c']);
+ assert.equal(r.motifs.find(x=>x.id==='bridge').records.length,1);
+ assert.ok(!r.motifs.some(m=>m.records.some(d=>d.id==='current')));
+ assert.ok(!JSON.stringify(r).includes('A bridge over a lake'));
+});
+test('motif comparison is bounded and deterministic and excludes general dream-state wording',()=>{
+ const current=record('current','A lucid dream about a tree.');
+ const others=Array.from({length:65},(_,i)=>record('r'+String(i).padStart(2,'0'),'A lucid dream about a tree.'));
+ const r=recordedMotifEchoes(current,others);
+ assert.equal(r.checked,60);assert.equal(r.available,65);
+ assert.equal(r.motifs.find(m=>m.id==='tree').records.length,60);
+ assert.ok(!r.motifs.some(m=>m.id==='lucidity'));
+ assert.deepEqual(recordedMotifEchoes(current,others.slice().reverse()),r);
+});
+test('unmatched and distinct imagery produces no overlap rather than invented links',()=>{
+ const current=record('current','A tree.');
+ assert.deepEqual(recordedMotifEchoes(current,[record('a','A phone.')]).motifs,[]);
+ assert.deepEqual(recordedMotifEchoes(record('current','Something happened.'),[]).motifs,[]);
+});
+
+test('echoes preserve different reported feelings rather than assigning a common emotion to shared imagery',()=>{
+ const current=record('current','A river. I felt worried.');
+ const other=record('other','A river. I felt calm. I woke feeling relieved.');
+ const r=recordedMotifEchoes(current,[other]);
+ assert.deepEqual(r.currentFeelings,['worried']);
+ const echo=r.motifs.find(m=>m.id==='water').records[0];
+ assert.deepEqual(echo.feelings,['calm','relieved']);
+ assert.deepEqual(echo.waking,['relieved']);
+ assert.equal(echo.dreamDate,other.dreamDate);
+});

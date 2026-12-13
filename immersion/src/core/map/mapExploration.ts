@@ -27,6 +27,15 @@ export function zoomDistance(distance:number,kind:'in'|'out',max=28){
  return Math.max(2.4,Math.min(upper,value*(kind==='in'?.78:1/.78)));
 }
 
+// Keep a deliberate zoom relative to the fitted scene when only the viewport
+// changes. At default zoom this remains exactly the new safe fit distance.
+export function resizeCameraDistance(distance:number,previousFit:number,nextFit:number,max:number){
+ const fit=Number.isFinite(nextFit)&&nextFit>0?nextFit:12;
+ const upper=Math.max(2.4,fit,Number.isFinite(max)?max:48);
+ const ratio=Number.isFinite(distance)&&distance>0&&Number.isFinite(previousFit)&&previousFit>0?distance/previousFit:1;
+ return Math.max(2.4,Math.min(upper,fit*ratio));
+}
+
 // Narrow portrait viewports need extra distance to frame the full signature.
 export function focusDistanceForViewport(width:number,height:number,base=3.4){
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?width/height:1;
@@ -47,7 +56,11 @@ export function fitDreamBounds(dreams:readonly {position:Position}[],width:numbe
  const safePadding=Number.isFinite(padding)?Math.max(.2,padding):1.35;
  const radius=valid.reduce((r,d)=>Math.max(r,Math.hypot(d.position.x-target[0],d.position.y-target[1],d.position.z-target[2])),0)+safePadding;
  const aspect=Number.isFinite(width)&&Number.isFinite(height)&&width>0&&height>0?Math.max(.15,width/height):1,vertical=54*Math.PI/360,horizontal=Math.atan(Math.tan(vertical)*aspect);
- return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*1.12)};
+ // Wider, short canvases already have substantial horizontal clearance.
+ // Retain the complete conservative bounding sphere, but reduce the extra
+ // framing margin from 12% to 6% on landscape. Never scale scene axes.
+ const margin=aspect>=1.4?1.06:1.12;
+ return {target,distance:Math.max(4,radius/Math.sin(Math.min(vertical,horizontal))*margin)};
 }
 // A recenter should frame the rendered sculpture as well as its stored centre.
 // Allow space for tilt, selection scale, slow drift and small presence effects.

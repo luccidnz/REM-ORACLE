@@ -54,6 +54,7 @@ export default function JournalScreen() {
 
       {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
 
+      <Pressable accessibilityRole="button" onPress={()=>router.push('/dream-meanings')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#211B35'}}><WebSafeIcon name="sparkles-outline" size={18} color={colours.violetBright}/><Text style={{...typography.bodyStrong,color:colours.violetBright,flex:1}}>Dream Dictionary · explore meanings</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable>
       <View style={styles.searchShell}>
         <WebSafeIcon name="search-outline" size={20} color={colours.textFaint} />
         <TextInput

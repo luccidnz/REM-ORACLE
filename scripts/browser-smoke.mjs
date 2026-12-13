@@ -81,13 +81,98 @@ try{
  step('Draft survives reload and recovery is cleared on save');
  /* original first entry is now created through recovery */
  // await create('Browser smoke ocean','I walked beside the ocean and crossed a bridge over deep water. I felt peaceful as I watched the waves.');
+ await page.getByTestId('dream-meanings-reading').filter({visible:true}).first().waitFor();
+ const meanings=page.getByTestId('dream-meanings-reading').filter({visible:true}).first();
+ await meanings.getByText('FEELINGS YOU DESCRIBED',{exact:true}).waitFor();
+ await meanings.getByText('peaceful',{exact:true}).waitFor();
+ await meanings.getByText("The dream's narrative",{exact:true}).click();
+ const narrative=meanings.getByTestId('dream-narrative');
+ await narrative.getByText('OPENING WORDS',{exact:true}).waitFor();
+ await narrative.getByText('CLOSING WORDS',{exact:true}).waitFor();
+ await meanings.getByText("The dream's narrative",{exact:true}).click();
+ await meanings.getByText(/These words come from your account, not an emotion score/).waitFor();
+ await meanings.getByText('THE DREAM AS A WHOLE',{exact:true}).waitFor();
+ await meanings.getByText(/The bridge and water can form an image/).waitFor();
+ await meanings.getByText('Spiritual lens',{exact:true}).click();
+ await meanings.getByText(/In a spiritual reading, water may be a metaphor/).waitFor();
+ await meanings.getByText(/The bridge and water may form an archetypal passage/).waitFor();
+ await capture('dream-meanings-spiritual');
+ await meanings.getByText('Symbolic lens',{exact:true}).click();
+ await meanings.getByText(/Water can represent the emotional life/).waitFor();
+ await label('Explore deeper themes').click();
+ const deeper=meanings.getByTestId('oracle-deeper-themes');
+ await deeper.getByText('Passage and changing direction',{exact:true}).waitFor();
+ await deeper.getByText(/A boundary and an action or changing condition/).waitFor();
+ await meanings.getByText('Spiritual lens',{exact:true}).click();
+ await deeper.getByText(/The passage may be contemplated/).waitFor();
+ await meanings.getByText('Symbolic lens',{exact:true}).click();
+ await label('Explore deeper themes').click();
+ step('Deeper themes link distinct motifs and switch interpretation lens');
+ await label('Explore personal symbolism').click();
+ const personal=meanings.getByTestId('oracle-personal-symbolism');
+ await personal.getByText(/Notes are temporary for this reading/).waitFor();
+ await label('Personal symbol Water').click();
+ await label('Your association').fill('Fictional family holiday');
+ assert.equal(await label('Your association').inputValue(),'Fictional family holiday');
+ const waterReflection=personal.getByTestId('personal-association-water');
+ await waterReflection.waitFor({state:'visible'});
+ assert.equal(await waterReflection.textContent(),'Fictional family holiday');
+ await label('Personal symbol Bridge').click();
+ assert.equal(await label('Your association').inputValue(),'');
+ await label('Your association').fill('Fictional journey');
+ await label('Personal symbol Water').click();
+ assert.equal(await label('Your association').inputValue(),'Fictional family holiday');
+ await personal.getByText('Clear personal reflections',{exact:true}).click();
+ assert.equal(await label('Your association').inputValue(),'');
+ await waterReflection.waitFor({state:'detached'});
+ await label('Your association').fill('Temporary navigation check');
+ await waterReflection.waitFor({state:'visible'});
+ assert.equal(await waterReflection.textContent(),'Temporary navigation check');
+ await label('Explore personal symbolism').click();
+ step('Personal symbolism is motif-scoped, editable and clearable');
+ await label('Explore archetypal patterns').click();
+ const archetypes=meanings.getByTestId('oracle-archetypes');
+ await archetypes.getByText('The Threshold',{exact:true}).waitFor();
+ await archetypes.getByText(/A boundary alongside an action/).waitFor();
+ await meanings.getByText('Spiritual lens',{exact:true}).click();
+ await archetypes.getByText(/A threshold can serve as a metaphor/).waitFor();
+ await capture('oracle-archetypes');
+ await meanings.getByText('Symbolic lens',{exact:true}).click();
+ await label('Explore archetypal patterns').click();
+ step('Archetypal reading displays matched evidence and switches lenses');
+ await meanings.getByText('Browse dream dictionary →',{exact:true}).click();
+ await waitText('Dream Dictionary');
+ await label('Search dream dictionary').fill('azure');
+ await waitText('Blue');
+ await label('Collection: Animals').click();
+ await waitText('No matching entry yet. Try a shorter word or another image.');
+ await text('Search all collections').click();
+ await waitText('Blue');
+ await label('Collection: Colours').click();
+ await waitText('Blue');
+ await label('Collection: All').click();
+ step('Codex collections combine with search and recover from empty results');
+ await text('Spiritual lens').click();
+ await text('Blue is sometimes used as a metaphor for contemplation or spacious awareness.').waitFor();
+ await label('Search dream dictionary').fill('zzzznotamatch');
+ await waitText('No matching entry yet. Try a shorter word or another image.');
+ await label('Back from dream dictionary').click();
+ await waitText('Browser smoke ocean');
+ await label('Explore personal symbolism').click();
+ await label('Personal symbol Water').click();
+ assert.equal(await label('Your association').inputValue(),'','Personal reflections clear on leaving reading');
+ assert.equal(await meanings.getByTestId('personal-association-water').count(),0);
+ await label('Explore personal symbolism').click();
+ step('Personal reflections do not survive navigation away from the reading');
  await capture('reading');
+ step('Dream Meanings whole-dream reading, both lenses, dictionary search and safe return');
  await text('How the oracle found these symbols').click();
  await text('These are word matches from your entry, not fixed meanings or proof of an interpretation.').waitFor();
  await label('Explore symbol Water').click();
  await waitText('Dream Journal');
  await page.waitForFunction(()=>document.querySelector('input[aria-label="Search the dream journal"]')?.value==='symbolid:water');
  await waitText('Browser smoke ocean');
+ await text('Dream Dictionary · explore meanings').click();await waitText('Dream Dictionary');await label('Back from dream dictionary').click();await waitText('Dream Journal');
  await text('Browser smoke ocean').click();
  await label('Locate dream on map').click();
  await waitText('Dream Map');
@@ -102,6 +187,18 @@ try{
  await label('Go back').click();
  await waitText('Dream Map');
  await create('Browser smoke river','I crossed a bridge over deep water, walked along the river and saw the ocean again. I felt calm and peaceful.');
+ await label('Explore motifs across dreams').click();
+ const motifEchoes=page.getByTestId('oracle-motif-echoes').filter({visible:true}).first();
+ await motifEchoes.getByText(/Compared with 1 other saved dream/).waitFor();
+ await motifEchoes.getByText('Water · 1 other dream',{exact:true}).waitFor();
+ await motifEchoes.getByText(/Feelings in this account: calm · peaceful/).waitFor();
+ await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().getByText('Reported feelings: peaceful',{exact:true}).waitFor();
+ await capture('oracle-motif-echoes');
+ await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().click();
+ await waitText('Browser smoke ocean');
+ await label('Go back').click();await waitText('Browser smoke river');
+ await label('Locate dream on map').waitFor();
+ step('Distinct saved-dream motif echo and direct detail navigation');
  await label('Locate dream on map').click();
  await waitText('Dream Map');
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
@@ -143,7 +240,93 @@ try{
  await label('Orbit left').click();
  await label('Orbit right').click();
  await capture('quiet-map');
- await text('Show map controls').click();
+ // Quiet view must use the entire canvas width after rotation, not retain
+ // a mostly empty side panel. Check each actual control, not just its parent.
+ for(const viewport of [{width:840,height:412},{width:736,height:300},{width:700,height:260},{width:480,height:260}]){
+  await page.setViewportSize(viewport);
+  const heading=page.getByTestId('quiet-map-heading').filter({visible:true}).first();
+  await heading.waitFor();
+  await heading.locator('[data-testid="camera-rail"]').waitFor();
+  const layout=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
+   const root=row.parentElement;
+   const bounds=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};};
+   const snapshot=()=>({scene:bounds(root.querySelector('[data-testid="map-scene"]')),header:bounds(root.querySelector('[data-testid="map-header"]')),row:bounds(row),rail:!!row.querySelector('[data-testid="landscape-control-panel"]'),buttons:[...root.querySelectorAll('[data-testid="camera-rail"] [role="button"]')].map(bounds)});
+   let old='',stable=0,result=snapshot();
+   for(let i=0;i<60;i++){await new Promise(resolve=>requestAnimationFrame(resolve));result=snapshot();const next=JSON.stringify(result);stable=next===old?stable+1:0;old=next;if(stable>=4)break;}
+   return result;
+  });
+  step('Quiet landscape '+viewport.width+'x'+viewport.height+' '+JSON.stringify(layout));
+  assert.equal(layout.rail,false,'Quiet view must not reserve a side rail');
+  assert.ok(layout.scene.width>=layout.row.width-1&&layout.scene.width>=viewport.width-4,'Quiet landscape must use full width');
+  assert.ok(layout.scene.height>=110&&layout.scene.height>=viewport.height*.42,'Quiet scene must retain usable height');
+  assert.ok(layout.header.y+layout.header.height<=layout.scene.y+1,'Quiet controls overlap canvas');
+  assert.equal(layout.buttons.length,5);
+  for(const b of layout.buttons){assert.ok(b.width>=43&&b.height>=43,'44px touch targets retained');assert.ok(b.x>=layout.header.x-1&&b.x+b.width<=layout.header.x+layout.header.width+1&&b.y>=layout.header.y-1&&b.y+b.height<=layout.header.y+layout.header.height+1,'Camera button clipped outside quiet header');}
+  for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right'])await label(name).click({trial:true});
+  await capture('quiet-landscape-'+viewport.width+'x'+viewport.height);
+ }
+ await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('map-scene-row').filter({visible:true}).first().waitFor();
+ await page.getByTestId('quiet-map-heading').filter({visible:true}).first().locator('[data-testid="camera-rail"]').waitFor({state:'detached'});
+ await label('Orbit right').click({trial:true});
+ step('Quiet landscape full-width canvas and all five reachable camera controls verified through rotation');
+ // Read current frame evidence from the foreground renderer, never a retained canvas.
+ const cameraEvidence=async(bounds,expected={})=>{
+  const handle=await page.waitForFunction(({bounds,expected})=>{
+   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+   if(nodes.length!==1)return false;
+   try{
+    const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-camera')||'null');
+    if(!p||Math.abs(p.width-bounds.width)>1||Math.abs(p.height-bounds.height)>1||!Number.isFinite(p.actual)||p.actual<=0)return false;
+    if(expected.sequence!==undefined&&p.sequence<expected.sequence)return false;
+    if(expected.ratio!==undefined&&Math.abs(p.ratio-expected.ratio)>.015)return false;
+    if(expected.minActual!==undefined&&p.actual<expected.minActual)return false;
+    if(expected.settled&&Math.abs(p.actual-p.distance)>Math.max(.025,p.distance*.025))return false;
+    return p;
+   }catch{return false;}
+  },{bounds,expected},{timeout:30000}).catch(async error=>{step('Camera evidence timeout '+JSON.stringify({bounds,expected,observed:await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(n=>({active:n.getAttribute('data-rem-oracle-active'),camera:n.getAttribute('data-rem-oracle-camera'),width:n.getBoundingClientRect().width,height:n.getBoundingClientRect().height})))}));throw error;});
+  const value=await handle.jsonValue();await handle.dispose();return value;
+ };
+ // Immersion is transient app chrome, not a browser fullscreen permission.
+ // Test actual reclaimed height, navigation disappearance and safe exit.
+ for(const viewport of [{width:700,height:260},{width:480,height:260},{width:320,height:640},{width:412,height:840}]){
+  await page.setViewportSize(viewport);
+  const heading=page.getByTestId('quiet-map-heading').filter({visible:true}).first();
+  await heading.locator('[data-testid="camera-rail"]').waitFor({state:viewport.width>viewport.height?'visible':'detached'});
+  await text('Journal').waitFor();
+  const normal=await region('map-scene');
+  let before=await cameraEvidence(normal,{settled:true});
+  if(viewport.width===700){
+   step('Camera before zoom-out '+JSON.stringify(before));
+   await label('Zoom out').click();
+   const zoomed=await cameraEvidence(normal,{sequence:before.sequence+1,ratio:before.ratio/.78,minActual:before.actual*1.08,settled:true});
+   assert.ok(zoomed.distance>before.distance*1.1,'Real camera command changes requested zoom');
+   step('Camera zoom-out observed '+JSON.stringify({before,zoomed}));
+   before=zoomed;
+  }
+  await label('Enter immersive universe').click();
+  await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor();
+  await text('Journal').waitFor({state:'hidden'});
+  await page.waitForFunction(h=>[...document.querySelectorAll('[data-testid="immersive-universe"] [data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().height>=h+48),normal.height);
+  const immersive=await region('map-scene');
+  const after=await cameraEvidence(immersive,{ratio:before.ratio,settled:true});
+  assert.ok(Math.abs(after.ratio-before.ratio)<.015,'Immersive resize preserves the selected zoom ratio');
+  step('Camera continuity across immersion '+JSON.stringify({before,after}));
+  step('Immersive viewport '+viewport.width+'x'+viewport.height+' quiet height '+normal.height+' -> '+immersive.height);
+  assert.ok(immersive.width>=viewport.width-4,'Immersive universe keeps full canvas width');
+  assert.ok(immersive.height>=normal.height+48,'Immersive mode must actually reclaim navigation space');
+  assert.ok(immersive.height>=viewport.height-4,'Floating HUD must not consume canvas layout height');
+  const hud=await region('map-header');assert.ok(hud.y>=immersive.y-1&&hud.y+hud.height<=immersive.y+immersive.height+1,'HUD stays within canvas');
+  if(viewport.width<viewport.height){const bottom=await region('immersive-camera-overlay');assert.ok(bottom.y>=immersive.y&&bottom.y+bottom.height<=immersive.y+immersive.height+1,'Portrait HUD stays within canvas');}
+  for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right','Exit immersive universe'])await label(name).click({trial:true});
+  await capture('immersive-'+viewport.width+'x'+viewport.height);
+  if(viewport.width===700)await page.keyboard.press('Escape');
+  else if(viewport.width===412)await text('Show map controls').click();
+  else await label('Exit immersive universe').click();
+  await text('Journal').waitFor();
+  await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor({state:'hidden'});
+ }
+ step('Immersive universe reclaims app navigation height and restores tabs by Escape, exit toggle and Show map controls');
  await text('Follow echo →').click();
  await label('Return to previous dream').click();
  await waitText('Browser smoke river');
@@ -313,6 +496,22 @@ try{
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ // Unselected landscape overview must not reserve a permanent side rail.
+ for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
+  await page.setViewportSize(viewport);
+  await page.getByTestId('landscape-inline-controls').filter({visible:true}).first().waitFor();
+  await page.waitForFunction(w=>[...document.querySelectorAll('[data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().width>=w-4),viewport.width);
+  const s=await region('map-scene'),h=await region('map-header'),dock=await region('landscape-inline-controls');
+  assert.ok(s.width>=viewport.width-4,'Unselected landscape uses full width');
+  assert.ok(s.height>=100&&s.height>=viewport.height*.38,'Normal landscape retains usable height');
+  assert.ok(h.y+h.height<=s.y+1&&s.y+s.height<=dock.y+1,'Inline controls do not overlap canvas');
+  for(const name of ['Zoom in','Zoom out','Recentre map','Universe Studio'])await label(name).click({trial:true});
+  for(const name of ['Dream Atlas','Rediscover','Quiet view'])await text(name).click({trial:true});
+  step('Full-width normal overview '+viewport.width+'x'+viewport.height+' '+JSON.stringify({scene:s,header:h,dock}));
+  await capture('canvas-first-normal-'+viewport.width);
+ }
+ await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await page.waitForTimeout(6500);
  await label('Controls').click();await text('Map diagnostics').click();
  const sample=page.getByText(/Last frame sample:/).filter({visible:true}).first();

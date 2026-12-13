@@ -19,7 +19,7 @@ import { StarField } from './StarField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,overviewSculpturePadding,zoomDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { fitDreamBounds,overviewSculpturePadding,zoomDistance,resizeCameraDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -52,6 +52,20 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)]}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
+ });
+ return null;
+}
+// Tester-only local evidence: no dream IDs, positions, narratives or network calls.
+function CameraContinuityProbe({control,fit,width,height,sequence,active}:{control:{current:MapCameraControl};fit:number;width:number;height:number;sequence:{current:number};active:boolean}){
+ const last=useRef(0);
+ const gl=useThree(state=>state.gl);
+ useEffect(()=>()=>gl.domElement.removeAttribute('data-rem-oracle-camera'),[gl]);
+ useFrame(({gl,camera})=>{
+  if(!active)return;
+  const now=performance.now();if(now-last.current<200)return;last.current=now;
+  const c=control.current;
+  const actual=Math.hypot(camera.position.x-c.target[0],camera.position.y-c.target[1],camera.position.z-c.target[2]);
+  gl.domElement.setAttribute('data-rem-oracle-camera',JSON.stringify({width,height,sequence:sequence.current,fit,distance:c.distance,ratio:c.distance/fit,actual}));
  });
  return null;
 }
@@ -136,6 +150,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
   const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
+  const lastFit=useRef<{identity:string;distance:number}|null>(null);
   const lastFormation=useRef<string|null>(null);
   const groupFrame=useMemo(()=>{const g=constellationGroups?.find(x=>x.key===focusedConstellation);return g?fitDreamBounds(dreams.filter(d=>g.ids.includes(d.id)),width,height,overviewSculpturePadding(dreams.length)):null;},[dreams,constellationGroups,focusedConstellation,width,height]);
   const resetView = useCallback(() => {
@@ -146,9 +161,17 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   }, [clearAutoResume,overview,drift,reduceMotion,active,focusedConstellation,selectedDreamId]);
 
   useEffect(() => {
-    const key=sceneKey+';'+width+';'+height+';'+selectedDreamId+';'+focusedConstellation;
+    const identity=JSON.stringify([sceneKey,selectedDreamId,focusedConstellation]);
+    const key=identity+';'+width+';'+height;
     if(lastFrame.current===key)return;
     lastFrame.current=key;
+    const fit=selectedDreamId?focusedDistance:(groupFrame??overview).distance;
+    const previous=lastFit.current;
+    lastFit.current={identity,distance:fit};
+    if(previous?.identity===identity){
+      control.current.distance=resizeCameraDistance(control.current.distance,previous.distance,fit,Math.max(48,overview.distance*1.15));
+      return;
+    }
     if(lastFormation.current!==focusedConstellation){lastFormation.current=focusedConstellation;if(focusedConstellation){control.current.yaw=.25;control.current.pitch=.12;}}
     if (!selectedDreamId) {
       if(groupFrame){clearAutoResume();control.current.target=groupFrame.target;control.current.distance=groupFrame.distance;control.current.autoDrift=false;}
@@ -161,7 +184,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
-  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation,overview]);
   useEffect(()=>{control.current.autoDrift=active&&drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
@@ -270,6 +293,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
           <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}

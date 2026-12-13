@@ -2,18 +2,31 @@ name: REM ORACLE validation
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validate:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Cache npm downloads (not installed dependencies)
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-rem-oracle-npm-v1-${{ hashFiles('REM-ORACLE-*.zip', 'immersion/package*.json') }}
+          restore-keys: |
+            ${{ runner.os }}-rem-oracle-npm-v1-
       - name: Verify read-only SQLite inspection
         run: python3 scripts/test-vault-record-inspector.py
       - name: Assemble Expo source
@@ -27,16 +40,23 @@ jobs:
       - name: Type check
         working-directory: REM-ORACLE
         run: npm run typecheck
+      - name: Record validation scope
+        run: |
+          echo "Source: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Full acceptance requested: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Hosted tester build
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: bash cloudflare-build.sh
       - name: Install isolated browser test runner
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: |
           npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Hosted app browser smoke test
+        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
         run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/browser-smoke.mjs
       - name: Preserve browser QA screenshots
-        if: always()
+        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false)) }}
         uses: actions/upload-artifact@v4
         with:
           name: rem-oracle-browser-qa

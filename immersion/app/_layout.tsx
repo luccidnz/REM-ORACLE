@@ -70,6 +70,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="dream/new" options={{ presentation: 'modal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }} />
           <Stack.Screen name="dream/[id]" options={{ animation: reducedMotion ? 'none' : 'fade_from_bottom' }} />
+          <Stack.Screen name="dream-meanings" />
           <Stack.Screen name="paywall" options={{ presentation: 'modal', animation: reducedMotion ? 'none' : 'slide_from_bottom' }} />
           <Stack.Screen name="settings" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
         </Stack>

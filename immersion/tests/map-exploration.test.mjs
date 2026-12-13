@@ -44,3 +44,30 @@ test('overview framing includes sparse sculpture margin across scene aspect rati
    assert.ok(Number.isFinite(narrow.distance));
  }
 });
+
+test('canvas-only resizing preserves relative zoom, default fit and bounded finite distance',async()=>{
+ const {resizeCameraDistance,fitDreamBounds}=await import('../.core-build/src/core/map/mapExploration.js');
+ const dreams=[{position:{x:-4,y:0,z:0}},{position:{x:4,y:2,z:1}}];
+ const fits=[[700,142],[700,210],[412,840],[480,142]].map(([w,h])=>fitDreamBounds(dreams,w,h,1.8).distance);
+ for(const old of fits)for(const next of fits){
+  assert.equal(resizeCameraDistance(old,old,next,100),next);
+  assert.ok(Math.abs(resizeCameraDistance(old*.78,old,next,100)/next-.78)<1e-10);
+  assert.ok(Math.abs(resizeCameraDistance(old*1.25,old,next,100)/next-1.25)<1e-10);
+ }
+ assert.equal(resizeCameraDistance(.001,10,12,48),2.4);
+ assert.equal(resizeCameraDistance(1000,10,12,48),48);
+ assert.equal(resizeCameraDistance(NaN,0,12,48),12);
+ assert.equal(resizeCameraDistance(12,12,NaN,NaN),12);
+});
+
+test('landscape fit uses tighter margin without crossing the full bounding sphere frustum',async()=>{
+ const {fitDreamBounds,overviewSculpturePadding}=await import('../.core-build/src/core/map/mapExploration.js');
+ const dreams=[{position:{x:-4,y:-2,z:1}},{position:{x:4,y:2,z:-1}}];
+ const pad=overviewSculpturePadding(12),r=Math.hypot(4,2,1)+pad,half=54*Math.PI/360;
+ for(const [w,h] of [[540,110],[700,260],[840,412],[320,640],[412,840]]){
+  const angle=Math.min(half,Math.atan(Math.tan(half)*w/h));
+  const fit=fitDreamBounds(dreams,w,h,pad);
+  assert.ok(fit.distance*Math.sin(angle)>=r,'Bounding sphere fits at every orientation');
+  if(w/h>=1.4)assert.ok(fit.distance<r/Math.sin(angle)*1.12,'Landscape surplus margin reduced');
+ }
+});

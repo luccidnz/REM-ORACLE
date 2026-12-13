@@ -8,6 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { compareDreams,describeDreamSpan } from '@/core/map/livingUniverse';
 import { orbAppearance } from '@/core/map/orbAppearance';
+import { DreamMeaningsReading } from '@/components/ui/DreamMeaningsReading';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { SectionLabel } from '@/components/ui/Typography';
@@ -124,6 +125,8 @@ export default function DreamDetailScreen() {
           </Pressable>
         )}
       </GlassCard>
+
+      <DreamMeaningsReading key={dream.id} content={dream.content} current={dream} records={dreams}/>
 
       <SectionLabel style={styles.section}>Oracle Summary</SectionLabel>
       <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{dream.analysis.summary}</Text></GlassCard>
