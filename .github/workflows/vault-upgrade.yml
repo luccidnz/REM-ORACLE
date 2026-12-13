@@ -2,30 +2,33 @@ name: Vault Guardian upgrade acceptance
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  upgrade:
+  build-candidate:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        previous: ['21b59afe69b169db2d2ae56ac79487da4bc55a7e', 'bd8142691ecc114d862eeeb0b08d41d9b2f1d51e', '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7', 'ced30ad3c2a3966ebe601eb94fc7e04d24699414', 'd9f799ab3711719dc01b3b8f8e9f189f7feff644']
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build previous release
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/previous-rem" "${{ matrix.previous }}"
-          cd "$RUNNER_TEMP/previous-rem"
-          bash cloudflare-build.sh
-      - name: Audit baseline storage implementation (source only)
+      - name: Cache npm downloads (not installed dependencies)
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-rem-oracle-npm-v1-${{ hashFiles('REM-ORACLE-*.zip', 'immersion/package*.json') }}
+          restore-keys: |
+            ${{ runner.os }}-rem-oracle-npm-v1-
+      - name: Audit candidate storage implementation (source only)
         run: |
           bash scripts/prepare-source.sh "$RUNNER_TEMP/vault-source-audit"
           cd "$RUNNER_TEMP/vault-source-audit"
@@ -50,6 +53,64 @@ jobs:
           bash cloudflare-build.sh
           test -s dist/vault-guardian.html
           test -s dist/vault-guardian.js
+      - name: Package verified candidate once
+        run: |
+          git rev-parse HEAD > candidate-revision.txt
+          tar -czf candidate-dist.tar.gz -C "$GITHUB_WORKSPACE" dist
+          sha256sum candidate-dist.tar.gz > candidate-dist.sha256
+      - name: Publish candidate to this workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: vault-candidate-dist
+          path: |
+            candidate-dist.tar.gz
+            candidate-dist.sha256
+            candidate-revision.txt
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+  upgrade:
+    needs: build-candidate
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.draft == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        previous: ['21b59afe69b169db2d2ae56ac79487da4bc55a7e', 'bd8142691ecc114d862eeeb0b08d41d9b2f1d51e', '75d9fa0b05e08fa7374cbddc7d66aa30899fdfd7', 'ced30ad3c2a3966ebe601eb94fc7e04d24699414', 'd9f799ab3711719dc01b3b8f8e9f189f7feff644']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Cache npm downloads (not installed dependencies)
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-rem-oracle-npm-v1-${{ hashFiles('REM-ORACLE-*.zip', 'immersion/package*.json') }}
+          restore-keys: |
+            ${{ runner.os }}-rem-oracle-npm-v1-
+      - name: Download candidate from this workflow run
+        uses: actions/download-artifact@v4
+        with:
+          name: vault-candidate-dist
+          path: candidate-artifact
+      - name: Verify candidate revision and package integrity
+        run: |
+          test "$(cat candidate-artifact/candidate-revision.txt)" = "$(git rev-parse HEAD)"
+          (cd candidate-artifact && sha256sum -c candidate-dist.sha256)
+          test ! -e dist
+          tar -xzf candidate-artifact/candidate-dist.tar.gz -C "$GITHUB_WORKSPACE"
+          test -s dist/vault-guardian.html
+          test -s dist/vault-guardian.js
+      - name: Build previous release
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/previous-rem" "${{ matrix.previous }}"
+          cd "$RUNNER_TEMP/previous-rem"
+          bash cloudflare-build.sh
       - name: Install browser test runner
         run: |
           npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
