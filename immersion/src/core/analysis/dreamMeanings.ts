@@ -116,6 +116,26 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
  entry("jumping","Jumping",["i jumped","jumped off","jumping off","i leapt","leapt from"],"A jump may evoke choice, experimentation, escape or willingness to take a risk. Choosing to jump differs from being forced to fall.","A leap may be a metaphor for commitment or entering uncertainty voluntarily.","What made you decide to jump, and where did you land?"),
  entry("return","Returning",["returned to","went back to","came back to"],"Returning to a place or person can evoke memory, continuity, unfinished business or a changed relationship to something familiar.","A return may symbolise revisiting a familiar theme from a different perspective.","What was different when you returned?"),
  entry("childhood","Childhood setting",["childhood home","childhood house","as a child","when i was little"],"A childhood setting may evoke memory, earlier roles or the contrast between past and present. It does not establish that a particular event happened.","A childhood image may invite reflection on continuity between earlier and present experience.","Did the place resemble your memory, or had it changed?"),
+ entry("teeth-loss","Losing teeth",["teeth fell out","teeth falling out","lost my teeth","my tooth fell out"],"Losing teeth may evoke vulnerability, changing appearance or difficulty expressing something. The experience may also draw on ordinary dental concerns or bodily sensations.","This image may be read as a metaphor for relinquishing a familiar means of expression or strength.","Did the loss feel painful, embarrassing, surprising or unimportant?"),
+ entry("broken-mirror","Broken mirror",["broken mirror","mirror shattered","mirror broke","shattered mirror"],"A broken reflection may evoke disrupted self-image, changing perspectives or loss of a familiar way of seeing yourself. It is not an omen.","A broken mirror may symbolise the possibility of reconsidering a fixed image of identity.","What did the reflection look like before and after the break?"),
+ entry("elevator","Lift or elevator",["elevator","lift doors","lift went up","lift went down","lift was stuck"],"A lift may evoke changing circumstances or moving between levels with limited control over the mechanism.","A lift may be a metaphor for movement between perspectives without following a predictable path.","Could you choose the destination, and did the lift reach it?"),
+ entry("train","Train",["train","trains","railway","railroad"],"A train may evoke movement along an established route, shared expectations or travel towards a destination with limited freedom to steer.","A train may symbolise the rhythm of a journey shaped partly by circumstances beyond individual choice.","Did you choose to board, and did you know where it was going?"),
+ entry("station","Station",["train station","railway station","bus station","platform"],"A station may evoke waiting, departure, arrival or uncertainty about the next stage of a journey. Its importance depends on what you were trying to do.","A station may symbolise an interval between phases, rather than an instruction to move on.","Were you arriving, leaving, waiting or trying to find the right route?"),
+ entry("window-broken","Broken window",["broken window","window shattered","window broke"],"A broken window may evoke changed boundaries between private and public space or a disruption in how you see a situation.","A broken window can be read as a metaphor for an altered boundary between inner and outer experience.","Did the break allow something in, let something out or simply change the view?"),
+ entry("volcano","Volcano",["volcano","volcanoes","volcanic eruption","lava"],"A volcano may evoke pressure, visible change, creative energy or danger. A dormant mountain differs from an erupting one.","Volcanic imagery may symbolise transformation or release, without forecasting any event.","Were you near the eruption, observing it or moving away?"),
+ entry("beach","Beach or shoreline",["beach","shoreline","seashore"],"A shoreline may evoke the meeting of contrasting environments, rest, arrival or a changing boundary. The tide and your activity give the image context.","A shoreline may symbolise a meeting between familiar awareness and less familiar experience.","Were you staying on the shore, entering the water or returning from it?"),
+ entry("turtle","Turtle",["turtle","turtles","tortoise"],"A turtle may evoke protection, steady movement or carrying a sense of home. Its pace and your encounter matter.","A turtle may symbolise patience, groundedness or continuity.","Was the turtle moving, hiding or interacting with you?"),
+ entry("crow","Crow or raven",["crow","crows","raven","ravens"],"A crow or raven may evoke intelligence, watchfulness, mystery or personal associations with the animal. Its presence is not inherently threatening.","A dark bird may be read as an archetypal image of observation or the unfamiliar, not a prediction of misfortune.","What was the bird doing, and what associations do you have with it?"),
+ entry("bee","Bee",["bee","bees","beehive"],"Bees may evoke collective effort, attention to detail, productivity or concern about being stung. Their behaviour matters.","A hive may symbolise cooperation and the relationship between individual effort and community.","Were you watching, tending or avoiding the bees?"),
+ entry("flowers","Flowers",["flower","flowers","blossom","blossoms"],"Flowers may evoke growth, affection, remembrance or fleeting beauty. Their condition and whether they were given to someone can change the association.","Flowers may symbolise emergence, renewal or appreciation of a temporary moment.","Were they blooming, wilting, growing wild or being offered?"),
+ entry("ring","Ring",["ring on my finger","wedding ring","engagement ring","gold ring","silver ring"],"A ring may evoke commitment, continuity, identity or an association with a particular relationship. Finding one differs from losing one.","A ring can be a metaphor for continuity or a freely chosen bond.","Did the ring belong to you, and what did it represent to you?"),
+ entry("clock-broken","Stopped clock",["clock stopped","stopped clock","clock was broken"],"A stopped clock may evoke interrupted routine, a pause or uncertainty about timing. It does not establish that time itself changed.","A stopped clock may symbolise a moment of stillness or attention beyond ordinary schedules.","Were you concerned about the time, or did its absence feel liberating?"),
+ entry("food","Food or eating",["food","eating","meal","feast","hungry"],"Food may evoke nourishment, comfort, appetite, social connection or unmet needs. A shared meal differs from being unable to eat.","Food may symbolise receiving or offering nourishment in a metaphorical sense.","Were you satisfied, hungry, sharing food or unable to eat it?"),
+ entry("music-performance","Performing music",["playing music","playing the piano","playing guitar","singing on stage","performing on stage"],"Performing may evoke expression, visibility, skill or being heard. Your relationship to the audience and the music changes the reading.","Musical performance may symbolise expression and resonance with others.","Were you performing freely, being judged or trying to communicate something?"),
+ entry("alien","Unfamiliar or extraterrestrial being",["alien","aliens","extraterrestrial","extraterrestrials"],"An unfamiliar being may evoke difference, curiosity, isolation or contact with something outside ordinary expectations. The interaction is more meaningful than assuming a fixed identity.","Such imagery can be explored as a metaphor for otherness or the unknown, without treating a dream as proof of an encounter.","Could you communicate, and did the being behave as you expected?"),
+ entry("space","Outer space",["outer space","star field","galaxy","galaxies","in space"],"Outer space may evoke scale, freedom, distance or disorientation. The presence of a destination or familiar companion changes the association.","Cosmic imagery may symbolise a wider perspective or contemplation of the unknown.","Were you exploring, drifting, travelling towards something or observing from afar?"),
+ entry("time-travel","Time travel",["time travel","travelled back in time","traveled back in time","went back in time","travelled into the future"],"Time travel may evoke memory, anticipation, alternative possibilities or a wish to revisit a decision. It does not predict future events.","Time travel may be a metaphor for reflecting on continuity between different phases of experience.","Which period did you visit, and what was different there?"),
+ entry("double","Double or duplicate self",["my double","another version of me","another version of myself","doppelganger","doppelgänger"],"Encountering a duplicate of yourself may evoke recognition, contrast, alternative choices or unfamiliar aspects of identity. The scene does not establish a separate entity exists.","A double may be explored as an archetypal image of self-observation or alternative perspectives.","How did the other version of you behave, and what felt familiar or different?"),
 ];
 const escape=(s:string)=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').trim();
@@ -139,6 +159,9 @@ export const MEANING_CATEGORIES=["All","Nature","People","Animals","Colours","Pl
 export type MeaningCategory=typeof MEANING_CATEGORIES[number];
 const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
  "Nature": [
+  "volcano",
+  "beach",
+  "flowers",
   "rainbow",
   "snow",
   "desert",
@@ -175,6 +198,9 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "shadow"
  ],
  "Animals": [
+  "turtle",
+  "crow",
+  "bee",
   "butterfly",
   "wolf",
   "dragon",
@@ -200,6 +226,13 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "silver"
  ],
  "Places & objects": [
+  "broken-mirror",
+  "elevator",
+  "train",
+  "station",
+  "window-broken",
+  "ring",
+  "clock-broken",
   "candle",
   "tower",
   "mask",
@@ -228,6 +261,9 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "clock"
  ],
  "Body & actions": [
+  "teeth-loss",
+  "food",
+  "music-performance",
   "rescue",
   "searching",
   "jumping",
@@ -250,6 +286,10 @@ const categoryGroups:Record<Exclude<MeaningCategory,'All'>,readonly string[]>={
   "journey"
  ],
  "Dream experiences": [
+  "alien",
+  "space",
+  "time-travel",
+  "double",
   "childhood",
   "death",
   "recurrence",
