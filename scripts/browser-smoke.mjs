@@ -91,7 +91,7 @@ try{
  await narrative.getByText('CLOSING WORDS',{exact:true}).waitFor();
  await meanings.getByText("The dream's narrative",{exact:true}).click();
  await meanings.getByText(/These words come from your account, not an emotion score/).waitFor();
- await meanings.getByText('THE DREAM AS A WHOLE',{exact:true}).waitFor();
+ await meanings.getByText('THE DREAM AS A WHOLE · SYMBOLIC',{exact:true}).waitFor();
  await meanings.getByText(/The bridge and water can form an image/).waitFor();
  await meanings.getByText('Spiritual lens',{exact:true}).click();
  await meanings.getByText(/In a spiritual reading, water may be a metaphor/).waitFor();
@@ -191,6 +191,8 @@ try{
  const motifEchoes=page.getByTestId('oracle-motif-echoes').filter({visible:true}).first();
  await motifEchoes.getByText(/Compared with 1 other saved dream/).waitFor();
  await motifEchoes.getByText('Water · 1 other dream',{exact:true}).waitFor();
+ await motifEchoes.getByText('SHARED IMAGE COMBINATIONS',{exact:true}).waitFor();
+ await motifEchoes.getByRole('button',{name:'Compare shared images in Browser smoke ocean'}).waitFor();
  await motifEchoes.getByText(/Feelings in this account: calm · peaceful/).waitFor();
  await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().getByText('Reported feelings: peaceful',{exact:true}).waitFor();
  await capture('oracle-motif-echoes');
