@@ -2,7 +2,7 @@ import { recurringWording } from './contextualCues.js';
 // Read-only narrative cues. This is a conservative text parser, not a
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
-export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number};
+export type FeelingCue={feeling:string;phase:'waking'|'dream'|'unspecified';index:number};
 const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|stressed|uneasy|overwhelmed|numb|homesick|heartbroken|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
 export function narrativeBeats(content:string):NarrativeBeat[]{
@@ -20,8 +20,9 @@ export function explicitFeelingCues(content:string):FeelingCue[]{
  const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i woke up and felt|i woke and felt|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
  const cues:FeelingCue[]=[];
  for(const m of text.matchAll(re)){
-  const phase=/^i (?:woke|awoke)/.test(m[1]!)?'waking':'unspecified';
   const index=m.index??0;
+  const preceding=text.slice(Math.max(0,index-64),index).split(/[.!?;\n]/).pop()??'';
+  const phase:FeelingCue['phase']=/^i (?:woke|awoke)/.test(m[1]!)||/\b(?:on waking|after waking|when i woke)\s*,?\s*$/.test(preceding)?'waking':/\b(?:in (?:my|the) dream|while dreaming)\s*,?\s*$/.test(preceding)?'dream':'unspecified';
   if(/\b(?:if|whether|wish)\s+$/.test(text.slice(Math.max(0,index-18),index)))continue;
   if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]==='safe')continue;
   cues.push({feeling:m[2]!,phase,index});
@@ -39,6 +40,7 @@ export function dreamNarrative(content:string){
  const cues=explicitFeelingCues(content);
  const distinct=[...new Set(cues.map(c=>c.feeling))];
  const waking=[...new Set(cues.filter(c=>c.phase==='waking').map(c=>c.feeling))];
+ const inDream=[...new Set(cues.filter(c=>c.phase==='dream').map(c=>c.feeling))];
  const separate=cues.filter(c=>c.phase!=='waking');
  const recurring=Boolean(recurringWording(content));
  const questions:string[]=[];
@@ -46,5 +48,5 @@ export function dreamNarrative(content:string){
  if(waking.length&&separate.length)questions.push('How did the feelings you described on waking compare with the feelings elsewhere in the account?');
  else if(distinct.length>1)questions.push('Did these different feelings occur together, or did one give way to another?');
  if(recurring)questions.push('Across repetitions, which events, choices or feelings stay the same, and which change?');
- return {beats,cues,distinct,waking,recurring,questions};
+ return {beats,cues,distinct,waking,inDream,recurring,questions};
 }

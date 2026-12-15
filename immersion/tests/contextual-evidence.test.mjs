@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {contextualReflections} from '../.core-build/src/core/analysis/contextualCues.js';
+import {dreamNarrative} from '../.core-build/src/core/analysis/dreamNarrative.js';
+test('contextual reading evidence quotes actual input, never inferred wording',()=>{
+ const input='A friend ran away. We hid him in a shed. Others were looking for him. He appeared worried.';
+ const r=contextualReflections(input);
+ assert.deepEqual(r.anchors.map(a=>a.id),['shelter','observed']);
+ for(const a of r.anchors)for(const wording of a.wording)assert.ok(input.includes(wording));
+ assert.deepEqual(contextualReflections('A house and a tree.').anchors,[]);
+});
+test('expectation contrasts are specific to first person and support two lenses',()=>{
+ const input='I expected the gate to open, but it remained shut.';
+ const r=contextualReflections(input);
+ assert.equal(r.anchors[0].id,'expectation');
+ assert.match(r.symbolic[0],/contrasting outcome/);
+ assert.match(r.spiritual[0],/openness and discernment/);
+ assert.equal(contextualReflections('She expected the gate to open, but it remained shut.').anchors.length,0);
+});
+test('explicitly timed emotions are distinguishable without guessing the rest',()=>{
+ const r=dreamNarrative('In my dream, I felt uneasy. On waking, I felt relieved. I felt curious.');
+ assert.deepEqual(r.inDream,['uneasy']);assert.deepEqual(r.waking,['relieved']);assert.deepEqual(r.distinct,['uneasy','relieved','curious']);
+ assert.equal(r.cues.at(-1).phase,'unspecified');
+});
