@@ -30,7 +30,7 @@ export function contextualReflections(content:string){
  const text=normalize(content);
  const symbolic:string[]=[],spiritual:string[]=[],questions:string[]=[];
  // Require both an explicit dream/waking contrast and a reported real-life loss.
- const lossContrast=/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?]{0,160}\b(?:did(?:n't| not) (?:feel|seem) (?:as if|like)|(?:was|were|felt) (?:still )?alive|as if (?:he|she|they) (?:was|were) (?:still )?alive)\b/.test(text)
+ const lossContrast=/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?]{0,160}\b(?:did(?:n't| not) (?:feel|seem) (?:as if|like) (?:he|she|they) (?:had (?:passed away|died)|was dead|were dead)|(?:was|were|felt) (?:still )?alive|as if (?:he|she|they) (?:was|were) (?:still )?alive)\b/.test(text)
   &&/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,110}\b(?:passed away|died|deceased|is dead|was dead)\b/.test(text)
   &&!/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
  if(lossContrast){
@@ -38,9 +38,13 @@ export function contextualReflections(content:string){
   spiritual.push('If your own spiritual outlook makes room for an ongoing bond with someone who has died, their presence may be a meaningful space for remembrance or contemplation. The dream itself cannot establish contact or a message; what you experienced and what it means to you can remain distinct.');
   questions.push('What was it like to encounter this person in the dream, knowing what you know on waking?');
  }
- const search=/\b(?:ran away|run away|running away|escaped)\b/.test(text);
- const conceal=/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/.test(text);
- const sought=/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/.test(text);
+ const positive=(pattern:RegExp)=>[...text.matchAll(pattern)].some(m=>{
+  const before=text.slice(Math.max(0,(m.index??0)-45),m.index).split(/[.!?;,]|\b(?:but|however)\b/).pop()??'';
+  return !/\b(?:not|never|no|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/.test(before);
+ });
+ const search=positive(/\b(?:ran away|run away|running away|escaped)\b/g);
+ const conceal=positive(/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/g);
+ const sought=positive(/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/g);
  if(search&&conceal&&sought){
   symbolic.push('Running away, hiding someone and a search are described in the same account. Rather than treating each place as a separate symbol, consider the tension between shelter, responsibility and other people’s choices. Were those actions connected in the way you remember?');
   spiritual.push('The search and concealment can offer a contemplative lens on care, sanctuary and boundaries: when does shelter support another person, and when does it restrict their freedom? The answer belongs to your experience, not a fixed spiritual rule.');
