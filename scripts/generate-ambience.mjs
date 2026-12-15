@@ -29,13 +29,14 @@ function forest(){
  return [l,r];
 }
 function astral(){
- const [l,r]=stereo(),air=band(1837,35,170),shadow=band(1991,64,310),side=band(2027,75,290);
- // Gentle low-register harmonic clouds, with distinct chords separated by
- // silence. No continuous fixed note, high pitched oscillator or sharp attack.
- const chords=[{s:0,d:10.5,notes:[65.406,98.0,130.813]},{s:12,d:10,notes:[55,82.407,110]},{s:24,d:10.5,notes:[58.27,87.307,116.54]}];
- for(let i=0;i<N;i++){const t=i/rate,p=TAU*t/seconds;let centre=0,spread=0,shape=0;
- for(const c of chords){const e=envelope(t,c.s,c.d,.48);if(e===0)continue;shape+=e;const x=(t-c.s+seconds)%seconds;for(let j=0;j<c.notes.length;j++){const f=c.notes[j];const phase=TAU*f*x+.25*Math.sin(TAU*x*.19+j);const v=Math.sin(phase)*.86+Math.sin(phase*2+.7)*.14;centre+=e*v*(.18/(1+j*.3));spread+=e*.065*Math.sin(phase+1.1+j);}}
- const bed=(.035+.065*shape)*air[i]+shape*.105*shadow[i];const width=(.025+.035*shape)*side[i]+spread*(.72+.18*Math.sin(p));l[i]=bed+centre+width;r[i]=bed+centre-width;}
+ const [l,r]=stereo(),deep=band(1837,24,105),dust=band(1991,90,380),side=band(2027,125,510);
+ // Unpitched, widely separated soft bass breaths and dust trails. No
+ // oscillators, steady notes or harmonics that can resemble ear ringing.
+ const events=[[.8,5.6,.75,-.45],[9.4,4.4,.58,.55],[18.0,6.6,1,-.24],[29.3,4.8,.70,.42]];
+ for(let i=0;i<N;i++){const t=i/rate;let core=0,trail=0,pan=0;
+ for(const [s,d,g,p] of events){const e=g*envelope(t,s,d,.38);core+=e;trail+=g*envelope(t,s+1.0,d*.88,.50);pan+=e*p;}
+ const body=core*.48*deep[i]+trail*.16*dust[i];const width=(trail*.07+core*.035)*side[i];
+ l[i]=body*(.85-.20*pan)+width;r[i]=body*(.85+.20*pan)-width;}
  return [l,r];
 }
 // Smooth only the short loop boundary, rather than reducing the gain of an
@@ -62,5 +63,18 @@ function encode(name,[l,r]){
  console.log(name+': peak '+(peak*gain).toFixed(3)+', RMS '+(Math.sqrt(energy/(2*N))*gain).toFixed(3)+', seam '+seam.toFixed(5)+', max step '+step.toFixed(5)+', derivative '+derivative.toFixed(4)+', 1s RMS range '+minRms.toFixed(3)+'–'+maxRms.toFixed(3));
  return b;
 }
+// Contrast checks use generated PCM, not filenames or metadata.
+function signature(buffer){
+ const bins=[];let low=0,high=0,prev=0,energy=0;
+ for(let i=0;i<N;i++){const x=(buffer.readInt16LE(44+i*4)+buffer.readInt16LE(46+i*4))/65536;energy+=x*x;low+=x*x;high+=(x-prev)**2;prev=x;if((i+1)%rate===0){bins.push(Math.sqrt(energy/rate));energy=0;}}
+ const mean=bins.reduce((s,x)=>s+x,0)/bins.length;
+ return {envelope:bins.map(x=>x/Math.max(mean,1e-9)),derivative:Math.sqrt(high/Math.max(low,1e-9))};
+}
 const dir=process.argv[2];if(!dir)throw Error('Specify audio output directory');mkdirSync(dir,{recursive:true});
-for(const [name,make] of [['tidal-veil',tidal],['mist-forest',forest],['astral-current',astral]])writeFileSync(join(dir,name+'.wav'),encode(name,make()));
+const signatures=[];
+for(const [name,make] of [['tidal-veil',tidal],['mist-forest',forest],['astral-current',astral]]){const pcm=encode(name,make());signatures.push({name,...signature(pcm)});writeFileSync(join(dir,name+'.wav'),pcm);}
+for(let i=0;i<signatures.length;i++)for(let j=i+1;j<signatures.length;j++){
+ const a=signatures[i],b=signatures[j];const difference=Math.sqrt(a.envelope.reduce((s,x,k)=>s+(x-b.envelope[k])**2,0)/a.envelope.length);
+ if(!Number.isFinite(difference)||difference<.12)throw Error('Soundscapes lack distinct dynamics: '+a.name+' / '+b.name);
+ console.log(a.name+' / '+b.name+': envelope contrast '+difference.toFixed(3)+', spectral proxy '+a.derivative.toFixed(3)+' / '+b.derivative.toFixed(3));
+}

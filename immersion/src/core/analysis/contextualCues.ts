@@ -34,7 +34,7 @@ export function contextualReflections(content:string){
   &&/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,110}\b(?:passed away|died|deceased|is dead|was dead)\b/.test(text)
   &&!/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
  if(lossContrast){
-  symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. The ordinary feeling of being together again may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
+  symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. The contrast between their dream presence and waking absence may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
   spiritual.push('If your own spiritual outlook makes room for an ongoing bond with someone who has died, their presence may be a meaningful space for remembrance or contemplation. The dream itself cannot establish contact or a message; what you experienced and what it means to you can remain distinct.');
   questions.push('What was it like to encounter this person in the dream, knowing what you know on waking?');
  }
@@ -49,6 +49,13 @@ export function contextualReflections(content:string){
   symbolic.push('Running away, hiding someone and a search are described in the same account. Rather than treating each place as a separate symbol, consider the tension between shelter, responsibility and other people’s choices. Were those actions connected in the way you remember?');
   spiritual.push('The search and concealment can offer a contemplative lens on care, sanctuary and boundaries: when does shelter support another person, and when does it restrict their freedom? The answer belongs to your experience, not a fixed spiritual rule.');
   questions.push('What were you hoping would happen when you hid someone, and how did the search change the scene?');
+ }
+ const observed=/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/.exec(text);
+ if(observed){
+  const feeling=observed[1]!;
+  symbolic.push('You describe someone else appearing '+feeling+'. That is an observation about a person in the scene, not necessarily your own emotion. Consider what you noticed in their behaviour and how you responded, if at all.');
+  spiritual.push('The way you witnessed another person may be a useful focus for reflection on compassion, distance or presence. You do not need to assume you know what they were experiencing.');
+  questions.push('How did you respond to the person you describe as appearing '+feeling+'?');
  }
  if(recurringWording(content))questions.push('What stayed the same across these dreams, and what changed?');
  return {symbolic,spiritual,questions};

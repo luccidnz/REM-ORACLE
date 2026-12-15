@@ -10,12 +10,14 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  // use the same continuous shape, including its journal seal projection.
  const bend=(character-.5)*.58;
  const twist=(asymmetry-.5)*.65;
+ const lean=(character-.5)*.26;
+ const depthArc=(asymmetry-.5)*.32;
  const steps=quality==='high'?32:quality==='balanced'?22:14;
  const sides=quality==='high'?10:quality==='balanced'?8:6;
  // Fixed family scale preserves the silhouette at every LOD. These two
  // wide families need a little more headroom for the overview camera.
  const familyScale=a.family==='drift'?.92:a.family==='rift'?.97:1;
- const vertex=(p:P,u:number,v:number,s:number)=>{positions.push(p[0]*a.spread*familyScale,p[1]*a.stretch*familyScale,p[2]*familyScale);uvs.push(u,v);sheets.push(s);return positions.length/3-1;};
+ const vertex=(p:P,u:number,v:number,s:number)=>{const y=p[1];const arc=Math.sin(y*1.35);positions.push((p[0]+lean*y+depthArc*arc)*a.spread*familyScale,y*a.stretch*familyScale,(p[2]+depthArc*arc)*familyScale);uvs.push(u,v);sheets.push(s);return positions.length/3-1;};
  const grid=(sheet:number,rows:number,cols:number,sample:(u:number,v:number)=>P)=>{const base=positions.length/3;for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){vertex(sample(i/rows,j/cols),i/rows,j/cols,sheet);if(i<rows&&j<cols){const k=base+i*(cols+1)+j;indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);}}};
  // A circular tubular cross-section following a genuine 3D curve.
  const cross=(a:P,b:P):P=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];

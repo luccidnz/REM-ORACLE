@@ -3,7 +3,7 @@ import { recurringWording } from './contextualCues.js';
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
 export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number};
-const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
+const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|stressed|uneasy|overwhelmed|numb|homesick|heartbroken|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
 export function narrativeBeats(content:string):NarrativeBeat[]{
  const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(s=>/[\p{L}\p{N}]/u.test(s))??[];
@@ -17,10 +17,10 @@ export function narrativeBeats(content:string):NarrativeBeat[]{
 }
 export function explicitFeelingCues(content:string):FeelingCue[]{
  const text=content.toLowerCase().replace(/’/g,"'");
- const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
+ const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
  const cues:FeelingCue[]=[];
  for(const m of text.matchAll(re)){
-  const phase=m[1]!.startsWith('i woke')?'waking':'unspecified';
+  const phase=/^i (?:woke|awoke)/.test(m[1]!)?'waking':'unspecified';
   const index=m.index??0;
   if(/\b(?:if|whether|wish)\s+$/.test(text.slice(Math.max(0,index-18),index)))continue;
   cues.push({feeling:m[2]!,phase,index});

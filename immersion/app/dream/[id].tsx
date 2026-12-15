@@ -13,6 +13,7 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { SectionLabel } from '@/components/ui/Typography';
 import { useDreamStore } from '@/stores/useDreamStore';
+import { readingPresentation } from '@/core/analysis/readingPresentation';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { formatDreamDate } from '@/utils/date';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
@@ -21,7 +22,7 @@ import { OracleAlert } from '@/services/ui/OracleAlert';
 export default function DreamDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const {width,fontScale}=useWindowDimensions();
-  const narrowHeader=width<310||fontScale>1.5;
+  const narrowHeader=width<340||fontScale>1.35;
   const [expandedDream, setExpandedDream] = useState<string | null>(null);
   const [compareId,setCompareId]=useState<string|null>(null);
   const [showEvidence,setShowEvidence]=useState(false);
@@ -36,6 +37,7 @@ export default function DreamDetailScreen() {
   const updateDreamFlags = useDreamStore((state) => state.updateDreamFlags);
   const setSelectedDream = useDreamStore((state) => state.setSelectedDream);
   const dream = vaultError?undefined:dreams.find((item) => item.id === id);
+  const presentation=useMemo(()=>dream?readingPresentation(dream):null,[dream]);
   const related = useMemo(() => {
     if (!dream) return [];
     const byId=new Map(dreams.map(d=>[d.id,d]));
@@ -54,6 +56,7 @@ export default function DreamDetailScreen() {
     return <Screen><View style={styles.missing}><Text style={styles.missingTitle}>{vaultError?'Vault unavailable':vaultLoading?'Checking dream vault…':'Dream not found'}</Text>{vaultError?<Text style={styles.date}>The journal read could not be verified. Keep the existing storage intact and retry from the journal.</Text>:null}<Pressable onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')}><Text style={styles.backLink}>Return to the journal</Text></Pressable></View></Screen>;
   }
 
+  const reading= presentation?.analysis??dream.analysis;
   const palette = MOOD_PALETTE[dream.analysis.dominantMood];
   const signature = orbAppearance(dream.id);
   const signatureName={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'}[signature.family];
@@ -129,12 +132,13 @@ export default function DreamDetailScreen() {
       <DreamMeaningsReading key={dream.id} content={dream.content} current={dream} records={dreams}/>
 
       <SectionLabel style={styles.section}>Oracle Summary</SectionLabel>
-      <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{dream.analysis.summary}</Text></GlassCard>
+      {presentation?.recomputed?<Text style={[styles.date,{marginBottom:10}]}>Refreshed on this screen using the latest local reading logic. Your saved entry and map identity remain unchanged.</Text>:null}
+      <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{reading.summary}</Text></GlassCard>
 
       <SectionLabel style={styles.section}>Symbolic Reflection</SectionLabel>
       <GlassCard strong style={{ borderColor: `${palette.primary}55` }}>
         <LinearGradient colors={[`${palette.primary}15`, 'transparent']} style={StyleSheet.absoluteFill} />
-        <Text style={[styles.readingKicker,{color:palette.glow}]}>02 · POSSIBLE MEANING</Text><Text selectable style={styles.reflection}>{dream.analysis.interpretation}</Text><Text style={styles.readingNote}>A symbolic lens, not a verdict. Keep what resonates with your own experience.</Text>
+        <Text style={[styles.readingKicker,{color:palette.glow}]}>02 · POSSIBLE MEANING</Text><Text selectable style={styles.reflection}>{reading.interpretation}</Text><Text style={styles.readingNote}>A symbolic lens, not a verdict. Keep what resonates with your own experience.</Text>
       </GlassCard>
 
       {dream.analysis.emotions.length > 0 && <>
@@ -143,7 +147,7 @@ export default function DreamDetailScreen() {
       <Text style={[styles.mood, { color: palette.glow }]}>{palette.label}</Text><Text style={styles.date}>Relative intensity of language cues, not a measurement of your actual emotional state.</Text>
       </>}
 
-      <SectionLabel style={styles.section}>Emotions</SectionLabel>
+      <SectionLabel style={styles.section}>Emotional language cues</SectionLabel>
       <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
@@ -168,7 +172,7 @@ export default function DreamDetailScreen() {
       <SectionLabel style={styles.section}>Questions to Carry</SectionLabel>
       <GlassCard>
         <Text style={styles.readingKicker}>03 · YOUR OWN REFLECTION</Text>
-        <View style={styles.questions}>{dream.analysis.reflectionPrompts.map((prompt, index) => <View key={prompt} style={[styles.question, index > 0 && styles.questionDivider]}><Text style={styles.questionNumber}>{String(index + 1).padStart(2, '0')}</Text><Text style={styles.questionText}>{prompt}</Text></View>)}</View>
+        <View style={styles.questions}>{reading.reflectionPrompts.map((prompt, index) => <View key={prompt} style={[styles.question, index > 0 && styles.questionDivider]}><Text style={styles.questionNumber}>{String(index + 1).padStart(2, '0')}</Text><Text style={styles.questionText}>{prompt}</Text></View>)}</View>
       </GlassCard>
 
       {related.length ? (
@@ -199,13 +203,13 @@ export default function DreamDetailScreen() {
 
 const styles = StyleSheet.create({
   headerWrap:{height:'auto',minHeight:76,flexWrap:'wrap',gap:8,paddingVertical:12},
-  header: { height: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, backgroundColor: 'rgba(3,3,10,0.7)' },
+  header: { height: 76, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 18, backgroundColor: '#080914' },
   circleButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   smallCircleButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colours.surfaceRaised, borderWidth: 1, borderColor: colours.border, alignItems: 'center', justifyContent: 'center' },
   delete: { borderColor: 'rgba(255,107,125,0.28)' },
   content: { paddingTop: 20 },
-  hero: { borderRadius: radius.lg, padding: 22, borderWidth: 1,overflow:'hidden' },
+  hero: { borderRadius: radius.lg, padding: 18, borderWidth: 1,overflow:'hidden' },
   heroArt:{position:'absolute',top:0,left:0,width:'100%',height:'100%',opacity:.82},
   signatureFrame:{width:88,height:88,borderRadius:21,borderWidth:1,backgroundColor:'#0B0B19B8',alignItems:'center',justifyContent:'center'},
   heroKicker:{...typography.overline,fontSize:10,letterSpacing:1.7,marginBottom:5},
