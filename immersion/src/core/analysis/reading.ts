@@ -1,3 +1,4 @@
+import { contextualReflections } from './contextualCues.js';
 import type { DreamDraft, DreamSymbol, EmotionScore } from '../models.js';
 import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
@@ -138,8 +139,13 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
       reflection.push(`You describe an expectation, ${quote(contrast.expected,12)}, and a contrast, ${quote(contrast.contrast,12)}. That difference is worth exploring in your own terms, without assuming it has a universal meaning.`);
       prompts.push(`What changed between ${quote(contrast.expected,8)} and ${quote(contrast.contrast,8)}?`);
     }
+    const context=contextualReflections(text);
+    if(context.symbolic.length){
+      reflection.unshift(...context.symbolic);
+      prompts.unshift(...context.questions);
+    }else if(context.questions.length){prompts.unshift(...context.questions);}
     const main = symbols[0];
-    if (main) {
+    if (main && !context.symbolic.length) {
       const match = evidenceName(main);
       const theme = SYMBOL_RULES.find(rule => rule.canonical === main.canonical)?.themes[0];
       const second = symbols[1];
@@ -158,7 +164,7 @@ export function readNarrative(draft: DreamDraft, symbols: DreamSymbol[], emotion
         else reflection.push(`Set ${quote(secondTerm)} beside it.`+(secondTheme?` Does ${(THEME_LABELS[secondTheme]??secondTheme).toLowerCase()} fit that image for you?`:' What do you associate with it?'));
       }
       prompts.push(`What stands out to you now about ${quote(match)}?`);
-    } else if (!moved && !draft.isLucid && !agency) {
+    } else if (!context.symbolic.length && !moved && !draft.isLucid && !agency) {
       reflection.push(`Start with the moment you described as ${quote(strongest)}. Which detail would you keep if the rest faded?`);
     }
     if(residual&&!moved&&!shift){

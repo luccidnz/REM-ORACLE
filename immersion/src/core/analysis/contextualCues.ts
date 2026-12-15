@@ -1,0 +1,51 @@
+// Conservative wording-level context. No external model, history lookup or storage writes.
+const normalize=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ');
+export function recurringWording(content:string):string|null{
+ const text=normalize(content);
+ const pattern=/\b(?:recurring dream|repeated dream|over and over|kept dreaming|same dream|dream repeated|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/g;
+ for(const m of text.matchAll(pattern)){
+  const before=text.slice(Math.max(0,(m.index??0)-45),m.index);
+  if(!/\b(?:not|never|wasn't|was not)\s+(?:a |the )?$/.test(before))return m[0];
+ }
+ return null;
+}
+const colour=new Set(['blue','gold','red','green','white','black','purple','yellow','silver']);
+const animals=new Set(['dog','dogs','puppy','cat','cats','kitten','bird','birds','eagle','owl','wolf','snake','horse','spider','whale','fish','butterfly','dragon','crow','bee','turtle','animal','animals','insect','insects']);
+export function contextualOccurrence(text:string,term:string,index:number):boolean{
+ const before=text.slice(Math.max(0,index-100),index);
+ const after=text.slice(index+term.length,index+term.length+65);
+ if(colour.has(term)){
+  if(term==='blue'&&/\bout of the\s+$/.test(before))return false;
+  // Only suppress a place name when explicitly described as a name/nickname.
+  const name=new RegExp("\\b(?:nicknamed|named|called|known as)\\s+(?:the\\s+)?['\"]?"+term+"\\s+(?:house|home|place|building)\\b");
+  if(name.test(text)&&/^\s+(?:house|home|place|building)\b/.test(after))return false;
+  if(name.test(text)&&/\b(?:from|at|to|of) the\s+$/.test(before)&&/^\s*(?:[,.!?;)]|and\b|$)/.test(after))return false;
+ }
+ if(animals.has(term)&&/\b(?:like|as if (?:i|he|she|they|we|it) (?:was|were))\s+(?:a |an |the )?$/.test(before))return false;
+ if(term==='time'&&/\b(?:first|second|third|fourth|last|next|another|same|[2-9](?:nd|rd|th))\s+$/.test(before))return false;
+ if(term==='watch'&&/^\s+(?:as|him|her|them|it|the|me|us|you)\b/.test(after))return false;
+ return true;
+}
+export function contextualReflections(content:string){
+ const text=normalize(content);
+ const symbolic:string[]=[],spiritual:string[]=[],questions:string[]=[];
+ // Require both an explicit dream/waking contrast and a reported real-life loss.
+ const lossContrast=/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?]{0,160}\b(?:did(?:n't| not) (?:feel|seem) (?:as if|like)|(?:was|were|felt) (?:still )?alive|as if (?:he|she|they) (?:was|were) (?:still )?alive)\b/.test(text)
+  &&/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,110}\b(?:passed away|died|deceased|is dead|was dead)\b/.test(text)
+  &&!/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
+ if(lossContrast){
+  symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. The ordinary feeling of being together again may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
+  spiritual.push('If your own spiritual outlook makes room for an ongoing bond with someone who has died, their presence may be a meaningful space for remembrance or contemplation. The dream itself cannot establish contact or a message; what you experienced and what it means to you can remain distinct.');
+  questions.push('What was it like to encounter this person in the dream, knowing what you know on waking?');
+ }
+ const search=/\b(?:ran away|run away|running away|escaped)\b/.test(text);
+ const conceal=/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/.test(text);
+ const sought=/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/.test(text);
+ if(search&&conceal&&sought){
+  symbolic.push('Running away, hiding someone and a search are described in the same account. Rather than treating each place as a separate symbol, consider the tension between shelter, responsibility and other people’s choices. Were those actions connected in the way you remember?');
+  spiritual.push('The search and concealment can offer a contemplative lens on care, sanctuary and boundaries: when does shelter support another person, and when does it restrict their freedom? The answer belongs to your experience, not a fixed spiritual rule.');
+  questions.push('What were you hoping would happen when you hid someone, and how did the search change the scene?');
+ }
+ if(recurringWording(content))questions.push('What stayed the same across these dreams, and what changed?');
+ return {symbolic,spiritual,questions};
+}

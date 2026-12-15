@@ -1,3 +1,4 @@
+import { recurringWording } from './contextualCues.js';
 // Read-only narrative cues. This is a conservative text parser, not a
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
@@ -5,7 +6,7 @@ export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number
 const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
 export function narrativeBeats(content:string):NarrativeBeat[]{
- const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(Boolean)??[];
+ const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(s=>/[\p{L}\p{N}]/u.test(s))??[];
  if(!sentences.length)return [];
  const result:NarrativeBeat[]=[{kind:'opening',excerpt:clip(sentences[0]!)}];
  const pivot=sentences.findIndex((s,i)=>i>0&&/\b(?:suddenly|unexpectedly|at that moment|everything changed|turned into|transformed into|but then)\b/i.test(s)&&!/\b(?:not|never)\s+(?:suddenly|unexpectedly|turned into|transformed into)\b/i.test(s));
@@ -38,7 +39,7 @@ export function dreamNarrative(content:string){
  const distinct=[...new Set(cues.map(c=>c.feeling))];
  const waking=[...new Set(cues.filter(c=>c.phase==='waking').map(c=>c.feeling))];
  const separate=cues.filter(c=>c.phase!=='waking');
- const recurring=/\b(?:recurring dream|repeated dream|over and over|kept dreaming|same dream|dream repeated)\b/i.test(content)&&!/\b(?:not|never|wasn't|was not)\s+(?:a |the )?(?:recurring|repeated|same) dream\b/i.test(content);
+ const recurring=Boolean(recurringWording(content));
  const questions:string[]=[];
  if(beats.some(b=>b.kind==='turning-point'))questions.push('What changed at the marked turning point, and how did you respond?');
  if(waking.length&&separate.length)questions.push('How did the feelings you described on waking compare with the feelings elsewhere in the account?');
