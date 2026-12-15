@@ -16,12 +16,15 @@ export function contextualOccurrence(text:string,term:string,index:number):boole
  const after=text.slice(index+term.length,index+term.length+65);
  if(colour.has(term)){
   if(term==='blue'&&/\bout of the\s+$/.test(before))return false;
+  if(term==='red'&&/^\s+(?:tape|herring)\b/.test(after))return false;
+  if(term==='green'&&/^\s+with envy\b/.test(after))return false;
+  if(term==='white'&&/^\s+lie\b/.test(after))return false;
   // Only suppress a place name when explicitly described as a name/nickname.
   const name=new RegExp("\\b(?:nicknamed|named|called|known as)\\s+(?:the\\s+)?['\"]?"+term+"\\s+(?:house|home|place|building)\\b");
-  if(name.test(text)&&/^\s+(?:house|home|place|building)\b/.test(after))return false;
+  if(name.test(text)&&/^\s+(?:house|home|place|building)\b/.test(after)&&(/\b(?:nicknamed|named|called|known as)\s+(?:the\s+)?['"]?$/.test(before)||/\b(?:the|from|at|to|of)\s+$/.test(before)))return false;
   if(name.test(text)&&/\b(?:from|at|to|of) the\s+$/.test(before)&&/^\s*(?:[,.!?;)]|and\b|$)/.test(after))return false;
  }
- if(animals.has(term)&&/\b(?:like|as if (?:i|he|she|they|we|it) (?:was|were))\s+(?:a |an |the )?$/.test(before))return false;
+ if(animals.has(term)&&/\b(?:like|as if (?:i|he|she|they|we|it) (?:was|were))\s+(?:a |an |the )?$/.test(before)&&!/\b(?:i|we|they|he|she)\s+(?:really\s+)?like\s+(?:a |an |the )?$/.test(before))return false;
  if(term==='time'&&/\b(?:first|second|third|fourth|last|next|another|same|[2-9](?:nd|rd|th))\s+$/.test(before))return false;
  if(term==='watch'&&/^\s+(?:as|him|her|them|it|the|me|us|you)\b/.test(after))return false;
  return true;
@@ -56,6 +59,13 @@ export function contextualReflections(content:string){
   symbolic.push('You describe someone else appearing '+feeling+'. That is an observation about a person in the scene, not necessarily your own emotion. Consider what you noticed in their behaviour and how you responded, if at all.');
   spiritual.push('The way you witnessed another person may be a useful focus for reflection on compassion, distance or presence. You do not need to assume you know what they were experiencing.');
   questions.push('How did you respond to the person you describe as appearing '+feeling+'?');
+ }
+ const silence=positive(/\b(?:without saying (?:anything|a word)|said nothing|did not answer|didn't answer|never replied)\b/g);
+ const departure=positive(/\b(?:drove off|walked away|left the room|went away|departed)\b/g);
+ if(silence&&departure){
+  symbolic.push('Your account includes a departure and an absence of spoken response. The contrast between leaving and not communicating may be worth exploring, rather than assigning a motive to the person who left.');
+  spiritual.push('Silence and departure can be contemplated as images of what remains unspoken or unfinished, without treating either as a hidden message.');
+  questions.push('What, if anything, did you want to say or hear at that point in the scene?');
  }
  if(recurringWording(content))questions.push('What stayed the same across these dreams, and what changed?');
  return {symbolic,spiritual,questions};

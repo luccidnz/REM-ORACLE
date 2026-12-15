@@ -16,14 +16,16 @@ export function Screen({ children, scroll = true, header, contentStyle }: Screen
   const content = <View style={[styles.content, contentStyle]}>{children}</View>;
   return (
     <SafeAreaView style={styles.safe} edges={inTabs?['top','left','right']:['top','bottom','left','right']}>
-      {header}
-      {scroll ? <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
+      {header?<View style={styles.header}>{header}</View>:null}
+      {scroll ? <ScrollView style={styles.scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#101322' },
-  scroll: { flexGrow: 1, paddingBottom: 24 },
+  header:{flexShrink:0},
+  scroller:{flex:1,minHeight:0},
+  scroll: { flexGrow: 1, paddingBottom: 32 },
   content: { flex: 1, width: '100%', maxWidth: 820, alignSelf: 'center', paddingHorizontal: 20 },
 });

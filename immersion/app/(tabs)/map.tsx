@@ -109,8 +109,11 @@ export default function DreamMapScreen() {
   const [sceneActive, setSceneActive] = useState(true);
   useFocusEffect(useCallback(() => {
     setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-    const subscription = AppState.addEventListener('change', (state) => setSceneActive(state === 'active'));
-    return () => { subscription.remove(); setSceneActive(false); };
+    const syncActive=()=>setSceneActive(AppState.currentState!=='background'&&AppState.currentState!=='inactive'&&(Platform.OS!=='web'||typeof document==='undefined'||document.visibilityState!=='hidden'));
+    syncActive();
+    const subscription = AppState.addEventListener('change', syncActive);
+    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',syncActive);
+    return () => { subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',syncActive); setSceneActive(false); };
   }, []));
   const player = useAudioPlayer(AUDIO_SOURCES[universe.value.soundscape]);
   const playbackStatus=useAudioPlayerStatus(player);

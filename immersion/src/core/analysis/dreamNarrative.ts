@@ -17,12 +17,13 @@ export function narrativeBeats(content:string):NarrativeBeat[]{
 }
 export function explicitFeelingCues(content:string):FeelingCue[]{
  const text=content.toLowerCase().replace(/’/g,"'");
- const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
+ const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i woke up and felt|i woke and felt|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
  const cues:FeelingCue[]=[];
  for(const m of text.matchAll(re)){
   const phase=/^i (?:woke|awoke)/.test(m[1]!)?'waking':'unspecified';
   const index=m.index??0;
   if(/\b(?:if|whether|wish)\s+$/.test(text.slice(Math.max(0,index-18),index)))continue;
+  if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]==='safe')continue;
   cues.push({feeling:m[2]!,phase,index});
   let rest=text.slice(index+m[0].length);
   for(let n=0;n<4;n++){

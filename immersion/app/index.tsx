@@ -7,7 +7,7 @@ import { router } from 'expo-router';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { colours, spacing, typography } from '@/theme/tokens';
 
-const FULL_BOOT_MS = 9000;
+import { OPENING_DURATION_MS, openingStage, openingTick } from '@/core/map/visibleOpening';
 const messages = ['Opening the vault', 'Tracing dream threads', 'Listening for symbols', 'Aligning the constellation'];
 const splashSource = require('../assets/branding/rem-oracle-splash-portrait.png');
 
@@ -15,7 +15,7 @@ export default function BootScreen() {
   const onboarded = useSettingsStore((state) => state.hasCompletedOnboarding);
   const reduceMotion = useReducedMotionPreference();
   const battery = useSettingsStore((state) => state.mapQuality === 'battery');
-  const duration = FULL_BOOT_MS;
+  const duration = OPENING_DURATION_MS;
   const [stage, setStage] = useState(0);
   const [artReady,setArtReady]=useState(false);
   const [artFailed,setArtFailed]=useState(false);
@@ -42,9 +42,8 @@ export default function BootScreen() {
     const subscription=AppState.addEventListener('change',syncVisibility);
     if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',syncVisibility);
     const timer=setInterval(()=>{
-      const now=Date.now(),delta=Math.max(0,Math.min(250,now-last));last=now;
-      if(!active||!visible())return;
-      elapsed+=delta;setStage(Math.min(messages.length-1,Math.floor(elapsed/duration*messages.length)));
+      const now=Date.now(),delta=now-last;last=now;
+      elapsed=openingTick(elapsed,delta,active&&visible());setStage(openingStage(elapsed,messages.length));
       if(elapsed>=duration){clearInterval(timer);enter();}
     },100);
     return()=>{clearInterval(timer);subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',syncVisibility);};

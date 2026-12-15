@@ -148,6 +148,7 @@ export default function DreamDetailScreen() {
       </>}
 
       <SectionLabel style={styles.section}>Emotional language cues</SectionLabel>
+      {presentation?.recomputed?<Text style={[styles.date,{marginBottom:10}]}>These tags and the map reflect the originally saved analysis. Your refreshed reading appears above.</Text>:null}
       <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
       <SectionLabel style={styles.section}>Symbols</SectionLabel>
