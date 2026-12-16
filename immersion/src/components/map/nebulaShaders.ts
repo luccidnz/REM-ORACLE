@@ -123,6 +123,15 @@ export function createFragmentShader(octaves: number): string {
         float front=1.0-smoothstep(.045,.62,abs(fault));
         colour=colour*.72+mix(uSecondary,uPrimary,veil)*front*(.13+.24*dust);
       }
+      // Quiet astronomical contrast without additional noise samples. The
+      // atmosphere remains a background, not an equally bright competing orb.
+      float cloudEdge=1.0-smoothstep(.025,.23,abs(cloud-.60));
+      float depthFalloff=smoothstep(.30,.85,cloud);
+      float directionField=.5+.5*sin(p.z*2.7+p.y*1.8+cloud*4.0);
+      vec3 dustTint=mix(uPrimary,uSecondary,directionField);
+      colour+=dustTint*cloudEdge*depthFalloff*(.045+.09*ribbon);
+      // Retain deep negative space; lift the structured luminous front only.
+      colour*=.86+.37*smoothstep(.28,.72,cloud);
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }
