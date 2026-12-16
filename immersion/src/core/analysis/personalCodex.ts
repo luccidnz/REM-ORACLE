@@ -39,6 +39,7 @@ export async function prepareLocalCodexUpdate(raw:string,previous:string|null,pa
  const current=decodePersonalCodex(raw);
  if(previous===null)return {raw:encodePersonalCodex(current),retained:0};
  const saved=decodePersonalCodex(await unlock(previous,passphrase));
+ if(replace)return {raw:encodePersonalCodex(current),retained:0};
  const merged=mergePersonalCodex(current,saved);
- return {raw:encodePersonalCodex(replace?current:merged.notes),retained:replace?0:merged.added};
+ return {raw:encodePersonalCodex(merged.notes),retained:merged.added};
 }
