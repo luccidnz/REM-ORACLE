@@ -19,11 +19,12 @@ export function FeelingObservatory({dreams}:{dreams:readonly DreamRecord[]}){
  const [paired,setPaired]=useState(false);
  const current=data.phases.find(p=>p.phase===phase)!;
  const active=current.feelings.find(f=>f.feeling===selected);
- const rows=paired?data.paired:data.rows.filter(r=>active?active.ids.includes(r.id):r.feelings[phase].length>0);
+ const activeIds=useMemo(()=>active?new Set(active.ids):null,[active]);
+ const rows=useMemo(()=>paired?data.paired:data.rows.filter(r=>activeIds?activeIds.has(r.id):r.feelings[phase].length>0),[paired,data,activeIds,phase]);
  const visible=rows.slice(0,limit);
  const tone=phases[phase].colour;
  return <View testID="feeling-observatory" style={s.panel}>
-  <LinearGradient colors={['#101D31','#19223A','#101522']} style={StyleSheet.absoluteFill}/>
+  <LinearGradient pointerEvents="none" colors={['#101D31','#19223A','#101522']} style={StyleSheet.absoluteFill}/>
   <View style={s.heading}><View style={s.mark} accessible={false}/><Text style={s.eyebrow}>THE WAKING VEIL</Text></View>
   <Text accessibilityRole="header" style={s.title}>Emotional tides</Text>
   <Text style={s.body}>{data.reported} of {data.total} recorded dreams contain recognised first-person feeling wording.</Text>
