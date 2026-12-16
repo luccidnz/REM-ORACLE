@@ -175,3 +175,17 @@ export function astralEngraving(a:OrbAppearance,detail=48){
  const lines=astralLines(a,detail);
  return lines.filter(l=>l.edge).map(l=>({x:.5+l.x/3.8,y:.5+l.y/3.8,length:l.length/3.8,angle:l.angle}));
 }
+
+// Compact engraved portraits use the same mesh as the map. The bounded LRU
+// keeps virtualised journal/atlas rows inexpensive to revisit. No dream text.
+const portraitCache=new Map<string,ReturnType<typeof astralEngraving>>();
+export function astralPortrait(a:OrbAppearance,detail:number){
+ const budget=Math.max(12,Math.min(112,Math.floor(Number.isFinite(detail)?detail:24)));
+ const key=JSON.stringify([a.family,a.phase,a.tilt,a.stretch,a.spread,budget]);
+ const existing=portraitCache.get(key);
+ if(existing){portraitCache.delete(key);portraitCache.set(key,existing);return existing;}
+ const lines=astralEngraving(a,budget);
+ portraitCache.set(key,lines);
+ if(portraitCache.size>96){const first=portraitCache.keys().next();if(!first.done)portraitCache.delete(first.value);}
+ return lines;
+}
