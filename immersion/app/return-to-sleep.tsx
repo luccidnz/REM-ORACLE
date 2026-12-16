@@ -87,7 +87,7 @@ export default function ReturnToSleepScreen(){
    <Text style={styles.label}>Playback volume</Text>
    <View style={styles.wrap}>{SLEEP_VOLUMES.map((v,i)=><Pressable key={v} accessibilityRole="button" accessibilityState={{selected:volume===v}} onPress={()=>setVolume(v)} style={[styles.chip,volume===v&&styles.selected]}><Text style={styles.chipText}>{volumeLabels[i]}</Text></Pressable>)}</View>
    <Text accessibilityLiveRegion="polite" style={styles.status}>{running?(status.playing?'Playing · '+time:'Session active · '+time):'Ready when you are'}</Text>
-   <Pressable accessibilityRole="button" accessibilityState={{disabled:busy}} disabled={busy} onPress={()=>running?stop():void start()} style={[styles.play,busy&&{opacity:.5}]}><WebSafeIcon name={running?'stop':'play'} size={22} color="#E5DDF3"/><Text style={styles.playText}>{busy?'Preparing soundscape…':running?'Stop soundscape':'Play soundscape'}</Text></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={busy?'Preparing soundscape':running?'Stop soundscape':'Play soundscape'} accessibilityState={{disabled:busy}} disabled={busy} onPress={()=>running?stop():void start()} style={[styles.play,busy&&{opacity:.5}]}><WebSafeIcon name={running?'stop':'play'} size={22} color="#E5DDF3"/><Text style={styles.playText}>{busy?'Preparing soundscape…':running?'Stop soundscape':'Play soundscape'}</Text></Pressable>
    {error?<Text accessibilityRole="alert" style={styles.error}>{error}</Text>:null}
    <Text style={styles.caption}>Start at a comfortable low volume. The sound fades in gently and timed sessions fade out. Leaving this screen stops playback. Background timer timing depends on the device.</Text>
   </ScrollView>
