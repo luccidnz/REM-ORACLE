@@ -54,11 +54,17 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  // Renaissance forms retain ID palette, family assignment and centre, while
  // replacing the former ornamental silhouettes with continuous spatial structures.
  const blade=(sheet:number,path:(u:number)=>P,width:(u:number)=>number,roll:number)=>{
-  grid(sheet,steps,sides,(u,v)=>{
-   const p=path(u),lo=path(Math.max(0,u-.001)),hi=path(Math.min(1,u+.001));
+  let previous:P|null=null;
+  const frames=Array.from({length:steps+1},(_,i)=>{
+   const u=i/steps,p=path(u),lo=path(Math.max(0,u-.001)),hi=path(Math.min(1,u+.001));
    const t=unit(hi.map((x,j)=>x-lo[j]!) as P);
-   const ref:P=[Math.cos(roll+a.phase),0,Math.sin(roll+a.phase)];
-   const n=unit(cross(t,ref)),b=unit(cross(t,n));
+   const ref:P=Math.abs(t[1])>.85?[1,0,0]:[0,1,0];
+   const projected=previous?previous.map((x,j)=>x-dot(previous!,t)*t[j]!) as P:cross(t,ref);
+   const n=unit(Math.hypot(...projected)<.0001?cross(t,ref):projected),b=unit(cross(t,n));
+   previous=n;return {p,n,b};
+  });
+  grid(sheet,steps,sides,(u,v)=>{
+   const {p,n,b}=frames[Math.round(u*steps)]!;
    const angle=roll+u*2.7+a.phase*.3;
    const w=(v-.5)*2*width(u),fold=.16*Math.sin(v*Math.PI*2)*Math.sin(u*Math.PI);
    return p.map((x,j)=>x+w*(n[j]!*Math.cos(angle)+b[j]!*Math.sin(angle))+fold*b[j]!) as P;
