@@ -2,6 +2,7 @@ export type RecoverableDraft={title:string;content:string;dreamDate:string;isLuc
 export function hasRecoverableDraft(d:RecoverableDraft,today:string){
  return Boolean(d.title.trim()||d.content.trim()||d.isLucid||d.dreamDate!==today);
 }
+export function draftReadState(raw:string|null):'empty'|'recoverable'|'unreadable'{return raw===null?'empty':parseRecoverableDraft(raw)?'recoverable':'unreadable';}
 export function parseRecoverableDraft(raw:string|null):RecoverableDraft|null{
  if(!raw)return null;
  try{

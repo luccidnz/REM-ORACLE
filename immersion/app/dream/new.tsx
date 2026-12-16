@@ -22,7 +22,7 @@ import { todayIso } from '@/utils/date';
 import { colours, gradients, radius, shadows, spacing, typography } from '@/theme/tokens';
 import { deleteTransientAudio } from '@/services/audio/transientAudio';
 import {loadDraft,saveDraft,clearDraft} from '@/services/draft/draftStorage';
-import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft,captureDateOffset,captureWordCount} from '@/core/map/draftRecovery';
+import {hasRecoverableDraft,parseRecoverableDraft,encodeRecoverableDraft,captureDateOffset,captureWordCount,draftReadState} from '@/core/map/draftRecovery';
 
 
 async function restorePlaybackMode() {
@@ -57,20 +57,40 @@ export default function NewDreamScreen() {
   const [draftReady,setDraftReady]=useState(false);
   const [recovered,setRecovered]=useState(false);
   const [draftStorageError,setDraftStorageError]=useState(false);
+  const [draftReadBlocked,setDraftReadBlocked]=useState(false);
+  const [draftRetry,setDraftRetry]=useState(0);
+  const [draftStatus,setDraftStatus]=useState<'idle'|'writing'|'verified'>('idle');
+  const [writeRetry,setWriteRetry]=useState(0);
   const discardingRef=useRef(false);
   const draftSaved=useRef(false);
   const draftAlive=useRef(false);
   useEffect(()=>{
-    let alive=true;draftAlive.current=true;
-    void loadDraft().then(raw=>{if(!alive)return;const prior=parseRecoverableDraft(raw);if(prior){setTitle(prior.title);setContent(prior.content);setDreamDate(prior.dreamDate);setIsLucid(prior.isLucid);setRecovered(true);draftSaved.current=true;}}).catch(()=>{if(alive)setDraftStorageError(true);}).finally(()=>{if(alive)setDraftReady(true);});
+    let alive=true;draftAlive.current=true;setDraftReady(false);setDraftReadBlocked(false);
+    void loadDraft().then(raw=>{
+      if(!alive)return;
+      if(draftReadState(raw)==='unreadable'){setDraftReadBlocked(true);return;}
+      const prior=parseRecoverableDraft(raw);
+      if(prior){setTitle(prior.title);setContent(prior.content);setDreamDate(prior.dreamDate);setIsLucid(prior.isLucid);setRecovered(true);draftSaved.current=true;setDraftStatus('verified');}
+      else{draftSaved.current=false;setDraftStatus('idle');}
+      setDraftStorageError(false);setDraftReady(true);
+    }).catch(()=>{if(alive)setDraftReadBlocked(true);});
     return()=>{alive=false;draftAlive.current=false;};
-  },[]);
+  },[draftRetry]);
   useEffect(()=>{
     if(!draftReady||discardingRef.current||savedRef.current)return;
+    let latest=true;
     const draft={title,content,dreamDate,isLucid};
-    if(hasRecoverableDraft(draft,todayIso())){draftSaved.current=true;void saveDraft(encodeRecoverableDraft(draft)).then(()=>{if(draftAlive.current)setDraftStorageError(false);}).catch(()=>{if(draftAlive.current)setDraftStorageError(true);});}
-    else if(draftSaved.current){draftSaved.current=false;void clearDraft().catch(()=>{if(draftAlive.current)setDraftStorageError(true);});}
-  },[draftReady,title,content,dreamDate,isLucid]);
+    const finish=(status:'idle'|'verified')=>{if(latest&&draftAlive.current){setDraftStorageError(false);setDraftStatus(status);}};
+    const fail=()=>{if(latest&&draftAlive.current){setDraftStorageError(true);setDraftStatus('idle');}};
+    if(hasRecoverableDraft(draft,todayIso())){
+      draftSaved.current=true;setDraftStatus('writing');
+      void saveDraft(encodeRecoverableDraft(draft)).then(()=>finish('verified')).catch(fail);
+    }else if(draftSaved.current){
+      setDraftStatus('writing');
+      void clearDraft().then(()=>{if(latest)draftSaved.current=false;finish('idle');}).catch(fail);
+    }else finish('idle');
+    return()=>{latest=false;};
+  },[draftReady,title,content,dreamDate,isLucid,writeRetry]);
   const contentRef = useRef<TextInput>(null);
   const audioUriRef = useRef<string | null>(null);
   const savedRef = useRef(false);
@@ -106,7 +126,9 @@ export default function NewDreamScreen() {
   const wordCount=useMemo(()=>captureWordCount(content),[content]);
   const dirty=Boolean(title.trim()||content.trim()||audioUri||recorderState.isRecording||isLucid||dreamDate!==todayIso());
   const confirmLeave=useCallback((action?:Parameters<typeof navigation.dispatch>[0])=>{
-    if(!draftReady||busyRef.current||saving||savedRef.current||leaveRequested.current)return;
+    if(busyRef.current||saving||savedRef.current||leaveRequested.current)return;
+    // Leaving an unreadable recovery screen must never erase the unknown value.
+    if(!draftReady){if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);return;}
     const leave=()=>{if(discardingRef.current)return;discardingRef.current=true;const exitDraft=()=>{if(action)pendingLeave.current=action;else leaveRequested.current=true;setAllowLeave(true);};void clearDraft().then(exitDraft).catch(()=>{discardingRef.current=false;setDraftStorageError(true);OracleAlert.alert('Unable to clear draft recovery','The recovery copy may remain on this device. You can retry, or leave without confirming deletion.',[{text:'Stay',style:'cancel'},{text:'Leave anyway',onPress:()=>{discardingRef.current=true;exitDraft();}}]);});};
     if(!dirty&&!recordingRef.current){leave();return;}
     OracleAlert.alert('Leave this dream unfinished?','Your unsaved words, recovery copy and voice note will be discarded. You can keep writing instead.',[
@@ -272,7 +294,7 @@ Your draft is still here so you can try again.`);
         <View style={[styles.header,compact&&styles.headerWrap]}>
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream entry" style={styles.close} disabled={busy||saving} onPress={discardAndClose}><WebSafeIcon name="close" size={30} color={colours.text} /></Pressable>
           <Text style={[styles.headerTitle,compact&&{flex:1,textAlign:'center',fontSize:18}]}>Record Dream</Text>
-          <Pressable accessibilityRole="button" disabled={busy||saving||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
+          <Pressable accessibilityRole="button" disabled={!draftReady||busy||saving||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={[styles.saveMini, (!title || !content) && styles.muted]} onPress={() => { void save(); }}><Text style={styles.saveMiniText}>Save</Text></Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {!canCreate ? (
@@ -286,7 +308,9 @@ Your draft is still here so you can try again.`);
 
           {vaultError||vaultLoading?<Text accessibilityRole="alert" style={styles.error}>{vaultError?'The dream vault could not be verified. Keep your draft; saving is paused until a successful vault read.':'Checking the dream vault before saving…'}</Text>:null}
           {recovered?<View style={{padding:12,borderRadius:12,backgroundColor:'#25233A',marginBottom:10}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Recovered unfinished dream</Text><Text style={{...typography.caption,color:colours.textMuted}}>Your text was restored from this device. Voice notes are not recovered.</Text></View>:null}
-          {draftStorageError?<Text accessibilityRole="alert" style={styles.error}>Draft recovery storage unavailable. Save the dream before leaving.</Text>:null}
+          {draftReadBlocked?<GlassCard style={{padding:14,gap:10}}><Text accessibilityRole="alert" style={styles.error}>Existing draft recovery could not be read. It has not been replaced or cleared.</Text><Text style={styles.boundary}>Retry first. If you deliberately discard the unreadable recovery copy, its contents may be lost.</Text><OracleButton label="Retry draft recovery" secondary onPress={()=>setDraftRetry(v=>v+1)}/><Pressable accessibilityRole="button" disabled={busy} style={{minHeight:44,justifyContent:'center'}} onPress={()=>OracleAlert.alert('Discard unreadable draft?','This deletes only the unfinished recovery copy, not saved dreams. It cannot be undone.',[{text:'Cancel',style:'cancel'},{text:'Discard recovery copy',style:'destructive',onPress:()=>{if(busyRef.current)return;busyRef.current=true;setBusy(true);void clearDraft().then(()=>setDraftRetry(v=>v+1)).catch(()=>OracleAlert.alert('Recovery copy not cleared','The removal could not be verified. Retry recovery.')).finally(()=>{busyRef.current=false;setBusy(false);});}}])}><Text style={styles.error}>Discard unreadable recovery copy</Text></Pressable></GlassCard>:!draftReady?<Text accessibilityLiveRegion="polite" style={styles.boundary}>Checking unfinished dream recovery…</Text>:null}
+          {draftStorageError?<View><Text accessibilityRole="alert" style={styles.error}>Draft recovery could not be verified. Your current words remain on screen.</Text><Pressable accessibilityRole="button" onPress={()=>setWriteRetry(v=>v+1)} disabled={busy||saving} style={{minHeight:44,justifyContent:'center'}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry draft backup</Text></Pressable></View>:null}
+          {draftReady&&!draftStorageError&&draftStatus!=='idle'?<Text accessibilityLiveRegion="polite" style={styles.boundary}>{draftStatus==='writing'?'Verifying local draft…':'Local text recovery verified · not yet a journal entry'}</Text>:null}
           <View style={styles.entryHeader}>
             <Image accessible={false} source={require('../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.entryArt} />
             <LinearGradient colors={['rgba(9,10,25,0.64)', 'rgba(9,10,25,0.94)']} style={StyleSheet.absoluteFill} />
@@ -361,7 +385,7 @@ Your draft is still here so you can try again.`);
             <View style={styles.optionRow}>
               <View style={[styles.optionIcon, { backgroundColor: 'rgba(255,105,200,0.11)' }]}><WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic-outline'} size={23} color={colours.pink} /></View>
               <View style={styles.optionText}><Text style={styles.optionTitle}>{recorderState.isRecording ? `Recording · ${seconds}s` : audioUri ? 'Voice note attached' : canRecordAudio ? 'Private voice note' : 'Pro voice memories'}</Text><Text style={styles.optionBody}>{audioUri ? 'Stored with this dream on your device.' : canRecordAudio ? 'Optional audio memory, kept locally.' : `The free tier includes ${audioLimit} attached voice memories.`}</Text></View>
-              <Pressable accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Stop recording' : canRecordAudio ? 'Record voice note' : 'View Pro voice memories'} disabled={busy||saving} style={[styles.recordButton, recorderState.isRecording && styles.recording,(busy||saving)&&{opacity:.5}]} onPress={() => { void toggleRecording(); }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={recorderState.isRecording ? 'Stop recording' : canRecordAudio ? 'Record voice note' : 'View Pro voice memories'} disabled={!draftReady||busy||saving} style={[styles.recordButton, recorderState.isRecording && styles.recording,(busy||saving)&&{opacity:.5}]} onPress={() => { void toggleRecording(); }}>
                 <WebSafeIcon name={recorderState.isRecording ? 'stop' : 'mic'} size={20} color={colours.white} />
               </Pressable>
             </View>
@@ -375,7 +399,7 @@ Your draft is still here so you can try again.`);
           </GlassCard>
 
           {formError ? <Text accessibilityRole="alert" style={styles.error}>{formError}</Text> : null}
-          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={busy||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={styles.primary} />
+          <OracleButton label={canCreate ? 'Save & enter the dream' : 'View Pro options'} onPress={() => { void save(); }} loading={saving} disabled={!draftReady||busy||vaultLoading||Boolean(vaultError)||Boolean(savedDreamId)} style={styles.primary} />
           {hasRecoverableDraft({title,content,dreamDate,isLucid},todayIso())&&!audioUri&&!recorderState.isRecording?<Pressable accessibilityRole="button" disabled={busy||saving||!draftReady} onPress={()=>void keepForLater()} style={{minHeight:48,marginTop:10,borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,alignItems:'center',justifyContent:'center',backgroundColor:'#211A35'}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Keep draft for later</Text></Pressable>:null}
           <Text style={styles.boundary}>Unfinished text is kept locally for recovery until saved or discarded. Voice notes are not recovered.</Text>
           <Text style={styles.boundary}>Symbolic reflection only — not diagnosis, prediction, or objective truth.</Text>

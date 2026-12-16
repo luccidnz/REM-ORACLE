@@ -19,6 +19,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Record isolated QA source revision
+        run: |
+          mkdir -p android-qa
+          git rev-parse HEAD > android-qa/source-revision.txt
       - name: Assemble exact source
         run: bash scripts/prepare-source.sh
       - name: Install dependencies

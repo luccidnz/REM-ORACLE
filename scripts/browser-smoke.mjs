@@ -49,6 +49,15 @@ try{
  await waitText('Dream Map');
  assert.equal(await page.evaluate(()=>crossOriginIsolated),true,'SQLite isolation headers');
  step('First launch and private vault boot');
+ await page.evaluate(()=>localStorage.setItem('rem-oracle.private-draft.v1','{fictional-unreadable'));
+ await label('Record a dream').click();
+ await waitText('Existing draft recovery could not be read. It has not been replaced or cleared.');
+ assert.equal(await label('Dream title').isEditable(),false);
+ await text('Retry draft recovery').click();await waitText('Existing draft recovery could not be read. It has not been replaced or cleared.');
+ await label('Close dream entry').click();await waitText('Dream Map');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.private-draft.v1')),'{fictional-unreadable');
+ await page.evaluate(()=>localStorage.removeItem('rem-oracle.private-draft.v1'));
+ step('Unreadable recovery is preserved across retry and exit');
  const create=async(title,content)=>{
    await label('Record a dream').click();
    await label('Dream title').fill(title);
@@ -65,6 +74,7 @@ try{
  await label('Dream title').fill('Recovered smoke memory');
  await label('Dream memory').fill('A fictional unfinished memory for recovery testing.');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.private-draft.v1')||'null')?.title==='Recovered smoke memory');
+ await waitText('Local text recovery verified · not yet a journal entry');
  const dialogMessages=[];
  page.on('dialog',dialog=>{dialogMessages.push(dialog.message());void dialog.accept();});
  await page.reload({waitUntil:'domcontentloaded'});
