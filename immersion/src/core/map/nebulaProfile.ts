@@ -6,3 +6,8 @@ export function nebulaProfile(themeKey:string){
  return {cos:Math.cos(angle),sin:Math.sin(angle),fold:.75+((n>>>10)&255)/255*.5,offset:((n>>>18)&255)/255*2-1};
 }
 export function nebulaOctaveCount(octaves:number){return Number.isFinite(octaves)?Math.max(1,Math.min(4,Math.round(octaves))):1;}
+
+// Each existing realm receives a distinct macrostructure, not a colour preset.
+export function realmTopology(key:string):number{
+ switch(key){case 'oracle':return 0;case 'midnight':return 1;case 'forest':return 2;case 'ocean':return 3;case 'ember':return 4;default:return (hashString('realm/'+key)>>>0)%5;}
+}
