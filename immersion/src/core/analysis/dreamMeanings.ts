@@ -450,12 +450,18 @@ export function interpretDreamMeanings(content:string){
  const narrative=dreamNarrative(content);
  const reportedFeelings=narrative.distinct.slice(0,8);
  // Complement the motif reading only when the account contains direct feeling evidence.
- if(matches.length&&narrative.waking.length&&narrative.cues.some(c=>c.phase!=='waking')){
+ if(narrative.waking.length&&narrative.cues.some(c=>c.phase!=='waking')){
   together.push('Your account includes feelings elsewhere in the dream report as well as on waking ('+narrative.waking.join(', ')+'). The contrast may help you decide which symbolic associations fit, without assuming that one feeling caused another.');
   spiritualTogether.push('Consider the feelings on waking ('+narrative.waking.join(', ')+') alongside the other feelings you recorded. The difference or continuity may offer a personal contemplative focus beyond the images alone.');
- }else if(matches.length&&reportedFeelings.length>1){
-  together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. The same image may carry different associations depending on those feelings.');
-  spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the imagery. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
+ }else if(reportedFeelings.length>1){
+  together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. If you recall an image, its associations may differ depending on those feelings.');
+  spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the experience. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
  }
- return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0&&!context.symbolic.length};
+ if(!matches.length&&!together.length&&reportedFeelings.length===1){
+  const word=reportedFeelings[0]!;
+  const phase=narrative.waking.length?'on waking':narrative.inDream.length?'in the dream':'with timing not specified';
+  together.push('You explicitly describe '+word+' ('+phase+'). Even without a recognised dictionary image, that feeling is a detail you can reflect on. Consider when you first noticed it and what you remember around it.');
+  spiritualTogether.push('You may contemplate the feeling you named, '+word+', as part of your own experience. You do not need to attach a spiritual cause or meaning to it.');
+ }
+ return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0&&!together.length};
 }

@@ -175,3 +175,16 @@ test('targeted matching is identical to a filtered full reading and compound phr
  assert.ok(matchDreamMeanings('I ran across a field.').some(m=>m.entry.id==='running'));
  assert.deepEqual(matchDreamMeanings(text,new Set()),[]);
 });
+
+test('explicit feelings can support both lenses even without dictionary images',()=>{
+ const single=interpretDreamMeanings('I woke feeling calm.');
+ assert.equal(single.matches.length,0);
+ assert.equal(single.limited,false);
+ assert.ok(single.together.some(p=>p.includes('calm (on waking)')));
+ assert.ok(single.spiritualTogether.some(p=>p.includes('calm')));
+ const mixed=interpretDreamMeanings('In my dream, I felt calm. I woke feeling worried.');
+ assert.ok(mixed.together.some(p=>p.includes('on waking (worried)')));
+ assert.ok(mixed.spiritualTogether.some(p=>p.includes('worried')));
+ const none=interpretDreamMeanings('Something happened.');
+ assert.equal(none.limited,true);assert.deepEqual(none.together,[]);
+});
