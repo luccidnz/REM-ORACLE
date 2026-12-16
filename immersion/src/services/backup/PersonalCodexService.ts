@@ -69,9 +69,16 @@ export const PersonalCodexService={
    const result=await DocumentPicker.getDocumentAsync({type:['application/json','text/json','text/plain'],copyToCacheDirectory:true,multiple:false});
    if(result.canceled)return null;
    const asset=result.assets[0];if(!asset)throw Error('No codex file selected.');
-   if(typeof asset.size==='number'&&asset.size>MAX)throw Error('Personal codex is too large.');
-   const info=await FileSystem.getInfoAsync(asset.uri);if(!info.exists||info.isDirectory||info.size>MAX)throw Error('Personal codex is too large or unavailable.');
-   const sealed=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});parseNativeCodexEnvelope(sealed);return sealed;
+   // Only discard Expo's own temporary picker copy, never the original
+   // selected document or any unrelated app cache path.
+   const prefix=FileSystem.cacheDirectory?FileSystem.cacheDirectory+'DocumentPicker/':null;
+   const leaf=prefix&&asset.uri.startsWith(prefix)?asset.uri.slice(prefix.length):'';
+   const ownPickerCopy=Boolean(leaf&&/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(leaf));
+   try{
+    if(typeof asset.size==='number'&&asset.size>MAX)throw Error('Personal codex is too large.');
+    const info=await FileSystem.getInfoAsync(asset.uri);if(!info.exists||info.isDirectory||info.size>MAX)throw Error('Personal codex is too large or unavailable.');
+    const sealed=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});parseNativeCodexEnvelope(sealed);return sealed;
+   }finally{if(ownPickerCopy)await FileSystem.deleteAsync(asset.uri,{idempotent:true}).catch(()=>{});}
   }finally{picking=false;}
  },
  open:unsealNativeCodex,
