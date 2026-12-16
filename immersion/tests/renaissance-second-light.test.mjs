@@ -1,0 +1,56 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {agencyCues,narrativeLens,agencyObservatory} from '../.core-build/src/core/analysis/narrativeLens.js';
+import {encodePersonalCodex,decodePersonalCodex,mergePersonalCodex} from '../.core-build/src/core/analysis/personalCodex.js';
+import {orbAppearance} from '../.core-build/src/core/map/orbAppearance.js';
+import {astralMesh} from '../.core-build/src/core/map/astralGeometry.js';
+import {realmTopology} from '../.core-build/src/core/map/nebulaProfile.js';
+
+test('agency lens grounds choice, constraint and accomplishment in exact wording',()=>{
+ const content="I decided to enter. I couldn't open the door. I tried to turn the key but I managed to find another way.";
+ const cues=agencyCues(content);
+ assert.deepEqual(cues.map(c=>c.kind),['choice','constraint','attempt','achievement']);
+ for(const cue of cues)assert.equal(content.slice(cue.index,cue.index+cue.wording.length),cue.wording);
+ assert.ok(narrativeLens(content).reflection.includes('expressed choice'));
+ assert.deepEqual(agencyCues('He said I decided to leave. If I managed to cross. The girl tried to open the door. I did not choose to go.'),[]);
+ assert.equal(narrativeLens('The sky was blue.').reflection,null);
+});
+test('agency observatory counts distinct records, preserves ordering and limits pages',()=>{
+ const d=(id,content)=>({id,title:id,content,dreamDate:'2026-01-01',createdAt:'2026-01-01T00:00:00Z'});
+ const a=d('a','I tried to open it. I managed to climb. I tried to jump. I managed to land.');
+ const b=d('b','I tried to walk. I managed to leave.');
+ const out=agencyObservatory([a,b,a]);
+ const group=out.groups.find(g=>g.key==='attempt>achievement');
+ assert.equal(out.total,2);assert.equal(group.records.length,2);
+ assert.deepEqual(group.records[0].wording,['I tried to open it','I managed to climb']);
+ const many=Array.from({length:205},(_,i)=>d('x'+i,'I decided to stay.'));
+ assert.equal(agencyObservatory(many,0).checked,100);
+ assert.equal(agencyObservatory(many,99).checked,5);
+});
+test('personal codex validates version, rejects duplicate IDs, preserves Unicode and current notes',()=>{
+ const original=[{motifId:'water',note:'Whānau at the awa 🌊'},{motifId:'door',note:'A new beginning'}];
+ assert.deepEqual(decodePersonalCodex(encodePersonalCodex(original)),original);
+ assert.throws(()=>decodePersonalCodex(JSON.stringify({format:'rem-oracle-personal-codex',version:2,notes:original})),/Unsupported/);
+ assert.throws(()=>encodePersonalCodex([...original,original[0]]),/duplicate/);
+ assert.throws(()=>encodePersonalCodex([{motifId:'water',note:'a'.repeat(401)}]),/Invalid/);
+ assert.throws(()=>decodePersonalCodex(JSON.stringify({format:'rem-oracle-backup',version:1,dreams:[]})),/Unsupported/);
+ assert.deepEqual(mergePersonalCodex([{motifId:'water',note:'My own current note'}],original),{notes:[{motifId:'water',note:'My own current note'},original[1]],added:1,skipped:1});
+});
+test('new astral forms remain within the existing highest mesh budget, with finite vertices at every quality',()=>{
+ const families=new Set();
+ for(let i=0;i<80;i++){
+  const a=orbAppearance('renaissance-'+i);families.add(a.family);
+  for(const quality of ['battery','balanced','high']){
+   const m=astralMesh(a,quality);
+   assert.ok(m.positions.length/3<=1815);
+   assert.ok(m.indices.length/3<=3200);
+   assert.ok(m.positions.every(Number.isFinite));
+   assert.ok(m.indices.every(i=>i>=0&&i<m.positions.length/3));
+  }
+ }
+ assert.equal(families.size,5);
+});
+test('five original atmosphere keys get unique large-scale topologies',()=>{
+ assert.deepEqual(['oracle','midnight','forest','ocean','ember'].map(realmTopology),[0,1,2,3,4]);
+ assert.ok(realmTopology('unknown')>=0&&realmTopology('unknown')<5);
+});
