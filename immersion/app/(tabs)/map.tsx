@@ -109,11 +109,12 @@ export default function DreamMapScreen() {
   const [sceneActive, setSceneActive] = useState(true);
   useFocusEffect(useCallback(() => {
     setSceneActive(AppState.currentState !== 'background' && AppState.currentState !== 'inactive');
-    const syncActive=()=>setSceneActive(AppState.currentState!=='background'&&AppState.currentState!=='inactive'&&(Platform.OS!=='web'||typeof document==='undefined'||document.visibilityState!=='hidden'));
+    const syncActive=(state=AppState.currentState)=>setSceneActive(state!=='background'&&state!=='inactive'&&(Platform.OS!=='web'||typeof document==='undefined'||document.visibilityState!=='hidden'));
+    const syncDocument=()=>syncActive();
     syncActive();
     const subscription = AppState.addEventListener('change', syncActive);
-    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',syncActive);
-    return () => { subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',syncActive); setSceneActive(false); };
+    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',syncDocument);
+    return () => { subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',syncDocument); setSceneActive(false); };
   }, []));
   const player = useAudioPlayer(AUDIO_SOURCES[universe.value.soundscape]);
   const playbackStatus=useAudioPlayerStatus(player);
@@ -127,7 +128,7 @@ export default function DreamMapScreen() {
   const startAmbience=useCallback(()=>{
     if(playingOwner.current===player&&player.playing)return;
     stopFade();
-    if(playingOwner.current&&playingOwner.current!==player){try{playingOwner.current.pause();}catch{/* old player disposed */}}
+    if(playingOwner.current&&playingOwner.current!==player){try{playingOwner.current.volume=0;}catch{/* old player disposed */}try{playingOwner.current.pause();}catch{/* old player disposed */}}
     playingOwner.current=null;player.loop=true;player.volume=0;player.play();playingOwner.current=player;
     const generation=fadeGeneration.current,started=Date.now();
     const timer=setInterval(()=>{
@@ -138,6 +139,7 @@ export default function DreamMapScreen() {
   },[player,stopFade]);
   const pauseAmbience=useCallback(()=>{
     if(playingOwner.current===player){stopFade();playingOwner.current=null;}
+    try{player.volume=0;}catch{/* player disposed */}
     try{player.pause();}catch{/* player disposed */}
   },[player,stopFade]);
 

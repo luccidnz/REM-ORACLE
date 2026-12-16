@@ -1,6 +1,7 @@
 export const MATERIALS=['original','crystal','ethereal','ember'] as const;
 export type UniverseMaterial=typeof MATERIALS[number];
-export const VOLUMES=[.06,.16,.28] as const;
+export const VOLUMES=[.02,.06,.16,.28] as const;
+export const VOLUME_LABELS=['Near silent','Whisper','Soft','Full'] as const;
 export const SOUNDSCAPES=['tidal-veil','mist-forest','astral-current'] as const;
 export type Soundscape=typeof SOUNDSCAPES[number];
 export const SOUNDSCAPE_INFO:Record<Soundscape,{label:string;description:string}>={

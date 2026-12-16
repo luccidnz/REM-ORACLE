@@ -3,6 +3,7 @@
 // All audio is local. No high pitched drones, bells, samples or external licences.
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {narrowbandMetric,verifySpectrumDetector} from './ambience-spectrum.mjs';
 const rate=24000,seconds=36,N=rate*seconds,TAU=2*Math.PI;
 function noise(seed){let x=seed>>>0;const a=new Float32Array(N);for(let i=0;i<N;i++){x^=x<<13;x^=x>>>17;x^=x<<5;a[i]=(x>>>0)/2147483648-1;}return a;}
 function low(input,hz){const k=1-Math.exp(-TAU*hz/rate),a=new Float32Array(N);let y=0;for(let j=0;j<2;j++)for(let i=0;i<N;i++){y+=k*(input[i]-y);if(j===1)a[i]=y;}return a;}
@@ -71,8 +72,17 @@ function signature(buffer){
  return {envelope:bins.map(x=>x/Math.max(mean,1e-9)),derivative:Math.sqrt(high/Math.max(low,1e-9))};
 }
 const dir=process.argv[2];if(!dir)throw Error('Specify audio output directory');mkdirSync(dir,{recursive:true});
+verifySpectrumDetector();
 const signatures=[];
-for(const [name,make] of [['tidal-veil',tidal],['mist-forest',forest],['astral-current',astral]]){const pcm=encode(name,make());signatures.push({name,...signature(pcm)});writeFileSync(join(dir,name+'.wav'),pcm);}
+for(const [name,make] of [['tidal-veil',tidal],['mist-forest',forest],['astral-current',astral]]){
+ const pcm=encode(name,make());
+ for(let channel=0;channel<2;channel++){
+  const metric=narrowbandMetric(i=>pcm.readInt16LE(44+i*4+channel*2)/32768,rate,N);
+  if(metric.frames<4||metric.share>.25)throw Error('Soundscape has a concentrated spectral peak: '+name+' '+JSON.stringify(metric));
+  console.log(name+' channel '+channel+': narrowband share '+metric.share.toFixed(4)+' around '+Math.round(metric.hz)+' Hz ('+metric.frames+' frames)');
+ }
+ signatures.push({name,...signature(pcm)});writeFileSync(join(dir,name+'.wav'),pcm);
+}
 for(let i=0;i<signatures.length;i++)for(let j=i+1;j<signatures.length;j++){
  const a=signatures[i],b=signatures[j];const difference=Math.sqrt(a.envelope.reduce((s,x,k)=>s+(x-b.envelope[k])**2,0)/a.envelope.length);
  if(!Number.isFinite(difference)||difference<.12)throw Error('Soundscapes lack distinct dynamics: '+a.name+' / '+b.name);

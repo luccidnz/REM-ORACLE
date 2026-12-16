@@ -423,12 +423,16 @@ try{
  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'null')?.material==='crystal',preferenceKey);
  step('Live material comparison preserves preferences until explicit Apply');
  await text('Mist Forest').click();
- await text('Whisper').click();
+ await text('Near silent').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.volume===.02);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='mist-forest');
  const playSound=label('Play soundscape'),muteSound=label('Mute soundscape');
  if(await muteSound.isVisible())await muteSound.click();
  await playSound.click();await muteSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume<=.22&&/mist.?forest/i.test(a.currentSrc||a.src)));
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume>0&&a.volume<=.016));
+ await text('Whisper').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.volume>.04&&a.volume<=.047));
  await text('Astral Current').click();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&/astral.?current/i.test(a.currentSrc||a.src))&&[...window.__oracleMedia].every(a=>a.paused||/astral.?current/i.test(a.currentSrc||a.src)));
  await text('Tidal Veil').click();
