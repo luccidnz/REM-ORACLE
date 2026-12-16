@@ -410,6 +410,16 @@ try{
  await text('All').click();
  await label('Search map dreams').fill('smoke river mood:calm');
  await label('Focus Browser smoke river').click();
+ // Short phone viewport: Atlas filters must not squeeze results out of view.
+ await page.setViewportSize({width:480,height:300});
+ await text('Dream Atlas').click();
+ await label('Search map dreams').fill('smoke river');
+ await label('Focus Browser smoke river').scrollIntoViewIfNeeded();
+ await label('Focus Browser smoke river').click();
+ await label('Universe Studio').click();
+ await text('Return to universe').click();
+ await capture('seventh-light-compact-atlas-studio');
+ await page.setViewportSize({width:412,height:840});
  await label('Universe Studio').click();
  await waitText('Sculpture material');
  // Material acceptance: identical focused dream, camera and reduced-motion
