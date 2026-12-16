@@ -50,7 +50,8 @@ test('new astral forms remain within the existing highest mesh budget, with fini
  }
  assert.equal(families.size,5);
 });
-test('five original atmosphere keys get unique large-scale topologies',()=>{
- assert.deepEqual(['oracle','midnight','forest','ocean','ember'].map(realmTopology),[0,1,2,3,4]);
+test('all four selectable atmosphere keys get unique large-scale topologies',()=>{
+ assert.deepEqual(['oracle','aurora','abyss','ember'].map(realmTopology),[0,2,1,4]);
+ assert.equal(realmTopology('ocean'),3);
  assert.ok(realmTopology('unknown')>=0&&realmTopology('unknown')<5);
 });
