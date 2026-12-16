@@ -76,3 +76,18 @@ test('apparent waking requires the reported recognition of continued dreaming',(
  assert.ok(r.spiritual.some(s=>s.includes('does not establish that waking reality is a dream')));
  assert.ok(!contextualReflections('I thought I was awake. I made a cup of tea.').anchors.some(a=>a.id==='apparent-awakening'));
 });
+
+test('changed intention and recognition despite appearance remain grounded in exact reported wording',()=>{
+ const input='I wanted to leave, but decided to stay with my friend. I knew it was my sister, but she looked different.';
+ const r=contextualReflections(input);
+ assert.ok(r.anchors.some(a=>a.id==='changed-intention'));
+ assert.ok(r.anchors.some(a=>a.id==='changed-identity'));
+ for(const a of r.anchors)for(const wording of a.wording)assert.ok(input.includes(wording));
+ assert.ok(!contextualReflections('I wondered if I wanted to leave, but decided to stay.').anchors.some(a=>a.id==='changed-intention'));
+ assert.ok(!contextualReflections('My sister looked different.').anchors.some(a=>a.id==='changed-identity'));
+});
+test('reported speech from another person is not a first-person feeling cue',()=>{
+ assert.deepEqual(dreamNarrative('My sister said “I felt sad.” I felt calm.').distinct,['calm']);
+ assert.deepEqual(dreamNarrative('He told me that I felt afraid.').distinct,[]);
+ assert.deepEqual(dreamNarrative('I said “I felt sad.”').distinct,['sad']);
+});

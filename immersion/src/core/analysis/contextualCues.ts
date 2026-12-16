@@ -42,6 +42,7 @@ export function contextualReflections(content:string){
    const index=m.index??0;
    const before=original.slice(Math.max(0,index-45),index).split(/[.!?;,\n]|\b(?:but|however)\b/i).pop()??'';
    if(positiveOnly&&/\b(?:not|never|no|nobody|no one|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/i.test(before))continue;
+   if(positiveOnly&&/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s*$/i.test(before))continue;
    if(m[0].length<=180)return {wording:content.slice(index,index+m[0].length),match:m};
   }
   return null;
@@ -130,6 +131,20 @@ export function contextualReflections(content:string){
   symbolic.push('You describe believing you had awakened and later recognising that you were still dreaming. That reported apparent awakening is a useful part of the narrative in its own right, rather than an ordinary change of location.');
   spiritual.push('The change from assumed waking to recognition may invite contemplation of how awareness shifts within experience. The account does not establish that waking reality is a dream.');
   questions.push('What detail helped you recognise that the apparent awakening was still part of the dream?');
+ }
+ const reversal=evidence(/\bi (?:wanted|intended|planned) to (?:leave|go|run|escape|hide|stay|follow|return|help|speak|fight|wait|enter)\b[^.!?;\n]{0,65}?\bbut\s+(?:i\s+)?(?:chose|decided)\s+(?:instead\s+)?to\s+[^.!?;\n]{2,65}/i,true);
+ if(reversal){
+  anchor('changed-intention','An intention and a different choice',[reversal.wording]);
+  symbolic.push('You describe an intention followed by a different choice. That distinction offers a particular moment of agency to explore: what made one response more possible or appropriate than the other?');
+  spiritual.push('A change of intention may be contemplated as an image of discernment and freedom to respond. It does not require an assumption that the choice was guided by an outside force.');
+  questions.push('What mattered to you at the moment you chose differently from what you initially intended?');
+ }
+ const identity=evidence(/\b(?:i knew|i recognised|i recognized) (?:it was|that it was|he was|she was) (?:my (?:mother|father|mum|dad|brother|sister|friend|partner|grandmother|grandfather))\s*,?\s*but\s+[^.!?;\n]{0,65}\b(?:looked different|had a different face|didn't look like (?:himself|herself|them)|did not look like (?:himself|herself|them))\b/i,true);
+ if(identity){
+  anchor('changed-identity','Recognition despite a changed appearance',[identity.wording]);
+  symbolic.push('You describe knowing who someone was even though their appearance differed. The distinction between recognition and appearance may matter more than a general dictionary meaning for the figure.');
+  spiritual.push('You can contemplate recognition beyond appearance as an image of relationship or continuity, within your own understanding of consciousness. It is not proof of an identity outside the dream.');
+  questions.push('What made the person recognisable to you despite the different appearance?');
  }
  if(recurringWording(content)){
   // The recurrence interpretation comes from explicit wording, not an inferred pattern.

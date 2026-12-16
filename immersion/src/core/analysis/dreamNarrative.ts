@@ -27,6 +27,8 @@ export function explicitFeelingCues(content:string):FeelingCue[]{
   const preceding=text.slice(Math.max(0,index-64),index).split(/[.!?;\n]/).pop()??'';
   const phase:FeelingCue['phase']=/^i (?:woke|awoke)/.test(m[1]!)||/\b(?:on waking|after waking|when i woke)\s*,?\s*$/.test(preceding)?'waking':/\b(?:in (?:my|the) dream|while dreaming)\s*,?\s*$/.test(preceding)?'dream':'unspecified';
   if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s+$/.test(preceding))continue;
+  // Explicitly reported speech by another person is not the dreamer's feeling.
+  if(/\b(?:he|she|they|someone|my (?:friend|partner|mother|father|mum|dad|brother|sister))\s+(?:said|told me|whispered|shouted)\s*(?:that\s+|[:,"“]\s*)?$/i.test(preceding))continue;
   if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]==='safe')continue;
   cues.push({feeling:m[2]!,phase,index});
   let rest=text.slice(index+m[0].length);
