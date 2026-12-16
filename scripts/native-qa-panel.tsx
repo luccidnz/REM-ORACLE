@@ -59,8 +59,10 @@ export function NativeQaPanel(){
  }
  return <View style={s.panel}>
   <Text accessibilityRole="header" style={s.title}>Native QA laboratory</Text>
+  <Text selectable style={s.note}>Build: {process.env.EXPO_PUBLIC_REM_ORACLE_BUILD??'revision unavailable'}</Text>
   <Text style={s.note}>Synthetic fixtures only. No real dream records or saved Codex are read or written. Timings are measured on this device; file sharing and graphics still need manual testing.</Text>
   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>void run()} style={s.button}><Text style={s.title}>{busy?'Running local checks…':'Run native self-test'}</Text></Pressable>
+  {results.length>0?<Text accessibilityLiveRegion="polite" style={s.note}>{results.filter(r=>r.ok).length} of 7 checks passed{busy?' · running':''}</Text>:null}
   {results.map(r=><Text key={r.label} accessibilityLiveRegion="polite" style={[s.note,{color:r.ok?'#91D8BC':'#FF98A2'}]}>{r.ok?'PASS':'FAIL'} · {r.label} · {r.ms} ms</Text>)}
   <Text style={s.title}>Astral family specimens</Text>
   <View style={s.gallery}>{specimens.map(id=><View key={id} style={s.specimen}><MoodSeal dreamId={id} size={72}/><Text style={s.note}>{orbFamilyLabels[orbAppearance(id).family]}</Text></View>)}</View>
