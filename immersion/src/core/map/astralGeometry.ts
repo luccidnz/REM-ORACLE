@@ -17,7 +17,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  const sides=quality==='high'?10:quality==='balanced'?8:6;
  // Fixed family scale preserves the silhouette at every LOD. These two
  // wide families need a little more headroom for the overview camera.
- const familyScale=a.family==='drift'?.92:a.family==='rift'?.97:1;
+ const familyScale=a.family==='drift'?.90:a.family==='rift'?.95:a.family==='veil'?.88:1;
  const vertex=(p:P,u:number,v:number,s:number)=>{const y=p[1],x=p[0]*a.spread*familyScale,z=p[2]*familyScale;const angle=torsion*y+depthArc*Math.sin(y*1.35),c=Math.cos(angle),sine=Math.sin(angle);positions.push(x*c-z*sine,y*a.stretch*familyScale,x*sine+z*c);uvs.push(u,v);sheets.push(s);return positions.length/3-1;};
  const grid=(sheet:number,rows:number,cols:number,sample:(u:number,v:number)=>P)=>{const base=positions.length/3;for(let i=0;i<=rows;i++)for(let j=0;j<=cols;j++){vertex(sample(i/rows,j/cols),i/rows,j/cols,sheet);if(i<rows&&j<cols){const k=base+i*(cols+1)+j;indices.push(k,k+cols+1,k+1,k+1,k+cols+1,k+cols+2);}}};
  // A circular tubular cross-section following a genuine 3D curve.
@@ -92,8 +92,9 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
   case 'calyx':
    // A mineral seed nested in asymmetric curved plates, not a crystal bouquet.
    crystal(0,[0,-.16,0],.35+.08*character,.86+.12*asymmetry,.34,a.phase,6);
-   for(let s=0;s<4;s++)grid(s+1,steps,sides,(u,v)=>{
-    const angle=s*tau/4+a.phase+(u-.5)*1.8+twist;
+   // Five folded plates, each ten triangles: retain the exact 62-triangle mineral budget.
+   for(let s=0;s<5;s++)grid(s+1,5,1,(u,v)=>{
+    const angle=s*tau/5+a.phase+(u-.5)*1.8+twist;
     const r=.36+.64*Math.sin(Math.PI*u),w=(v-.5)*2;
     const shell=.16+.34*Math.sin(Math.PI*u);
     return [Math.cos(angle)*r+Math.sin(angle)*w*shell,-1.05+u*2.10+.14*Math.cos(w*2.3+angle),Math.sin(angle)*r-Math.cos(angle)*w*shell+.10*Math.sin(w*3)*Math.sin(Math.PI*u)];
@@ -105,7 +106,8 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
     const side=s%2===0?1:-1,y=(s-2)*.40,angle=a.phase+s*1.9;
     crystal(s,[side*(.44+.13*Math.sin(angle)),y,.30*Math.cos(angle)],.24+.11*character,.43+.12*Math.cos(angle),.30,angle,4);
    }
-   for(let s=0;s<2;s++)blade(5+s,u=>[(s===0?1:-1)*(.28+.38*Math.sin(u*Math.PI)),(u-.5)*2.45,.30*Math.sin(u*6+a.phase+s)],u=>.07+.25*Math.sin(Math.PI*u),s*1.6);
+   // One torn ribbon uses precisely the original rift tube's triangle budget.
+   blade(5,u=>[(.28+.38*Math.sin(u*Math.PI))*Math.cos(u*4.2+a.phase),(u-.5)*2.45,.30*Math.sin(u*6+a.phase)],u=>.07+.25*Math.sin(Math.PI*u),.8);
    break;
   case 'drift':
    // Broad ink ribbons stretch away from a shared origin, with open voids.
