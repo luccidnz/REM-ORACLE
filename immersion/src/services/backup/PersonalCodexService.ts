@@ -25,7 +25,7 @@ async function verified(raw:string,pass:string){
  return sealed;
 }
 export const PersonalCodexService={
- available,localAvailable:available,isPicking:()=>picking,
+ available,localAvailable:()=>{try{storage();return true;}catch{return false;}},isPicking:()=>picking,
  hasLocal:()=>available()&&read()!==null,
  readLocal():string|null{const sealed=read();if(sealed!==null)parseNativeCodexEnvelope(sealed);return sealed;},
  async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
@@ -54,7 +54,9 @@ export const PersonalCodexService={
    if(await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8})!==sealed)throw Error('Encrypted file readback failed.');
    if(!maySave())throw Error('Codex export cancelled.');
    await Sharing.shareAsync(uri,{mimeType:'application/json',dialogTitle:'Export encrypted personal codex'});
-  }finally{await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>{});}
+   // The receiving Android app may still need its content URI after sharing
+   // returns. Retain only this encrypted cache file for OS cache eviction.
+  }catch(error){await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>{});throw error;}
  },
  async pick():Promise<string|null>{
   if(picking)throw Error('A codex file picker is already open.');
