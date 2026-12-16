@@ -19,6 +19,7 @@ export function createFragmentShader(octaves: number): string {
     uniform vec3 uPrimary;
     uniform vec3 uSecondary;
     uniform vec4 uField;
+    uniform float uRealm;
 
     float hash(vec3 p) {
       p = fract(p * 0.3183099 + vec3(.1,.2,.3));
@@ -93,6 +94,35 @@ export function createFragmentShader(octaves: number): string {
       colour+=ion*crest*.105;
       colour+=mix(uPrimary,uSecondary,.68)*smoothstep(.57,.88,cloud)*(.065+.09*ribbon);
       `:''}
+      // Macrostructures share the existing noise sample. No extra textures,
+      // raymarch or octave loops; the silhouettes differ even in greyscale.
+      vec3 horizonTint=mix(uPrimary,uSecondary,.62);
+      if(uRealm<.5){
+        // Oracle: a broken luminous aperture framed by a dark cavity.
+        float apertureR=length(vec2(p.x*.68,p.y)+vec2(.30*sin(p.z),-.2));
+        float shell=1.0-smoothstep(.08,.52,abs(apertureR-1.64-.28*cloud));
+        float cavity=1.0-smoothstep(.48,1.36,apertureR);
+        colour=colour*(1.0-.40*cavity)+horizonTint*shell*(.10+.20*veil);
+      }else if(uRealm<1.5){
+        // Midnight: vast void with a distant oblique galactic arm.
+        float arm=1.0-smoothstep(.06,.80,abs(p.y+.52*p.x+.35*sin(p.z*2.0)));
+        colour=colour*.57+horizonTint*arm*arm*(.06+.24*cloud);
+      }else if(uRealm<2.5){
+        // Forest: vertical bioluminescent curtains rising from a deep horizon.
+        float curtain=pow(.5+.5*sin(p.x*2.9+p.z*1.9+cloud*5.0),3.0);
+        float rise=smoothstep(-2.8,.9,p.y)*(1.0-smoothstep(1.3,3.5,p.y));
+        colour=colour*.62+mix(uPrimary,uSecondary,cloud)*curtain*rise*(.12+.20*veil);
+      }else if(uRealm<3.5){
+        // Ocean: wide undulating current surfaces, not vertical curtains.
+        float swell=p.y+.60*sin(p.x*1.5+p.z*.7+uTime*.012)+.30*cloud;
+        float current=pow(.5+.5*cos(swell*2.1),5.0);
+        colour=colour*.68+horizonTint*current*(.075+.16*veil);
+      }else{
+        // Ember: asymmetric fracture front around a dark basin.
+        float fault=p.y-.7*abs(p.x+.5)+.5*sin(p.z*1.8)+.5*cloud;
+        float front=1.0-smoothstep(.045,.62,abs(fault));
+        colour=colour*.72+mix(uSecondary,uPrimary,veil)*front*(.13+.24*dust);
+      }
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }
