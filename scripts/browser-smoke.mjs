@@ -468,6 +468,11 @@ try{
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');
  await label('Search the dream journal').fill('title:"browser smoke river"');
  await waitText('Browser smoke river');
+ await page.setViewportSize({width:700,height:260});
+ await label('Open dream Browser smoke river').click();
+ await label('Go back').waitFor();await label('Go back').click();await waitText('Dream Journal');
+ await page.setViewportSize({width:412,height:840});
+ step('Compact journal controls scroll and a matching dream opens in short landscape');
  assert.equal(await text('Browser smoke ocean').count(),0,'exact title field scope');
  await label('Search the dream journal').fill('title:qa-no-such-dream-293');
  await waitText('No matching dreams');
@@ -772,15 +777,27 @@ try{
  await page.getByText(/Checkpoint comparison: 1 missing from journal · 0 missing from checkpoint/).filter({visible:true}).first().waitFor();
  // Deliberately attempt deletion of an unrelated remaining record. The
  // checkpoint and all current dreams must survive the rejected operation.
- await label('Back').click();await text('Journal').click();await waitText('Dream Journal');
- await label('Search the dream journal').fill('title:"'+subset.dreams[0].title+'"');
- await text(subset.dreams[0].title).click();await label('Delete dream').click();
- const deleteConfirm=text('Delete');if(await deleteConfirm.isVisible())await deleteConfirm.click();
- await page.getByText(/Recovery checkpoint contains other missing dreams/).filter({visible:true}).first().waitFor().catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Recovery checkpoint contains other missing dreams')));});
+ // Cold-open the exact fictional ID on the same origin. This deliberately
+ // isolates the deletion guard from journal navigation and lingering overlays;
+ // ordinary journal navigation is tested separately above and below.
+ await page.goto(base+'/dream/'+encodeURIComponent(subset.dreams[0].id),{waitUntil:'domcontentloaded'});
+ await waitText(subset.dreams[0].title);
+ await page.getByText(/^oracle summary$/i).filter({visible:true}).first().waitFor();
+ const firstDeleteDialog=dialogMessages.length;
+ await label('Delete dream').click();
+ const deleteConfirm=text('Delete');
+ if(await deleteConfirm.isVisible())await deleteConfirm.click();
+ const guardMessage=/Recovery checkpoint contains other missing dreams/;
+ for(let i=0;i<150;i++){
+  if(dialogMessages.slice(firstDeleteDialog).some(m=>guardMessage.test(m))||await page.getByText(guardMessage).filter({visible:true}).first().isVisible())break;
+  await page.waitForTimeout(100);
+ }
+ assert.ok(dialogMessages.slice(firstDeleteDialog).some(m=>guardMessage.test(m))||await page.getByText(guardMessage).filter({visible:true}).first().isVisible(),'Unrelated missing records must block deletion');
  await dismiss();
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),originalEcho,'blocked deletion must preserve the exact checkpoint');
- await label('Go back').click();await text('Profile').click();await text('Settings & appearance').click();
+ await page.goto(base+'/settings',{waitUntil:'domcontentloaded'});await waitText('Refresh checkpoint status');
  assert.deepEqual(identities((await exportVault()).data.dreams),identities(subset.dreams),'blocked deletion must preserve every current record');
+ step('Blocked individual deletion preserves both surviving journal and exact recovery checkpoint');
  await text('Refresh checkpoint status').click();
  await text('Recover missing dreams from Vault Echo').click();
  const recoverEcho=text('Recover checkpoint');if(await recoverEcho.isVisible())await recoverEcho.click();
@@ -792,6 +809,8 @@ try{
  await dismiss();await text('Enable Vault Echo').waitFor({timeout:15000});
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'disable removes the local checkpoint and consent');
  step('Vault Echo consent, verified checkpoint, privacy invalidation, explicit recovery and disable verified');
+ await page.goto(base,{waitUntil:'domcontentloaded'});await waitText('Dream Map');
+ await text('Profile').click();await text('Settings & appearance').click();
 
  // Larger fictional fixture derived from the actual exported format rather than
  // bypassing the import service, vault storage or entitlement rules.

@@ -55,7 +55,8 @@ export default function JournalScreen() {
 
       {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
 
-      <Pressable accessibilityRole="button" onPress={()=>router.push('/dream-meanings')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#211B35'}}><WebSafeIcon name="sparkles-outline" size={18} color={colours.violetBright}/><Text style={{...typography.bodyStrong,color:colours.violetBright,flex:1}}>Dream Dictionary · explore meanings</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable>
+      <FlatList testID="journal-scroll" style={styles.journalList}
+        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><View style={{marginHorizontal:-20}}>      <Pressable accessibilityRole="button" onPress={()=>router.push('/dream-meanings')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#211B35'}}><WebSafeIcon name="sparkles-outline" size={18} color={colours.violetBright}/><Text style={{...typography.bodyStrong,color:colours.violetBright,flex:1}}>Dream Dictionary · explore meanings</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable>
       <View style={styles.searchShell}>
         <WebSafeIcon name="search-outline" size={20} color={colours.textFaint} />
         <TextInput
@@ -86,8 +87,7 @@ export default function JournalScreen() {
       </View>
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
-      <FlatList
-        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/><DreamSearchShortcuts query={query} onChange={setQuery}/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
+</View><VaultProtectionCard compact/><DreamSearchShortcuts query={query} onChange={setQuery}/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
@@ -104,7 +104,7 @@ export default function JournalScreen() {
           const palette = MOOD_PALETTE[item.analysis.dominantMood];
           const signature=orbAppearance(item.id);
           return (
-            <Pressable testID="journal-dream-row" accessibilityRole="button" onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable testID="journal-dream-row" accessibilityRole="button" accessibilityLabel={'Open dream '+item.title} onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
               <GlassCard style={[styles.card, item.isPinned && styles.pinnedCard]}>
                 <LinearGradient colors={[`${palette.primary}20`, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                 <View style={styles.cardContent}>
@@ -133,7 +133,8 @@ export default function JournalScreen() {
 
 const styles = StyleSheet.create({
   screen: { paddingHorizontal: 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14 },
+  journalList:{flex:1,minHeight:0},
+  header: { flexShrink:0,flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14 },
   title: { ...typography.h1, color: colours.text },
   subtitle: { ...typography.body, color: colours.textMuted, marginTop: 2 },
   add: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: '#B59AD7', backgroundColor: '#532A85', alignItems: 'center', justifyContent: 'center', ...shadows.glow },

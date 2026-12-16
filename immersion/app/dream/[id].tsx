@@ -52,10 +52,11 @@ export default function DreamDetailScreen() {
   const playerStatus = useAudioPlayerStatus(player);
   useFocusEffect(useCallback(()=>{
     const pause=()=>{try{player.pause();}catch{/* disposed audio */}};
-    const sync=()=>{if(AppState.currentState==='background'||AppState.currentState==='inactive'||(Platform.OS==='web'&&typeof document!=='undefined'&&document.hidden))pause();};
+    const sync=(state=AppState.currentState)=>{if(state==='background'||state==='inactive'||(Platform.OS==='web'&&typeof document!=='undefined'&&document.hidden))pause();};
+    const visibility=()=>sync();
     const subscription=AppState.addEventListener('change',sync);
-    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',sync);
-    return()=>{subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',sync);pause();};
+    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
+    return()=>{subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);pause();};
   },[player]));
 
   if (!dream) {
