@@ -83,6 +83,7 @@ export default function SettingsScreen() {
         const records=await DreamRepository.list();
         if(!records.length){OracleAlert.alert('No records available to export','The vault read returned zero dreams. If you expected records, stop and use the read-only storage diagnostic.');return;}
         await BackupService.exportDreams(records);
+        if(Platform.OS!=='web')OracleAlert.alert('Share sheet completed','The temporary JSON was verified, but the app cannot confirm that you saved a separate copy. Locate it in your chosen private folder. This file is not encrypted and excludes voice recordings.');
       });
     } catch (error) {
       OracleAlert.alert('Export failed', error instanceof Error ? error.message : 'Could not create the backup.');
@@ -368,7 +369,7 @@ export default function SettingsScreen() {
           <OracleButton label="Import & rebuild from backup" onPress={importBackup} disabled={vaultBusy||mutationBlocked} secondary />
           {vaultError?<Text accessibilityRole="alert" style={[styles.backupNote,{color:colours.amber}]}>Vault read unavailable. Replacement, demo seeding and erasing are locked until a successful read. Keep your original storage intact.</Text>:null}
           {vaultBusy?<Text accessibilityLiveRegion="polite" style={styles.backupNote}>Vault operation in progress…</Text>:null}
-          <Text style={styles.backupNote}>Free for every dreamer. Backups contain private dream text, local analysis, map positions and metadata. Voice recordings are excluded. Store a copy outside this browser or device in a private location.</Text>
+          <Text style={styles.backupNote}>Free for every dreamer. JSON backups are not encrypted. They contain private dream text, local analysis, map positions and metadata. Voice recordings are excluded. Store a copy outside this browser or device in a private location.</Text>
           {Platform.OS==='web'?<View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Browser storage protection</Text>
             <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{protection==='granted'?'Granted — reduces automatic browser eviction, but does not prevent manual deletion or device loss.':protection==='unprotected'?'Not granted — this browser may evict local storage. Request protection and keep an external backup.':protection==='checking'?'Checking browser protection…':'Protection status is unavailable. Keep an external backup.'}</Text>

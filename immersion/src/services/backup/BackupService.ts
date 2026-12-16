@@ -11,12 +11,20 @@ export const BackupService = {
   async mergeEncrypted(_sealed:string,_passphrase:string,_mayMutate:()=>boolean):Promise<Awaited<ReturnType<typeof mergeBackupJson>>>{throw new Error('Encrypted backup is not yet available in the native app.');},
   async exportDreams(dreams: DreamRecord[]): Promise<string> {
     const payload = createBackupJson(dreams);
+    if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is unavailable. No temporary backup was created.');
     const directory = FileSystem.cacheDirectory;
     if (!directory) throw new Error('No writable cache directory is available.');
     const uri = `${directory}rem-oracle-backup-${Date.now()}.json`;
-    await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.UTF8 });
-    if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is unavailable. A temporary cache file is not a durable external backup.');
-    await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export REM ORACLE backup' });
+    try{
+      await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.UTF8 });
+      const readback=await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
+      if(readback!==payload)throw new Error('The temporary backup could not be verified. No export was requested.');
+      await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export private REM ORACLE backup' });
+    }catch(error){
+      // Remove only our own failed temporary output; never touch a selected file or the vault.
+      await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>undefined);
+      throw error;
+    }
     return uri;
   },
 
