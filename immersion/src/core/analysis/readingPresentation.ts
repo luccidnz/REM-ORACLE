@@ -6,7 +6,7 @@ import { analyseDream, ENGINE_VERSION } from './deterministicAnalyzer.js';
 export function readingPresentation(dream:DreamRecord){
  const saved=dream.analysis;
  const version=saved.engineVersion??'';
- const older=/^local-oracle-1\.(?:[01](?:\.\d+)?|2\.[0-6])$/.test(version);
+ const older=/^local-oracle-1\.(?:[01](?:\.\d+)?|2\.[0-7])$/.test(version);
  if(saved.source!=='local-oracle-v1'||!older||version===ENGINE_VERSION)return {analysis:saved,recomputed:false};
  const date=new Date(dream.createdAt);
  if(!Number.isFinite(date.getTime()))return {analysis:saved,recomputed:false};

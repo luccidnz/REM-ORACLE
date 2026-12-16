@@ -60,3 +60,19 @@ test('reported personal associations supply grounded evidence without inventing 
  assert.ok(r.symbolic.some(s=>s.includes('Your own connection')));
  assert.ok(!contextualReflections('The place had a garden.').anchors.some(a=>a.id==='personal-association'));
 });
+
+test('awareness without control is grounded in two explicit cues',()=>{
+ const input='I realised I was dreaming. I could not control the dream.';
+ const r=contextualReflections(input);
+ assert.deepEqual(r.anchors.find(a=>a.id==='awareness-without-control').wording,['I realised I was dreaming','I could not control the dream']);
+ assert.ok(r.symbolic.some(s=>s.includes('Awareness and control are different experiences')));
+ assert.ok(!contextualReflections('I realised I was dreaming.').anchors.some(a=>a.id==='awareness-without-control'));
+ assert.ok(!contextualReflections('I never knew I was dreaming. I could not control the dream.').anchors.some(a=>a.id==='awareness-without-control'));
+});
+test('apparent waking requires the reported recognition of continued dreaming',()=>{
+ const t='I thought I was awake. I realised I was still dreaming.';
+ const r=contextualReflections(t);
+ assert.equal(r.anchors.find(a=>a.id==='apparent-awakening').wording.length,2);
+ assert.ok(r.spiritual.some(s=>s.includes('does not establish that waking reality is a dream')));
+ assert.ok(!contextualReflections('I thought I was awake. I made a cup of tea.').anchors.some(a=>a.id==='apparent-awakening'));
+});

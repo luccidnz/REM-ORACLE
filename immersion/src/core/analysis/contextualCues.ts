@@ -113,6 +113,24 @@ export function contextualReflections(content:string){
   spiritual.push('Your remembered association can be approached as an image of continuity between experiences, through your own spiritual or cultural framework. Its meaning remains yours to explore.');
   questions.push('What qualities or memories connect the image with the association you described?');
  }
+ // The report distinguishes awareness from control. Neither is evidence
+ // of an ability outside sleep, and the user need not have marked lucidity.
+ const awareness=evidence(/\bi (?:knew|reali[sz]ed|became aware|recognised|recognized) (?:that )?i was dreaming\b/i,true);
+ const limitedControl=evidence(/\bi (?:couldn't|could not|was unable to) (?:control|change|direct) (?:the dream|what happened|anything|the scene)\b/i,true);
+ if(awareness&&limitedControl){
+  anchor('awareness-without-control','Awareness and limited control',[awareness.wording,limitedControl.wording]);
+  symbolic.push('You report recognising that you were dreaming while also describing limits on what you could change. Awareness and control are different experiences. Consider how you responded to that distinction in the scene.');
+  spiritual.push('Recognising a dream without directing it can offer a contemplative focus on witnessing and agency: what is it like to be aware of an experience without having to control it? This is a reflection on your account, not a claim of an ability outside sleep.');
+  questions.push('What changed in your experience once you knew you were dreaming, even if you could not direct the scene?');
+ }
+ const apparentWake=evidence(/\bi (?:thought|believed) (?:that )?i (?:had woken up|had awakened|was awake|woke up)\b/i,true);
+ const stillDreaming=evidence(/\bi (?:reali[sz]ed|discovered|found out) (?:that )?i was (?:still dreaming|still in (?:a|the) dream)\b/i,true);
+ if(apparentWake&&stillDreaming){
+  anchor('apparent-awakening','Apparent awakening and recognition',[apparentWake.wording,stillDreaming.wording]);
+  symbolic.push('You describe believing you had awakened and later recognising that you were still dreaming. That reported apparent awakening is a useful part of the narrative in its own right, rather than an ordinary change of location.');
+  spiritual.push('The change from assumed waking to recognition may invite contemplation of how awareness shifts within experience. The account does not establish that waking reality is a dream.');
+  questions.push('What detail helped you recognise that the apparent awakening was still part of the dream?');
+ }
  if(recurringWording(content)){
   // The recurrence interpretation comes from explicit wording, not an inferred pattern.
   const recurrence=evidence(/\b(?:recurring dream|repeated dream|dream(?:t|ed) (?:this|that|it) over and over|same dream|dream repeated|kept dreaming|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/i,true);

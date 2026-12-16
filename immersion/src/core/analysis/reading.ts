@@ -68,6 +68,8 @@ export function explicitFeelingShift(text:string){
  const found:{word:string;key:string;index:number}[]=[];
  const cues=/\bI\s+(?:felt|feel|was feeling|became)\s+(?:(?:very|really|so|quite|deeply|extremely|rather|suddenly|surprisingly)\s+){0,3}(?=([a-z]+(?:\s+[a-z]+){0,2}))/gi;
  for(const m of text.matchAll(cues)){
+  const preceding=text.slice(Math.max(0,(m.index??0)-64),m.index??0).split(/[.!?;\n]/).pop()??'';
+  if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s*$/i.test(preceding))continue;
   const phrase=m[1]!.toLowerCase();
   const candidates=Object.entries(EMOTION_LEXICON).flatMap(([key,terms])=>terms.filter(term=>phrase===term||phrase.startsWith(term+' ')).map(word=>({word,key}))).sort((a,b)=>b.word.length-a.word.length);
   const first=candidates[0];
