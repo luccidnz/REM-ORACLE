@@ -424,6 +424,15 @@ try{
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&/beyond.the.waking.veil/i.test(a.currentSrc||a.src)));
  await label('Mute dream ambience').click();await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
  step('Signature soundscape plays at bounded gain, mutes and pauses outside the Map');
+ await text('Journal').click();await waitText('Dream Journal');
+ await label('Return to Sleep').click();await waitText('Sleep timer');
+ await label('Play soundscape').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume<=.28&&/beyond.the.waking.veil/i.test(a.currentSrc||a.src)));
+ await label('Stop soundscape').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
+ await label('Leave Return to Sleep').click();await waitText('Dream Journal');
+ await text('Map').click();await waitText('Dream Map');
+ step('Return to Sleep is opt-in, plays the approved asset and stops cleanly');
  step('Search Atlas and change material');
  await text('Constellations').click();
  await page.locator('canvas').filter({visible:true}).first().waitFor({timeout:20000});
