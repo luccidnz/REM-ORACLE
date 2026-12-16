@@ -73,3 +73,12 @@ test('motif comparisons distinguish first mention order without treating it as c
  assert.equal(r.combinations.find(x=>x.id==='different').order,'different');
  assert.ok(!JSON.stringify(r).includes('A tree stood near'));
 });
+
+test('shared imagery can carry different explicit feeling words and waking cues',()=>{
+ const a=record('a','A tree beside a phone. I felt calm. I woke feeling relieved.');
+ const b=record('b','A tree beside a phone. I felt worried. I woke feeling relieved.');
+ const r=recordedMotifEchoes(a,[b]).combinations[0];
+ assert.deepEqual(r.feelingComparison,{shared:['relieved'],onlyCurrent:['calm'],onlyOther:['worried'],comparable:true});
+ assert.deepEqual(r.wakingComparison,{shared:['relieved'],onlyCurrent:[],onlyOther:[],comparable:true});
+ assert.equal(recordedMotifEchoes(a,[record('c','A tree beside a phone.')]).combinations[0].feelingComparison.comparable,false);
+});

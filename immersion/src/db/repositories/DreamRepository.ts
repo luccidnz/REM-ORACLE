@@ -139,6 +139,7 @@ async function prepareReadings(db: SQLiteDatabase): Promise<void> {
       await db.runAsync('UPDATE dreams SET analysis_json = ?, cluster_id = ? WHERE id = ?', [JSON.stringify(dream.analysis), dream.clusterId, dream.id]);
     }
     if (changed) await writeGraph(db, refreshed);
+    verifyVaultIdentities(dreams,await readDreams(db));
     await db.runAsync('INSERT OR REPLACE INTO app_meta(key, value) VALUES(?, ?)', ['reading_engine', ENGINE_VERSION]);
   });
 }
@@ -147,7 +148,9 @@ async function getReadyDatabase(): Promise<SQLiteDatabase> {
   const db = await getDatabase();
   let pending = ready.get(db);
   if (!pending) {
-    pending = prepareReadings(db).catch(error => { ready.delete(db); throw error; });
+    // Startup reading maintenance shares the same cross-context lock as writes.
+    // getReadyDatabase is awaited before serialOperation, so there is no nested lock.
+    pending = withVaultEchoLock(()=>prepareReadings(db)).catch(error => { ready.delete(db); throw error; });
     ready.set(db, pending);
   }
   await pending;

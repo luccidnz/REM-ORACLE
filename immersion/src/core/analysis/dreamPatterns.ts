@@ -45,7 +45,10 @@ export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRe
   // Overlapping aliases can occur at the same index. Do not infer an order for ties.
   const comparable=shared.length>=2&&new Set(firstOrder.map(m=>m.index)).size===shared.length&&new Set(otherOrder.map(m=>m.index)).size===shared.length;
   const order=comparable?(firstOrder.every((m,i)=>m.entry.id===otherOrder[i]?.entry.id)?'same' as const:'different' as const):'unclear' as const;
-  return {id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared,order,feelings:row.feelings,waking:row.waking};
+  const comparison=(a:readonly string[],b:readonly string[])=>({shared:a.filter(f=>b.includes(f)),onlyCurrent:a.filter(f=>!b.includes(f)),onlyOther:b.filter(f=>!a.includes(f)),comparable:Boolean(a.length&&b.length)});
+  const feelingComparison=comparison(narrative.distinct.slice(0,8),row.feelings);
+  const wakingComparison=comparison(narrative.waking.slice(0,8),row.waking);
+  return {id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared,order,feelings:row.feelings,waking:row.waking,feelingComparison,wakingComparison};
  }).filter(row=>row.shared.length>=2).sort((a,b)=>b.shared.length-a.shared.length||b.dreamDate.localeCompare(a.dreamDate)||a.id.localeCompare(b.id)).slice(0,6);
  return {combinations,checked:candidates.length,available:unique.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
 }
