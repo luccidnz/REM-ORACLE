@@ -38,6 +38,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/rem-oracle-qa"
           npm install --no-audit --no-fund
+      - name: Type-check assembled QA application including native diagnostics
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa"
+          npm run typecheck
       - name: Validate actual Android Metro bundle
         run: |
           cd "$RUNNER_TEMP/rem-oracle-qa"
