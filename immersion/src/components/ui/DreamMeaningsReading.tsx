@@ -35,7 +35,7 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  useFocusEffect(useCallback(()=>{
   const clear=()=>{setAssociations([]);setPersonalId(null);setPersonalOpen(false);};
   const subscription=AppState.addEventListener('change',state=>{if(state==='background'||state==='inactive'){if(PersonalCodexService.isPicking()){setAssociations([]);setPersonalId(null);}else clear();}});
-  const visibility=()=>{if(typeof document!=='undefined'&&document.hidden)clear();};
+  const visibility=()=>{if(typeof document!=='undefined'&&document.hidden){if(PersonalCodexService.isPicking()){setAssociations([]);setPersonalId(null);}else clear();}};
   if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
   return()=>{subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);clear();};
  },[]));
