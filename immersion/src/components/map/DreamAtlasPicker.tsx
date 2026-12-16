@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { DreamRecord, DreamConnection } from '@/core/models';
 import {DreamSearchShortcuts} from '@/components/ui/DreamSearchShortcuts';
@@ -20,6 +20,8 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null; initialLens?:Lens;visitedIds?:readonly string[];onRestartJourney?:()=>void;
   onSelect: (dream: DreamRecord) => void; onClose: () => void;
 }) {
+  const {height,fontScale}=useWindowDimensions();
+  const compact=height<550||fontScale>1.35;
   const [query, setQuery] = useState('');
   const [lens, setLens] = useState<Lens>(initialLens);
   const linked = useMemo(() => atlasLinkedScores(connections, selectedId), [connections, selectedId]);
@@ -28,23 +30,22 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   const progress=useMemo(()=>journeyProgress(dreams,visitedIds),[dreams,visitedIds]);
   const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked,visited), [dreams, query, lens, linked,visited]);
   const surprise = () => { const dream = rediscoverDream(lens==='all'||lens==='unvisited'?unvisitedPool(results,visitedIds):results, selectedId); if (dream) onSelect(dream); };
+  const searchControls=<>
+          <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
+          <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}><Text style={[styles.sub,{flex:1}]}>Try symbol:river, form:rift, feeling:calm or waking:relieved.</Text>{query?<Pressable accessibilityRole="button" accessibilityLabel="Clear Atlas search" onPress={()=>setQuery('')} style={styles.close}><WebSafeIcon name="close-circle" size={22} color={colours.textMuted}/></Pressable>:null}</View>
+          <View style={styles.lenses}>{lenses.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected:lens===item.key,disabled:item.key==='linked'&&!selectedId}} disabled={item.key==='linked'&&!selectedId} onPress={()=>setLens(item.key)} style={[styles.lens,lens===item.key&&styles.active,item.key==='linked'&&!selectedId&&{opacity:.4}]}><Text style={styles.lensText}>{item.label}</Text></Pressable>)}</View>
+          <Pressable accessibilityRole="button" disabled={!results.length} onPress={surprise} style={[styles.surprise,!results.length&&{opacity:.4}]}><WebSafeIcon name="sparkles" size={19} color={colours.amber}/><Text style={styles.lensText}>Rediscover a dream</Text><Text style={styles.sub}>{results.length} found</Text></Pressable>
+  </>;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose}>
       <SafeAreaView style={styles.backdrop}>
-        <View style={styles.panel} accessibilityViewIsModal>
+        <View style={[styles.panel,compact&&{height:'100%',padding:10}]} accessibilityViewIsModal>
           <View style={styles.heading}>
             <View style={{flex:1}}><Text style={styles.title}>Dream Atlas</Text><Text style={styles.sub}>Find a memory in this map view.</Text></View>
             <Pressable accessibilityRole="button" accessibilityLabel="Close atlas" onPress={onClose} style={styles.close}><WebSafeIcon name="close" size={24} color={colours.text}/></Pressable>
           </View>
-          <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
-          <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}><Text style={[styles.sub,{flex:1}]}>Try symbol:river, form:rift, feeling:calm or waking:relieved.</Text>{query?<Pressable accessibilityRole="button" accessibilityLabel="Clear Atlas search" onPress={()=>setQuery('')} style={styles.close}><WebSafeIcon name="close-circle" size={22} color={colours.textMuted}/></Pressable>:null}</View>
-          <View style={styles.lenses}>
-            {lenses.map(item => <Pressable key={item.key} accessibilityRole="button" accessibilityState={{selected:lens===item.key,disabled:item.key==='linked'&&!selectedId}} disabled={item.key==='linked'&&!selectedId} onPress={()=>setLens(item.key)} style={[styles.lens,lens===item.key&&styles.active,item.key==='linked'&&!selectedId&&{opacity:.4}]}><Text style={styles.lensText}>{item.label}</Text></Pressable>)}
-          </View>
-          <Pressable accessibilityRole="button" disabled={!results.length} onPress={surprise} style={[styles.surprise,!results.length&&{opacity:.4}]}>
-            <WebSafeIcon name="sparkles" size={19} color={colours.amber}/><Text style={styles.lensText}>Rediscover a dream</Text><Text style={styles.sub}>{results.length} found</Text>
-          </Pressable>
-          <FlatList ListHeaderComponent={<View style={{gap:6,paddingBottom:10}}><DreamSearchShortcuts query={query} onChange={setQuery}/><Text accessibilityLiveRegion="polite" style={styles.sub}>{progress.explored} of {progress.total} dreams explored in this view · {progress.remaining} remaining</Text><View style={{height:4,borderRadius:2,backgroundColor:colours.border,overflow:'hidden'}}><View style={{height:4,backgroundColor:colours.cyan,width:((progress.total?progress.explored/progress.total:0)*100)+'%' as `${number}%`}}/></View>{onRestartJourney&&progress.explored>0?<Pressable accessibilityRole="button" onPress={()=>{onRestartJourney();setLens('all');}} style={styles.lens}><Text style={styles.lensText}>Start a new journey</Text></Pressable>:null}</View>} data={results} keyExtractor={d=>d.id} keyboardShouldPersistTaps="handled" style={{flex:1}} ListEmptyComponent={<Text style={styles.empty}>No dreams match this lens. Try another search or map view.</Text>} renderItem={({item})=>{
+          {!compact?searchControls:null}
+          <FlatList ListHeaderComponent={<View style={{gap:6,paddingBottom:10}}>{compact?searchControls:null}<DreamSearchShortcuts query={query} onChange={setQuery}/><Text accessibilityLiveRegion="polite" style={styles.sub}>{progress.explored} of {progress.total} dreams explored in this view · {progress.remaining} remaining</Text><View style={{height:4,borderRadius:2,backgroundColor:colours.border,overflow:'hidden'}}><View style={{height:4,backgroundColor:colours.cyan,width:((progress.total?progress.explored/progress.total:0)*100)+'%' as `${number}%`}}/></View>{onRestartJourney&&progress.explored>0?<Pressable accessibilityRole="button" onPress={()=>{onRestartJourney();setLens('all');}} style={styles.lens}><Text style={styles.lensText}>Start a new journey</Text></Pressable>:null}</View>} data={results} keyExtractor={d=>d.id} keyboardShouldPersistTaps="handled" style={{flex:1,minHeight:0}} ListEmptyComponent={<Text style={styles.empty}>No dreams match this lens. Try another search or map view.</Text>} renderItem={({item})=>{
             const appearance=orbAppearance(item.id);
             const comparison=lens==='linked'&&source?compareDreams(source,item):null;
             return <Pressable accessibilityRole="button" accessibilityLabel={'Focus '+item.title} accessibilityState={{selected:item.id===selectedId}} onPress={()=>onSelect(item)} style={[styles.row,item.id===selectedId&&styles.active]}>
