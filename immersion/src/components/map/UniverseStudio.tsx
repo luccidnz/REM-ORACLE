@@ -2,11 +2,10 @@ import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {LinearGradient} from 'expo-linear-gradient';
 import {MoodSeal} from '@/components/ui/MoodSeal';
-import {orbAppearance} from '@/core/map/orbAppearance';
+import {orbAppearance,orbFamilyLabels,orbColourName} from '@/core/map/orbAppearance';
 import {MAP_THEMES,type MapThemeKey} from './theme';
 import {DEFAULT_UNIVERSE,MATERIALS,VOLUMES,VOLUME_LABELS,SOUNDSCAPES,SOUNDSCAPE_INFO,type UniversePreferences} from '@/core/map/universePreferences';
 import {colours,typography} from '@/theme/tokens';
-const familyLabels={veil:'Interference Veil',helix:'Braided Helix',calyx:'Mineral Calyx',rift:'Fractured Rift',drift:'Ink Drift'};
 const materialLabels={original:'Natural',crystal:'Crystal',ethereal:'Ethereal',ember:'Ember'};
 const materialDescriptions={original:'Organic satin surfaces with soft inner light and mineral shadows.',crystal:'Dark gemstone interiors, sharp facets and icy reflective edges.',ethereal:'Soft luminous vapour, hollow contours and flowing light.',ember:'Dark cores interrupted by glowing molten fissures.'};
 export function UniverseStudio({value,ready,error,theme,allowPremium,onTheme,onUpdate,onClose,onCompareMaterials,previewDreamId,soundEnabled,soundPlaying,onRetrySound,onToggleSound,soundBusy}:{soundEnabled:boolean;soundPlaying:boolean;onRetrySound:()=>void;onToggleSound:()=>void;soundBusy:boolean;previewDreamId:string|null;value:UniversePreferences;ready:boolean;error:boolean;theme:MapThemeKey;allowPremium:boolean;onTheme:(key:MapThemeKey)=>void;onUpdate:(patch:Partial<UniversePreferences>)=>void;onClose:()=>void;onCompareMaterials?: (()=>void)|undefined}){
@@ -18,7 +17,7 @@ export function UniverseStudio({value,ready,error,theme,allowPremium,onTheme,onU
  <View style={[styles.preview,{borderColor:signature.glow+'65',backgroundColor:atmosphere.background}]}>
  <LinearGradient colors={[atmosphere.primaryNebula,atmosphere.background,atmosphere.secondaryNebula]} style={StyleSheet.absoluteFill}/>
  <View accessible={false} style={[styles.sample,{borderColor:signature.glow+'55',backgroundColor:'#080B1960'}]}><MoodSeal dreamId={sampleId} size={76}/></View>
- <View style={{flex:1}}><Text style={styles.label}>{previewDreamId?'Your astral signature':'Sample astral signature'}</Text><Text style={styles.sub}>{familyLabels[signature.family]} · {atmosphere.label} · {materialLabels[value.material]}</Text><Text style={styles.sub}>Signature and atmosphere reference · return to the map to see the actual 3D material.</Text></View></View>
+ <View style={{flex:1}}><Text style={styles.label}>{previewDreamId?'Your astral signature':'Sample astral signature'}</Text><Text style={styles.sub}>{orbFamilyLabels[signature.family]} · {orbColourName(signature.paletteIndex)} · {atmosphere.label} · {materialLabels[value.material]}</Text><Text style={styles.sub}>Engraved signature reference · return to the map to see the actual 3D material.</Text></View></View>
  <Text style={styles.section}>Atmosphere</Text><View style={styles.wrap}>{Object.values(MAP_THEMES).map(t=><Pressable key={t.key} accessibilityRole="button" accessibilityState={{selected:theme===t.key,disabled:t.premium&&!allowPremium}} disabled={t.premium&&!allowPremium} onPress={()=>onTheme(t.key)} style={[styles.theme,theme===t.key&&{borderColor:t.keyLight},t.premium&&!allowPremium&&{opacity:.45}]}><LinearGradient colors={[t.primaryNebula,t.background]} style={StyleSheet.absoluteFill}/><Text style={styles.label}>{t.label}{t.premium&&!allowPremium?' · Pro':''}</Text></Pressable>)}</View>
  <Text style={styles.section}>Sculpture material</Text><Text style={styles.sub}>Four distinct optical finishes. The dream’s shape and identifying colour accents stay recognisable.</Text><View style={styles.wrap}>{MATERIALS.map(m=><Pressable key={m} disabled={!ready} accessibilityRole="button" accessibilityState={{selected:value.material===m}} onPress={()=>onUpdate({material:m})} style={[styles.button,value.material===m&&styles.selected]}><Text style={styles.label}>{materialLabels[m]}</Text></Pressable>)}</View>
  <Text accessibilityLiveRegion="polite" style={[styles.sub,{marginTop:8}]}>{materialDescriptions[value.material]}</Text>

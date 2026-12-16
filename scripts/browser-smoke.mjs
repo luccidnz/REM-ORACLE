@@ -446,6 +446,7 @@ try{
  await text('Tidal Veil').click();
  await playSound.click();await muteSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&/tidal.?veil/i.test(a.currentSrc||a.src)));
+ await waitText('Engraved signature reference · return to the map to see the actual 3D material.');
  await capture('studio');
  await text('Return to universe').click();
  await text('Journal').click();await waitText('Dream Journal');

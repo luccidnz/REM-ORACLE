@@ -119,3 +119,8 @@ export function astralLines(a:OrbAppearance,max=100){
 export function smoothAstralSeams(normals:Float32Array|number[],seams:readonly (readonly [number,number])[]){
  for(const [a,b] of seams){const i=a*3,j=b*3,x=normals[i]!+normals[j]!,y=normals[i+1]!+normals[j+1]!,z=normals[i+2]!+normals[j+2]!,d=Math.hypot(x,y,z);if(!Number.isFinite(d)||d<1e-8)continue;normals[i]=normals[j]=x/d;normals[i+1]=normals[j+1]=y/d;normals[i+2]=normals[j+2]=z/d;}return normals;
 }
+
+export function astralEngraving(a:OrbAppearance){
+ const lines=astralLines(a,48);
+ return lines.filter(l=>l.edge).map(l=>({x:.5+l.x/3.8,y:.5+l.y/3.8,length:l.length/3.8,angle:l.angle}));
+}
