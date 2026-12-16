@@ -220,6 +220,33 @@ export const orbFragment = `
       else if(uFamily<3.5)colour+=uAccent*inclusion*glint*.23;
       else colour=mix(colour*.55,colour+uAccent*.15,inclusion);
     }
+    // Renaissance natural finish: light behaves differently in each form.
+    // Existing explicit crystal, ethereal and ember preferences stay intact.
+    if(uFinish<.5){
+      float field=sin(t*13.0+w*4.0+2.4*sin(t*7.0-w*5.0+uPhase)+vSheet);
+      float tide=.5+.5*sin(t*6.0-w*3.0-uTime*.27+uPhase);
+      if(uFamily<.5){
+        float membrane=smoothstep(.22,.8,eddy);
+        float spectralBand=.5+.5*cos(7.0*fresnel+field*2.0+vSheet);
+        colour=mix(uBody*.075,mix(uAccent,uRim,spectralBand)*(.19+.42*membrane),.68);
+        colour+=uRim*(.12*fresnel+.18*filamentTrace);
+        alpha=.24+.46*membrane+.18*fresnel+.10*uFocus;
+      }else if(uFamily<1.5){
+        float current=pow(.5+.5*cos(t*18.0-uTime*.65+vSheet*2.0+field),5.0);
+        colour=identity*(.045+.15*volumeLight)+mix(uAccent,uRim,.45)*(current*.60+fresnel*.24);
+      }else if(uFamily<2.5){
+        float stratum=smoothstep(.22,.80,.5+.5*field);
+        colour=mix(uBody*.09,mix(uBody,uAccent,.32)*.65,stratum)*(.48+.52*volumeLight);
+        colour+=mix(uAccent,uRim,.4)*(.18*inclusion+.16*fresnel);
+      }else if(uFamily<3.5){
+        float fissure=1.0-smoothstep(.025,.23,abs(field));
+        colour=identity*(.065+.20*volumeLight)+uAccent*fissure*(.18+.28*tide)+uRim*fresnel*.19;
+      }else{
+        float ink=smoothstep(.32,.78,eddy);
+        colour=mix(uBody*.045,mix(uBody,uAccent,.25)*.50,ink)+uRim*inclusion*(.11+.22*tide);
+        colour+=uAccent*fresnel*.18;
+      }
+    }
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;
