@@ -186,7 +186,12 @@ try{
  step('Create dream, inspect reading evidence and return through portal');
  await label('Go back').click();
  await waitText('Dream Map');
- await create('Browser smoke river','I crossed a bridge over deep water, walked along the river and saw the ocean again. I felt calm and peaceful.');
+ await create('Browser smoke river','I crossed a bridge over deep water, walked along the river and saw the ocean again. I felt calm and peaceful. I expected the gate to open, but it remained shut.');
+ await text('Why this reading?').click();
+ const anchors=page.getByTestId('oracle-context-anchors').filter({visible:true}).first();
+ await anchors.getByText('Expectation and what followed',{exact:true}).waitFor();
+ await anchors.getByText(/I expected the gate to open, but it remained shut/).waitFor();
+ await text('Why this reading?').click();
  await label('Explore motifs across dreams').click();
  const motifEchoes=page.getByTestId('oracle-motif-echoes').filter({visible:true}).first();
  await motifEchoes.getByText(/Compared with 1 other saved dream/).waitFor();

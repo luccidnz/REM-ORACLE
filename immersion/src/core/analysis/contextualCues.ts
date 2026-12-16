@@ -33,60 +33,69 @@ export type ContextAnchor={id:string;title:string;wording:string[]};
 export function contextualReflections(content:string){
  const text=normalize(content);
  const symbolic:string[]=[],spiritual:string[]=[],questions:string[]=[],anchors:ContextAnchor[]=[];
- // Match the original text separately so displayed excerpts remain verbatim.
- const anchor=(id:string,title:string,patterns:RegExp[])=>{
-  const wording=[...new Set(patterns.flatMap(pattern=>{
-   const found=content.match(pattern)?.[0];
-   return found&&found.length<=180?[found]:[];
-  }))];
-  if(wording.length)anchors.push({id,title,wording});
+ // Select evidence and trigger the rule from the same match. Preserve offsets
+ // when normalising curly apostrophes; display the original wording.
+ const original=content.replace(/’/g,"'");
+ const evidence=(pattern:RegExp,positiveOnly=false)=>{
+  const re=new RegExp(pattern.source,pattern.flags.includes('g')?pattern.flags:pattern.flags+'g');
+  for(const m of original.matchAll(re)){
+   const index=m.index??0;
+   const before=original.slice(Math.max(0,index-45),index).split(/[.!?;,\n]|\b(?:but|however)\b/i).pop()??'';
+   if(positiveOnly&&/\b(?:not|never|no|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/i.test(before))continue;
+   if(m[0].length<=180)return {wording:content.slice(index,index+m[0].length),match:m};
+  }
+  return null;
+ };
+ const anchor=(id:string,title:string,wording:string[])=>{
+  if(wording.length)anchors.push({id,title,wording:[...new Set(wording)]});
  };
  // Require both an explicit dream/waking contrast and a reported real-life loss.
- const lossContrast=/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?]{0,160}\b(?:did(?:n't| not) (?:feel|seem) (?:as if|like) (?:he|she|they) (?:had (?:passed away|died)|was dead|were dead)|(?:was|were|felt) (?:still )?alive|as if (?:he|she|they) (?:was|were) (?:still )?alive)\b/.test(text)
-  &&/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,110}\b(?:passed away|died|deceased|is dead|was dead)\b/.test(text)
-  &&!/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
- if(lossContrast){
-  anchor('loss','Dream and waking-life contrast',[/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?\n]{0,140}/i,/\b(?:in real life|in waking life|in reality)\b[^.!?\n]{0,110}/i]);
+ const lossDream=evidence(/\b(?:in (?:my|the) dream|while dreaming)\b[^.!?\n]{0,110}?\b(?:did(?:n't| not) (?:feel|seem) (?:as if|like) (?:he|she|they) (?:had (?:passed away|died)|was dead|were dead)|(?:was|were|felt) (?:still )?alive|as if (?:he|she|they) (?:was|were) (?:still )?alive)\b/i);
+ const lossWaking=evidence(/\b(?:in real life|in waking life|in reality)\b[^.!?\n]{0,110}?\b(?:passed away|died|deceased|is dead|was dead)\b/i);
+ const lossNegated=/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
+ if(lossDream&&lossWaking&&!lossNegated){
+  anchor('loss','Dream and waking-life contrast',[lossDream.wording,lossWaking.wording]);
   symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. The contrast between their dream presence and waking absence may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
   spiritual.push('If your own spiritual outlook makes room for an ongoing bond with someone who has died, their presence may be a meaningful space for remembrance or contemplation. The dream itself cannot establish contact or a message; what you experienced and what it means to you can remain distinct.');
   questions.push('What was it like to encounter this person in the dream, knowing what you know on waking?');
  }
- const positive=(pattern:RegExp)=>[...text.matchAll(pattern)].some(m=>{
-  const before=text.slice(Math.max(0,(m.index??0)-45),m.index).split(/[.!?;,]|\b(?:but|however)\b/).pop()??'';
-  return !/\b(?:not|never|no|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/.test(before);
- });
- const search=positive(/\b(?:ran away|run away|running away|escaped)\b/g);
- const conceal=positive(/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/g);
- const sought=positive(/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/g);
+ const search=evidence(/\b(?:ran away|run away|running away|escaped)\b/i,true);
+ const conceal=evidence(/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/i,true);
+ const sought=evidence(/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/i,true);
  if(search&&conceal&&sought){
-  anchor('shelter','Escape, shelter and search',[/\b(?:ran away|run away|running away|escaped)\b/i,/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/i,/\b(?:looking for|searching for|trying to find)\s+(?:her|him|them|the child|the dog|someone)\b/i]);
+  anchor('shelter','Escape, shelter and search',[search.wording,conceal.wording,sought.wording]);
   symbolic.push('Running away, hiding someone and a search are described in the same account. Rather than treating each place as a separate symbol, consider the tension between shelter, responsibility and other people’s choices. Were those actions connected in the way you remember?');
   spiritual.push('The search and concealment can offer a contemplative lens on care, sanctuary and boundaries: when does shelter support another person, and when does it restrict their freedom? The answer belongs to your experience, not a fixed spiritual rule.');
   questions.push('What were you hoping would happen when you hid someone, and how did the search change the scene?');
  }
- const observed=/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/.exec(text);
+ const observed=evidence(/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/i,true);
  if(observed){
-  anchor('observed','Another person’s apparent feeling',[/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(?:stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/i]);
-  const feeling=observed[1]!;
+  anchor('observed','Another person’s apparent feeling',[observed.wording]);
+  const feeling=observed.match[1]!.toLowerCase();
   symbolic.push('You describe someone else appearing '+feeling+'. That is an observation about a person in the scene, not necessarily your own emotion. Consider what you noticed in their behaviour and how you responded, if at all.');
   spiritual.push('The way you witnessed another person may be a useful focus for reflection on compassion, distance or presence. You do not need to assume you know what they were experiencing.');
   questions.push('How did you respond to the person you describe as appearing '+feeling+'?');
  }
- const silence=positive(/\b(?:without saying (?:anything|a word)|said nothing|did not answer|didn't answer|never replied)\b/g);
- const departure=positive(/\b(?:drove off|walked away|left the room|went away|departed)\b/g);
+ const silence=evidence(/\b(?:without saying (?:anything|a word)|said nothing|did not answer|didn't answer|never replied)\b/i,true);
+ const departure=evidence(/\b(?:drove off|walked away|left the room|went away|departed)\b/i,true);
  if(silence&&departure){
-  anchor('silence','Departure and silence',[/\b(?:without saying (?:anything|a word)|said nothing|did not answer|didn't answer|never replied)\b/i,/\b(?:drove off|walked away|left the room|went away|departed)\b/i]);
+  anchor('silence','Departure and silence',[departure.wording,silence.wording]);
   symbolic.push('Your account includes a departure and an absence of spoken response. The contrast between leaving and not communicating may be worth exploring, rather than assigning a motive to the person who left.');
   spiritual.push('Silence and departure can be contemplated as images of what remains unspoken or unfinished, without treating either as a hidden message.');
   questions.push('What, if anything, did you want to say or hear at that point in the scene?');
  }
- const contrast=/\bi (?:expected|thought|assumed)\s+([^.!?;\n]{3,80}?),?\s+but\s+([^.!?;\n]{3,80})/i.exec(content);
- if(contrast&&!/\b(?:not|never)\s+(?:expected|thought|assumed)\b/i.test(contrast[0])){
-  anchor('expectation','Expectation and what followed',[/\bi (?:expected|thought|assumed)\s+[^.!?;\n]{3,80}?,?\s+but\s+[^.!?;\n]{3,80}/i]);
+ const contrast=evidence(/\bi (?:expected|thought|assumed)\s+([^.!?;\n]{3,80}?),?\s+but\s+([^.!?;\n]{3,80})/i,true);
+ if(contrast){
+  anchor('expectation','Expectation and what followed',[contrast.wording]);
   symbolic.push('You describe an expectation and a contrasting outcome. The difference between what you anticipated and what happened may be a useful part of the reading, especially if it changed your next action.');
   spiritual.push('The contrast between expectation and experience can be contemplated through openness and discernment, without assuming that the unexpected outcome was a lesson imposed from outside the dream.');
   questions.push('How did your response change when the scene did not match what you expected?');
  }
- if(recurringWording(content))questions.push('What stayed the same across these dreams, and what changed?');
+ if(recurringWording(content)){
+  // The recurrence interpretation comes from explicit wording, not an inferred pattern.
+  const recurrence=evidence(/\b(?:recurring dream|repeated dream|same dream|dream repeated|kept dreaming|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/i,true);
+  if(recurrence)anchor('recurrence','Reported repetition',[recurrence.wording]);
+  questions.push('What stayed the same across these dreams, and what changed?');
+ }
  return {symbolic,spiritual,questions,anchors};
 }

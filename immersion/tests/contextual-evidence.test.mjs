@@ -22,3 +22,16 @@ test('explicitly timed emotions are distinguishable without guessing the rest',(
  assert.deepEqual(r.inDream,['uneasy']);assert.deepEqual(r.waking,['relieved']);assert.deepEqual(r.distinct,['uneasy','relieved','curious']);
  assert.equal(r.cues.at(-1).phase,'unspecified');
 });
+
+test('evidence skips a negated occurrence and preserves curly apostrophes',()=>{
+ const input='Nobody said she ran away. Later she escaped. We hid her. Others were looking for her.';
+ const r=contextualReflections(input);
+ assert.equal(r.anchors.find(a=>a.id==='shelter').wording[0],'escaped');
+ const loss='In my dream it didn’t feel as if he had died. In real life he passed away.';
+ const l=contextualReflections(loss);
+ assert.ok(l.anchors.find(a=>a.id==='loss').wording[0].includes('didn’t'));
+});
+test('the explicit recurrence cue retains the original source wording',()=>{
+ const input='This is the second time that I’ve dreamt about a lake.';
+ assert.ok(contextualReflections(input).anchors.find(a=>a.id==='recurrence').wording[0].includes('I’ve'));
+});
