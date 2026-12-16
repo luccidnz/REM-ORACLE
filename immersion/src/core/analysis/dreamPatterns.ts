@@ -28,14 +28,34 @@ export type MotifRecord={id:string;title:string;content:string;createdAt:string;
 const excluded=new Set(['recurrence','lucidity','false-awakening','journey','transformation','crossing']);
 // A repeated motif is a textual overlap, not evidence that two dreams have the
 // same meaning. Count distinct saved records, never repeated words in one record.
-export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRecord[]){
+export const ECHO_PAGE_SIZE=60;
+export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRecord[],page=0){
  const seen=new Set([current.id]);
  const unique=records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)).filter(r=>{if(seen.has(r.id))return false;seen.add(r.id);return true;});
- const candidates=unique.slice(0,60);
+ const lastPage=Math.max(0,Math.ceil(unique.length/ECHO_PAGE_SIZE)-1);
+ const pageIndex=Number.isFinite(page)?Math.max(0,Math.min(lastPage,Math.floor(page))):0;
+ const offset=pageIndex*ECHO_PAGE_SIZE;
+ const candidates=unique.slice(offset,offset+ECHO_PAGE_SIZE);
  const own=matchDreamMeanings(current.content).filter(m=>!excluded.has(m.entry.id));
  const ownIds=new Set(own.map(m=>m.entry.id));
- const indexed=candidates.flatMap(r=>{const ids=new Set(matchDreamMeanings(r.content,ownIds).map(m=>m.entry.id));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8)}];});
+ const indexed=candidates.flatMap(r=>{const matches=matchDreamMeanings(r.content,ownIds);const ids=new Set(matches.map(m=>m.entry.id));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,matches,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8),inDream:narrative.inDream.slice(0,8),unspecified:[...new Set(narrative.cues.filter(c=>c.phase==='unspecified').map(c=>c.feeling))].slice(0,8)}];});
  const motifs=own.map(m=>({id:m.entry.id,title:m.entry.title,records:indexed.filter(r=>r.ids.has(m.entry.id)).map(r=>({id:r.record.id,title:r.record.title,dreamDate:r.record.dreamDate,feelings:r.feelings,waking:r.waking}))})).filter(m=>m.records.length>0).sort((a,b)=>b.records.length-a.records.length||a.title.localeCompare(b.title));
  const narrative=dreamNarrative(current.content);
- return {checked:candidates.length,available:unique.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
+ const currentUnspecified=[...new Set(narrative.cues.filter(c=>c.phase==='unspecified').map(c=>c.feeling))].slice(0,8);
+ // Compare multi-motif overlaps separately from single common dictionary words.
+ const combinations=indexed.map(row=>{
+  const shared=own.filter(m=>row.ids.has(m.entry.id)).map(m=>({id:m.entry.id,title:m.entry.title}));
+  const firstOrder=own.filter(m=>row.ids.has(m.entry.id)).slice().sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
+  const otherOrder=row.matches.slice().sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
+  // Overlapping aliases can occur at the same index. Do not infer an order for ties.
+  const comparable=shared.length>=2&&new Set(firstOrder.map(m=>m.index)).size===shared.length&&new Set(otherOrder.map(m=>m.index)).size===shared.length;
+  const order=comparable?(firstOrder.every((m,i)=>m.entry.id===otherOrder[i]?.entry.id)?'same' as const:'different' as const):'unclear' as const;
+  const comparison=(a:readonly string[],b:readonly string[])=>({shared:a.filter(f=>b.includes(f)),onlyCurrent:a.filter(f=>!b.includes(f)),onlyOther:b.filter(f=>!a.includes(f)),comparable:Boolean(a.length&&b.length)});
+  const feelingComparison=comparison(narrative.distinct.slice(0,8),row.feelings);
+  const wakingComparison=comparison(narrative.waking.slice(0,8),row.waking);
+  const dreamComparison=comparison(narrative.inDream.slice(0,8),row.inDream);
+  const unspecifiedComparison=comparison(currentUnspecified,row.unspecified);
+  return {id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared,order,feelings:row.feelings,waking:row.waking,feelingComparison,wakingComparison,dreamComparison,unspecifiedComparison};
+ }).filter(row=>row.shared.length>=2).sort((a,b)=>b.shared.length-a.shared.length||b.dreamDate.localeCompare(a.dreamDate)||a.id.localeCompare(b.id)).slice(0,6);
+ return {combinations,checked:candidates.length,available:unique.length,pageIndex,lastPage,first: candidates.length?offset+1:0,last:offset+candidates.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8),currentInDream:narrative.inDream.slice(0,8),currentUnspecified};
 }

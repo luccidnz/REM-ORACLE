@@ -13,6 +13,7 @@ import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
+import { orbAppearance,orbFamilyLabels,orbColourName } from '@/core/map/orbAppearance';
 import { rediscoverCycle } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
@@ -54,7 +55,8 @@ export default function JournalScreen() {
 
       {vaultError?<View accessibilityRole="alert" style={{marginHorizontal:20,marginBottom:10,padding:14,borderWidth:1,borderColor:colours.amber,borderRadius:14}}><Text style={[styles.subtitle,{color:colours.amber}]}>The local vault could not be verified. Do not erase site data, reinstall, or import a replacement backup.</Text><Pressable accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>{void hydrate();}}><Text style={{...typography.bodyStrong,color:colours.violetBright}}>Retry vault read</Text></Pressable></View>:null}
 
-      <Pressable accessibilityRole="button" onPress={()=>router.push('/dream-meanings')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#211B35'}}><WebSafeIcon name="sparkles-outline" size={18} color={colours.violetBright}/><Text style={{...typography.bodyStrong,color:colours.violetBright,flex:1}}>Dream Dictionary · explore meanings</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable>
+      <FlatList testID="journal-scroll" style={styles.journalList}
+        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><View style={{marginHorizontal:-20}}>      <Pressable accessibilityRole="button" onPress={()=>router.push('/dream-meanings')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#211B35'}}><WebSafeIcon name="sparkles-outline" size={18} color={colours.violetBright}/><Text style={{...typography.bodyStrong,color:colours.violetBright,flex:1}}>Dream Dictionary · explore meanings</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Return to Sleep" onPress={()=>router.push('/return-to-sleep')} style={{marginHorizontal:20,marginBottom:10,minHeight:44,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,backgroundColor:'#171326'}}><WebSafeIcon name="moon-outline" size={18} color={colours.lunar}/><Text style={{...typography.bodyStrong,color:colours.text,flex:1}}>Return to Sleep</Text><WebSafeIcon name="chevron-forward" size={18} color={colours.textMuted}/></Pressable>
       <View style={styles.searchShell}>
         <WebSafeIcon name="search-outline" size={20} color={colours.textFaint} />
@@ -71,7 +73,7 @@ export default function JournalScreen() {
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
-      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try is:lucid, title:river, mood:calm or after:2026-01-01. Clear search to see all dreams.</Text>:null}
+      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try feeling:calm, waking:relieved, dreamfeeling:afraid or title:river. Clear search to see all dreams.</Text>:null}
       <View style={styles.filters}>
         {FILTERS.map((entry) => {
           const active = filter === entry.key;
@@ -86,8 +88,7 @@ export default function JournalScreen() {
       </View>
 
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginBottom:8,paddingHorizontal:20}}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive,{minHeight:44}]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
-      <FlatList
-        ListHeaderComponent={<View style={{gap:10,marginBottom:10}}><VaultProtectionCard compact/><DreamSearchShortcuts query={query} onChange={setQuery}/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
+</View><VaultProtectionCard compact/><DreamSearchShortcuts query={query} onChange={setQuery}/>{visibleDreams.length&&!loading ? <Pressable accessibilityRole="button" accessibilityHint="Explore matching dreams without repeating the current discovery cycle" onPress={() => { const next = rediscoverCycle(visibleDreams,rediscoveryHistory.current,lastRediscovery.current); if(next.dream){rediscoveryHistory.current=next.history;lastRediscovery.current=next.dream.id;router.push(`/dream/${next.dream.id}`);} }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 13, marginBottom: 10, borderWidth: 1, borderRadius: 14, borderColor: colours.borderStrong, backgroundColor: '#211A35' }}><WebSafeIcon name="sparkles" size={20} color={colours.amber} /><Text style={{ ...typography.bodyStrong, color: colours.text, flex: 1 }}>Revisit a dream</Text><WebSafeIcon name="arrow-forward" size={18} color={colours.violetBright} /></Pressable> : null}</View>}
         data={visibleDreams}
         keyExtractor={(item) => item.id}
         contentContainerStyle={[styles.list, visibleDreams.length === 0 && styles.emptyList]}
@@ -102,12 +103,13 @@ export default function JournalScreen() {
           : <EmptyState title="The journal is quiet" body="Start with the colour, face or place that stayed with you. Your first entry will light an orb on the Dream Map." action="Record a dream" onAction={() => router.push('/dream/new')} />}
         renderItem={({ item }) => {
           const palette = MOOD_PALETTE[item.analysis.dominantMood];
+          const signature=orbAppearance(item.id);
           return (
-            <Pressable testID="journal-dream-row" accessibilityRole="button" onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable testID="journal-dream-row" accessibilityRole="button" accessibilityLabel={'Open dream '+item.title} onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
               <GlassCard style={[styles.card, item.isPinned && styles.pinnedCard]}>
                 <LinearGradient colors={[`${palette.primary}20`, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                 <View style={styles.cardContent}>
-                  <MoodSeal dreamId={item.id} />
+                  <MoodSeal dreamId={item.id} size={48}/>
                   <View style={styles.cardMain}>
                     <View style={styles.titleRow}>
                       <Text numberOfLines={2} style={styles.cardTitle}>{item.title}</Text>
@@ -115,6 +117,7 @@ export default function JournalScreen() {
                       {item.isFavourite ? <WebSafeIcon name="star" size={15} color={colours.amber} /> : null}
                     </View>
                     <Text style={styles.date}>{relativeDreamDate(item.dreamDate)} · {palette.label}{item.isLucid ? ' · Lucid' : ''}</Text>
+                    <Text style={[styles.date,{color:signature.glow}]}>{orbFamilyLabels[signature.family]} · {orbColourName(signature.paletteIndex)}</Text>
                     <Text numberOfLines={2} style={styles.summary}>{item.analysis.summary}</Text>
                     <View style={styles.tags}>{item.analysis.emotions.slice(0, 3).map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
                   </View>
@@ -131,7 +134,8 @@ export default function JournalScreen() {
 
 const styles = StyleSheet.create({
   screen: { paddingHorizontal: 0 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14 },
+  journalList:{flex:1,minHeight:0},
+  header: { flexShrink:0,flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 22, paddingTop: 18, paddingBottom: 14 },
   title: { ...typography.h1, color: colours.text },
   subtitle: { ...typography.body, color: colours.textMuted, marginTop: 2 },
   add: { width: 50, height: 50, borderRadius: 25, borderWidth: 1, borderColor: '#B59AD7', backgroundColor: '#532A85', alignItems: 'center', justifyContent: 'center', ...shadows.glow },

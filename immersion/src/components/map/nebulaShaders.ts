@@ -1,3 +1,4 @@
+import {nebulaOctaveCount} from '@/core/map/nebulaProfile';
 export const vertexShader = `
   varying vec3 vPosition;
   void main() {
@@ -9,7 +10,7 @@ export const vertexShader = `
 `;
 
 export function createFragmentShader(octaves: number): string {
-  const safeOctaves = Math.max(1, Math.min(4, Math.round(octaves)));
+  const safeOctaves = nebulaOctaveCount(octaves);
   return `
     precision highp float;
     varying vec3 vPosition;
@@ -17,6 +18,7 @@ export function createFragmentShader(octaves: number): string {
     uniform vec3 uVoid;
     uniform vec3 uPrimary;
     uniform vec3 uSecondary;
+    uniform vec4 uField;
 
     float hash(vec3 p) {
       p = fract(p * 0.3183099 + vec3(.1,.2,.3));
@@ -47,13 +49,14 @@ export function createFragmentShader(octaves: number): string {
 
     void main() {
       vec3 p = normalize(vPosition) * 3.8;
+      p.xz=mat2(uField.x,uField.y,-uField.y,uField.x)*p.xz;
       float cloud = fbm(p + vec3(uTime * 0.008, -uTime * 0.004, uTime * 0.006));
       float norm=1.0-pow(.5,float(${safeOctaves}));
       cloud=cloud/max(.5,norm);
       float veil = smoothstep(0.31, 0.84, cloud);
       float band = sin(p.y * 2.8 + p.x * 1.4 + uTime * 0.01) * 0.5 + 0.5;
       vec3 nebula = mix(uPrimary, uSecondary, band);
-      float latitude = p.y + .30 * p.x + .38 * sin(p.z * 2.2 + cloud * 3.0);
+      float latitude = p.y + .30 * p.x + .38 * sin(p.z * 2.2*uField.z + cloud * 3.0)+uField.w*.45;
       float ribbon = 1.0 - smoothstep(.04, .58, abs(latitude + .16));
       // A second low-cost, folded dust lane makes the sky read as a deep
       // atmosphere rather than a flat two-colour gradient. No extra texture.
@@ -70,6 +73,7 @@ export function createFragmentShader(octaves: number): string {
       colour += mix(uPrimary,uSecondary,.35)*brokenCloud*ribbon*.055;
       // Large-scale asymmetrical extinction and finer ionised filaments.
       // Reuse the cloud field, keeping the original noise/octave budget.
+      ${safeOctaves>1?`
       float horizon = .46 + .54 * smoothstep(-2.0,2.0,p.z+.31*p.x);
       float gulf = smoothstep(.18,.77,cloud) * smoothstep(.03,.9,abs(latitude));
       float filamentVeil = pow(max(0.0,.5+.5*sin(p.x*5.2-p.z*3.8+cloud*8.0)),5.0);
@@ -88,6 +92,7 @@ export function createFragmentShader(octaves: number): string {
       colour*=.66+.34*cavity;
       colour+=ion*crest*.105;
       colour+=mix(uPrimary,uSecondary,.68)*smoothstep(.57,.88,cloud)*(.065+.09*ribbon);
+      `:''}
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }

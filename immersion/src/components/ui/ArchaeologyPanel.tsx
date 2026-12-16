@@ -4,12 +4,14 @@ import {router} from 'expo-router';
 import type {DreamRecord} from '@/core/models';
 import {archaeology,compareDreams,organicDiscoveries,motifTimelines,describeDreamSpan} from '@/core/map/livingUniverse';
 import {MoodSeal} from './MoodSeal';
+import {orbAppearance,orbFamilyLabels,orbColourName} from '@/core/map/orbAppearance';
 import {GlassCard} from './GlassCard';
 import {colours,typography} from '@/theme/tokens';
 export function ArchaeologyPanel({dreams,section='all'}:{dreams:DreamRecord[];section?:'all'|'archive'|'motifs'|'discoveries'}){
- const data=useMemo(()=>archaeology(dreams),[dreams]);
- const discoveries=useMemo(()=>organicDiscoveries(dreams),[dreams]);
- const timelines=useMemo(()=>motifTimelines(dreams),[dreams]);
+ const showArchive=section==='all'||section==='archive',showDiscoveries=section==='all'||section==='discoveries',showMotifs=section==='all'||section==='motifs';
+ const data=useMemo(()=>archaeology(showArchive?dreams:[]),[dreams,showArchive]);
+ const discoveries=useMemo(()=>showDiscoveries?organicDiscoveries(dreams):[],[dreams,showDiscoveries]);
+ const timelines=useMemo(()=>showMotifs?motifTimelines(dreams):[],[dreams,showMotifs]);
  const [motifKey,setMotifKey]=useState<string|null>(null);
  const [motifCount,setMotifCount]=useState(6);
  const [entryCount,setEntryCount]=useState(6);
@@ -23,7 +25,7 @@ export function ArchaeologyPanel({dreams,section='all'}:{dreams:DreamRecord[];se
  const comparison=pair?compareDreams(pair.first,pair.second):null;
  const lookup=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
  const open=(id:string)=>router.push(`/dream/${id}`);
- const row=(d:DreamRecord)=><Pressable key={d.id} accessibilityRole="button" onPress={()=>open(d.id)} style={styles.row}><MoodSeal dreamId={d.id} size={42}/><View style={{flex:1}}><Text style={styles.label} numberOfLines={2}>{d.title}</Text><Text style={styles.sub}>{d.dreamDate} · {d.analysis.dominantMood}</Text></View><Text style={styles.arrow}>→</Text></Pressable>;
+ const row=(d:DreamRecord)=>{const a=orbAppearance(d.id);return <Pressable key={d.id} accessibilityRole="button" onPress={()=>open(d.id)} style={styles.row}><MoodSeal dreamId={d.id} size={42}/><View style={{flex:1}}><Text style={styles.label} numberOfLines={2}>{d.title}</Text><Text style={styles.sub}>{d.dreamDate} · {d.analysis.dominantMood}</Text><Text style={[styles.sub,{color:a.glow}]}>{orbFamilyLabels[a.family]} · {orbColourName(a.paletteIndex)}</Text></View><Text style={styles.arrow}>→</Text></Pressable>;};
  return <View>
  {(section==='all'||section==='archive')?<><Text style={styles.heading}>Dream Archaeology</Text>
  <GlassCard strong style={{padding:16}}><Text style={styles.label}>Unearth an earlier memory</Text><Text style={styles.sub}>Revisit older entries in your current insights window and trace recurring motifs through time.</Text>

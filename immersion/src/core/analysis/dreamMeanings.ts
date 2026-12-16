@@ -1,3 +1,4 @@
+import { contextualOccurrence, contextualReflections, recurringWording } from './contextualCues.js';
 import { dreamNarrative } from './dreamNarrative.js';
 // Original offline interpretive reference. These are possible symbolic readings,
 // not universal meanings, clinical findings, predictions or quotations from books.
@@ -44,7 +45,7 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
  entry('money','Money',['money','cash','coins','wallet'],'Money may evoke resources, security, value or the way you measure what matters.','Money can symbolise personal worth or what you choose to invest attention in.','Were you gaining, losing, giving or looking for money?'),
  entry('hands','Hands',['hands','hand'],'Hands may evoke action, contact, skill, help or the ability to influence a situation.','Hands may symbolise making, receiving or letting go.','What were your hands doing, and could you use them as you intended?'),
  entry('ocean-crossing','Crossing water',['crossed the river','crossing the river','crossed the ocean','crossing the ocean','swimming across'],'Crossing water may evoke the effort of navigating change or moving through a situation with emotional significance.','A crossing can be a metaphor for passage and renewal.','Did you reach the other side, or was the crossing unfinished?'),
- entry('recurrence','Recurring dream',['recurring dream','repeated dream','over and over','kept dreaming','same dream','dream repeated'],'A repeated dream can make a particular scene, feeling or question worth revisiting. Repetition alone does not establish why it occurs.','Repetition may be considered an invitation to reflect on a recurring motif, without assuming it is a message.','What stayed the same each time, and what changed?'),
+ entry('recurrence','Recurring dream',['recurring dream','repeated dream','kept dreaming','same dream','dream repeated'],'A repeated dream can make a particular scene, feeling or question worth revisiting. Repetition alone does not establish why it occurs.','Repetition may be considered an invitation to reflect on a recurring motif, without assuming it is a message.','What stayed the same each time, and what changed?'),
  entry("red","Red",["red","scarlet","crimson"],"Red can evoke urgency, passion, anger, warmth or vitality. A red warning differs from a red flower.","Red may symbolise life force or the intensity of an experience.","What was red, and did it attract or repel you?"),
  entry("green","Green",["green","emerald"],"Green can evoke growth, nature, recovery, envy or unfamiliarity. The object and shade help distinguish these possibilities.","Green may be read as a metaphor for renewal and connection to living things.","Did the green appear in something growing, manufactured or unexpected?"),
  entry("white","White",["white","ivory"],"White may evoke simplicity, openness, unfamiliar emptiness or personal associations with ritual and loss.","White can symbolise clarity or a new beginning, depending on personal and cultural associations.","Did the white image feel warm, stark, peaceful or something else?"),
@@ -167,6 +168,7 @@ export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):
   const found=entry.terms.flatMap(term=>{
    for(const m of text.matchAll(new RegExp('\\b'+escape(term)+'\\b','gi'))){
     const index=m.index??0;
+    if(!contextualOccurrence(text,term,index))continue;
     const prefix=text.slice(Math.max(0,index-45),index);
     // An adjective in a compound is not necessarily an object or action.
     if(entry.id==='crystal'&&term==='crystal'&&/^\s+clear\b/.test(text.slice(index+term.length)))continue;
@@ -176,6 +178,11 @@ export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):
    }
    return [];
   }).sort((a,b)=>a.index-b.index||b.term.length-a.term.length);
+  if(entry.id==='recurrence'){
+   const wording=recurringWording(content);
+   if(wording&&!found.some(x=>x.term===wording))found.push({term:wording,index:text.indexOf(wording)});
+   found.sort((a,b)=>a.index-b.index||b.term.length-a.term.length);
+  }
   return found.length?[{entry,evidence:[...new Set(found.map(x=>x.term))].slice(0,4),index:found[0]!.index}]:[];
  }).sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
 }
@@ -370,7 +377,8 @@ export function reportedDreamFeelings(content:string):string[]{
 export function interpretDreamMeanings(content:string){
  const matches=matchDreamMeanings(content);
  const has=(id:string)=>matches.some(x=>x.entry.id===id);
- const together:string[]=[];
+ const context=contextualReflections(content);
+ const together:string[]=[...context.symbolic];
  const at=(id:string)=>matches.find(x=>x.entry.id===id)?.index??Infinity;
  // Specific combinations depend on matched actions and objects, not guessed feelings.
  if(has('guide')&&has('coercion')&&at('guide')<at('coercion')&&(has('falling')||has('cliff'))){
@@ -406,7 +414,7 @@ export function interpretDreamMeanings(content:string){
  if(has('map')&&has('lost'))together.push("Navigation tools alongside being lost may suggest a contrast between having a plan and feeling uncertain about direction. Consider whether the tool helped, was unreadable or pointed somewhere unexpected.");
  if(has('recurrence'))together.push('You describe repetition. Compare the earliest and most recent versions of the dream: the recurring sequence may matter more than any isolated symbol, and a changed ending or feeling may be especially worth noting.');
  if(!together.length&&matches.length>=2)together.push('Your account brings together '+matches.slice(0,4).map(m=>m.entry.title.toLowerCase()).join(', ')+'. Consider the sequence, the actions linking these motifs and whether their possible meanings reinforce or contrast with one another.');
- const spiritualTogether:string[]=[];
+ const spiritualTogether:string[]=[...context.spiritual];
  if(has('guide')&&has('coercion')&&at('guide')<at('coercion')&&(has('cliff')||has('falling'))){
   spiritualTogether.push('As an archetypal reading, the guide and the threshold may invite reflection on discernment: when to trust guidance and when to retain your own direction. The forced movement makes personal sovereignty a possible theme, rather than implying a supernatural attack or an instruction to surrender.');
   if(has('confinement'))spiritualTogether.push('The enclosure can be read as an image of a boundary that no longer feels freely chosen. Consider what inner freedom means to you, without treating the dream as evidence of hidden forces.');
@@ -442,12 +450,18 @@ export function interpretDreamMeanings(content:string){
  const narrative=dreamNarrative(content);
  const reportedFeelings=narrative.distinct.slice(0,8);
  // Complement the motif reading only when the account contains direct feeling evidence.
- if(matches.length&&narrative.waking.length&&narrative.cues.some(c=>c.phase!=='waking')){
+ if(narrative.waking.length&&narrative.cues.some(c=>c.phase!=='waking')){
   together.push('Your account includes feelings elsewhere in the dream report as well as on waking ('+narrative.waking.join(', ')+'). The contrast may help you decide which symbolic associations fit, without assuming that one feeling caused another.');
   spiritualTogether.push('Consider the feelings on waking ('+narrative.waking.join(', ')+') alongside the other feelings you recorded. The difference or continuity may offer a personal contemplative focus beyond the images alone.');
- }else if(matches.length&&reportedFeelings.length>1){
-  together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. The same image may carry different associations depending on those feelings.');
-  spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the imagery. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
+ }else if(reportedFeelings.length>1){
+  together.push('You describe more than one feeling: '+reportedFeelings.join(', ')+'. Consider whether they coexisted or changed as the account unfolded. If you recall an image, its associations may differ depending on those feelings.');
+  spiritualTogether.push('Your recorded feelings ('+reportedFeelings.join(', ')+') offer a personal lens on the experience. Consider how these experiences can coexist without needing a single fixed spiritual meaning.');
  }
- return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0};
+ if(!matches.length&&!together.length&&reportedFeelings.length===1){
+  const word=reportedFeelings[0]!;
+  const phase=narrative.waking.length?'on waking':narrative.inDream.length?'in the dream':'with timing not specified';
+  together.push('You explicitly describe '+word+' ('+phase+'). Even without a recognised dictionary image, that feeling is a detail you can reflect on. Consider when you first noticed it and what you remember around it.');
+  spiritualTogether.push('You may contemplate the feeling you named, '+word+', as part of your own experience. You do not need to attach a spiritual cause or meaning to it.');
+ }
+ return {matches,together,spiritualTogether,reportedFeelings,limited:matches.length===0&&!together.length};
 }

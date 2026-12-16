@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.4');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.9');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {
@@ -184,4 +184,10 @@ test('expectation contrasts reflect explicitly stated first-person wording',asyn
  const r=analyseDream({...dream,content:'I expected the door to open, but it stayed shut.'});
  assert.match(r.interpretation,/expectation.*door to open.*contrast.*it stayed shut/);
  assert.ok(r.reflectionPrompts.some(p=>p.includes('What changed between')));
+});
+
+test('a hypothetical feeling is not treated as the start of an explicit emotional shift',async()=>{
+ const {explicitFeelingShift}=await import('../.core-build/src/core/analysis/reading.js');
+ assert.equal(explicitFeelingShift('I wondered if I felt terrified. I felt relieved.'),null);
+ assert.deepEqual(explicitFeelingShift('I felt terrified. Later I felt relieved.'),{from:'terrified',to:'relieved'});
 });

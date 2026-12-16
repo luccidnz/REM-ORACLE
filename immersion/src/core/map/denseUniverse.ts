@@ -20,3 +20,10 @@ export function denseUniversePlan<T extends {id:string}>(dreams:readonly T[],sel
 }
 export type FaceRange={first:number;end:number;id:string};
 export function batchFaceOwner(ranges:readonly FaceRange[],face:number|null|undefined){if(face==null||!Number.isInteger(face)||face<0)return null;return ranges.find(r=>face>=r.first&&face<r.end)?.id??null;}
+
+// The exact inputs used to bake static geometry. Unchanged batches must not
+// rebuild just because another dream becomes selected or a new array arrives.
+type GeometryDream={id:string;position:{x:number;y:number;z:number};analysis:{emotionalIntensity:number};isLucid:boolean;isPinned:boolean;isFavourite:boolean};
+export function denseGeometryKey(dreams:readonly GeometryDream[]){
+ return JSON.stringify(dreams.map(d=>[d.id,d.position.x,d.position.y,d.position.z,d.analysis.emotionalIntensity,d.isLucid,d.isPinned,d.isFavourite]));
+}

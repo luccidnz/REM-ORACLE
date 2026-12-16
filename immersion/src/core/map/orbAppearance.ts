@@ -18,8 +18,20 @@ export const orbPalette = [
 ] as const;
 
 
+// Names are aligned with the original palette indices. No palette colours or
+// ID hashing change; these describe a visual identity, not a dream symbol.
+export const orbPaletteNames=[
+ ['violet','Amethyst violet'],['rose','Astral rose'],['red','Ember red'],
+ ['copper','Copper flame'],['gold','Solar gold'],['olive','Peridot green'],
+ ['jade','Jade green'],['teal','Ocean teal'],['blue','Glacial blue'],
+ ['indigo','Midnight indigo'],['mauve','Mystic mauve'],['silver','Lunar silver'],
+] as const;
+export type OrbColour=typeof orbPaletteNames[number][0];
+export function orbColourName(index:number){return orbPaletteNames[index]?.[1]??'Unknown colour';}
+
 export const orbFamilies = ['veil', 'helix', 'calyx', 'rift', 'drift'] as const;
 export type OrbFamily = typeof orbFamilies[number];
+export const orbFamilyLabels:Record<OrbFamily,string>={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'};
 
 export function orbAppearance(id: string) {
   const bits = hashString(id);
@@ -38,3 +50,22 @@ export function orbAppearance(id: string) {
 }
 
 export type OrbAppearance = ReturnType<typeof orbAppearance>;
+
+ // Motion is an identity property of the family rather than a shared spin.
+ // Keep amplitude small and freeze all time-dependent motion for accessibility.
+const motionProfiles={
+  veil:[.026,.16,.24,.045,.33],
+  helix:[.072,.08,.17,.026,.51],
+  calyx:[.018,.045,.12,.018,.23],
+  rift:[.035,.10,.13,.031,.37],
+  drift:[.042,.19,.29,.052,.29]
+ } as const;
+
+export function astralMotion(a:OrbAppearance,time:number,reduced:boolean){
+ const t=reduced||!Number.isFinite(time)?0:time;
+ const p=a.phase;
+ if(reduced)return {yaw:p*.24,bob:0,pitch:.11,roll:.18*Math.sin(p)};
+ const [spin,rock,sway,bob,rate]=motionProfiles[a.family];
+ const oscillation=Math.sin(t*rate+p);
+ return {yaw:p*.24+t*spin,bob:bob*oscillation,pitch:.11+rock*oscillation,roll:.18*Math.sin(p)+sway*Math.sin(t*rate*.73+p)};
+}

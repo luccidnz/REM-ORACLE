@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useRef} from 'react';
-import {Animated,Easing,Image,Modal,Platform,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {Animated,AppState,Easing,Image,Modal,Platform,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
 import {LinearGradient} from 'expo-linear-gradient';
 import {MoodSeal} from '@/components/ui/MoodSeal';
-import {portalChoreography} from '@/core/map/portalChoreography';
+import {portalChoreography,portalCanEnter} from '@/core/map/portalChoreography';
 import {colours,typography} from '@/theme/tokens';
 
 export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;title:string;reduceMotion:boolean;onEnter:()=>void;onCancel:()=>void}){
@@ -10,6 +10,7 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
  const finished=useRef(false);
  const actions=useRef({onEnter,onCancel});actions.current={onEnter,onCancel};
  const portal=useMemo(()=>portalChoreography(id),[id]);
+ const canEnter=(state=AppState.currentState)=>portalCanEnter(state,Platform.OS==='web'&&typeof document!=='undefined'&&document.hidden);
  const shape=portal.appearance;
  const {width,height,fontScale}=useWindowDimensions();
  const compact=height<480||fontScale>1.4;
@@ -17,20 +18,29 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
  useEffect(()=>{
   finished.current=false;progress.setValue(0);
   const animation=Animated.timing(progress,{toValue:1,duration:reduceMotion?120:portal.duration,easing:Easing.inOut(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
-  animation.start(({finished:done})=>{if(done&&!finished.current){finished.current=true;actions.current.onEnter();}});
-  return()=>{finished.current=true;animation.stop();};
+  const abort=()=>{if(!finished.current){finished.current=true;animation.stop();actions.current.onCancel();}};
+  const app=AppState.addEventListener('change',state=>{if(!canEnter(state))abort();});
+  const visibility=()=>{if(!canEnter())abort();};
+  if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
+  if(canEnter())animation.start(({finished:done})=>{if(done&&!finished.current){finished.current=true;if(canEnter())actions.current.onEnter();else actions.current.onCancel();}});else abort();
+  return()=>{finished.current=true;animation.stop();app.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);};
  },[id,progress,reduceMotion,portal.duration]);
- const skip=()=>{if(!finished.current){finished.current=true;progress.stopAnimation();actions.current.onEnter();}};
+ const skip=()=>{if(!finished.current){finished.current=true;progress.stopAnimation();if(canEnter())actions.current.onEnter();else actions.current.onCancel();}};
  const cancel=()=>{if(!finished.current){finished.current=true;progress.stopAnimation();actions.current.onCancel();}};
  const scale=progress.interpolate({inputRange:[0,.42,1],outputRange:[.64,1,portal.scale]});
+ const echoOpacity=progress.interpolate({inputRange:[0,.18,.55,1],outputRange:[0,.34,.22,0]});
+ const wakeScale=progress.interpolate({inputRange:[0,.38,1],outputRange:[.62,1.05,1.85]});
+ const wakeOpacity=progress.interpolate({inputRange:[0,.25,.68,1],outputRange:[0,.65,.4,0]});
  const rotation=progress.interpolate({inputRange:[0,1],outputRange:['0deg',portal.rotate+'deg']});
  return <Modal visible transparent animationType="none" onRequestClose={cancel}><View style={styles.root} accessibilityViewIsModal>
   <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:progress.interpolate({inputRange:[0,.25,1],outputRange:[.65,1,1]})}]}>
    <Image accessible={false} source={require('../../../assets/branding/veil.jpg')} resizeMode="cover" style={[StyleSheet.absoluteFill,{width:'100%',height:'100%',opacity:.38}]}/>
    <LinearGradient colors={['#050511E8',shape.primary+'55','#080817F5']} style={StyleSheet.absoluteFill}/>
   </Animated.View>
+  {!reduceMotion?<Animated.View accessible={false} pointerEvents="none" style={{position:'absolute',width:size,height:size,opacity:wakeOpacity,transform:[{scale:wakeScale},{rotate:portal.echoOffset+'deg'}]}}>{portal.wake.map((p,i)=><View key={i} style={{position:'absolute',left:size*(.5+p.x),top:size*(.5+p.y),width:Math.max(1,p.size*2.5),height:Math.max(1,p.size*2.5),borderRadius:3,backgroundColor:i%3===0?shape.accent:shape.glow,opacity:p.weight}}/>)}</Animated.View>:null}
   <Animated.View accessible={false} pointerEvents="none" style={[styles.field,{width:size,height:size,opacity:progress.interpolate({inputRange:[0,.65,1],outputRange:[.82,1,0]}),transform:[{scale:reduceMotion?1:scale},{rotate:reduceMotion?'0deg':rotation},{scaleX:reduceMotion?1:portal.spread}]}]}>
    {portal.segments.map((s,i)=><View key={i} style={{position:'absolute',left:size/2+s.x*unit-s.length*unit/2,top:size/2+s.y*unit-1,width:Math.max(1,s.length*unit+1),height:s.edge?2:1,backgroundColor:s.edge?shape.glow:shape.accent,opacity:s.edge?.72:.42,transform:[{rotate:s.angle+'deg'}]}}/>)}
+   {!reduceMotion?<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',opacity:echoOpacity,transform:[{scale:portal.echoScale},{rotate:portal.echoOffset+'deg'}]}]}><MoodSeal dreamId={id} size={size*.69}/></Animated.View>:null}
    <Animated.View style={{opacity:progress.interpolate({inputRange:[0,.45,1],outputRange:[1,.6,0]})}}><MoodSeal dreamId={id} size={size*.47}/></Animated.View>
   </Animated.View>
   <View style={[styles.copy,compact&&styles.compactCopy]}><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>

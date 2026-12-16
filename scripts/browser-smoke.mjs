@@ -49,6 +49,15 @@ try{
  await waitText('Dream Map');
  assert.equal(await page.evaluate(()=>crossOriginIsolated),true,'SQLite isolation headers');
  step('First launch and private vault boot');
+ await page.evaluate(()=>localStorage.setItem('rem-oracle.private-draft.v1','{fictional-unreadable'));
+ await label('Record a dream').click();
+ await waitText('Existing draft recovery could not be read. It has not been replaced or cleared.');
+ assert.equal(await label('Dream title').isEditable(),false);
+ await text('Retry draft recovery').click();await waitText('Existing draft recovery could not be read. It has not been replaced or cleared.');
+ await label('Close dream entry').click();await waitText('Dream Map');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.private-draft.v1')),'{fictional-unreadable');
+ await page.evaluate(()=>localStorage.removeItem('rem-oracle.private-draft.v1'));
+ step('Unreadable recovery is preserved across retry and exit');
  const create=async(title,content)=>{
    await label('Record a dream').click();
    await label('Dream title').fill(title);
@@ -65,6 +74,7 @@ try{
  await label('Dream title').fill('Recovered smoke memory');
  await label('Dream memory').fill('A fictional unfinished memory for recovery testing.');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.private-draft.v1')||'null')?.title==='Recovered smoke memory');
+ await waitText('Local text recovery verified · not yet a journal entry');
  const dialogMessages=[];
  page.on('dialog',dialog=>{dialogMessages.push(dialog.message());void dialog.accept();});
  await page.reload({waitUntil:'domcontentloaded'});
@@ -91,7 +101,7 @@ try{
  await narrative.getByText('CLOSING WORDS',{exact:true}).waitFor();
  await meanings.getByText("The dream's narrative",{exact:true}).click();
  await meanings.getByText(/These words come from your account, not an emotion score/).waitFor();
- await meanings.getByText('THE DREAM AS A WHOLE',{exact:true}).waitFor();
+ await meanings.getByText('THE DREAM AS A WHOLE · SYMBOLIC',{exact:true}).waitFor();
  await meanings.getByText(/The bridge and water can form an image/).waitFor();
  await meanings.getByText('Spiritual lens',{exact:true}).click();
  await meanings.getByText(/In a spiritual reading, water may be a metaphor/).waitFor();
@@ -186,11 +196,19 @@ try{
  step('Create dream, inspect reading evidence and return through portal');
  await label('Go back').click();
  await waitText('Dream Map');
- await create('Browser smoke river','I crossed a bridge over deep water, walked along the river and saw the ocean again. I felt calm and peaceful.');
+ await create('Browser smoke river','I crossed a bridge over deep water, walked along the river and saw the ocean again. I felt calm and peaceful. I expected the gate to open, but it remained shut.');
+ await text('Why this reading?').click();
+ const anchors=page.getByTestId('oracle-context-anchors').filter({visible:true}).first();
+ await anchors.getByText('Expectation and what followed',{exact:true}).waitFor();
+ await anchors.getByText(/I expected the gate to open, but it remained shut/).waitFor();
+ await text('Why this reading?').click();
  await label('Explore motifs across dreams').click();
  const motifEchoes=page.getByTestId('oracle-motif-echoes').filter({visible:true}).first();
  await motifEchoes.getByText(/Compared with 1 other saved dream/).waitFor();
  await motifEchoes.getByText('Water · 1 other dream',{exact:true}).waitFor();
+ await motifEchoes.getByText('SHARED IMAGE COMBINATIONS',{exact:true}).waitFor();
+ await motifEchoes.getByRole('button',{name:'Compare shared images in Browser smoke ocean'}).waitFor();
+ await motifEchoes.getByRole('button',{name:'Compare shared images in Browser smoke ocean'}).getByText(/first-mention order/i).waitFor();
  await motifEchoes.getByText(/Feelings in this account: calm · peaceful/).waitFor();
  await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().getByText('Reported feelings: peaceful',{exact:true}).waitFor();
  await capture('oracle-motif-echoes');
@@ -405,17 +423,22 @@ try{
  await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'null')?.material==='crystal',preferenceKey);
  step('Live material comparison preserves preferences until explicit Apply');
  await waitText('Beyond the Waking Veil');
- await text('Whisper').click();
+ await text('Near silent').click();
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.volume===.02);
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('rem-oracle.universe.preferences.v1')||'null')?.soundscape==='beyond-the-waking-veil');
  const playSound=label('Play soundscape'),muteSound=label('Mute soundscape');
  if(await muteSound.isVisible())await muteSound.click();
  await playSound.click();await muteSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.currentTime>0&&a.volume<=.22&&/beyond.the.waking.veil/i.test(a.currentSrc||a.src)));
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.volume>0&&a.volume<=.016));
+ await text('Whisper').click();
+ await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&a.volume>.04&&a.volume<=.047));
  await muteSound.click();await playSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].every(a=>a.paused));
  assert.equal(await page.evaluate(()=>[...window.__oracleMedia].some(a=>!a.paused)),false,'mute remains silent');
  await playSound.click();await muteSound.waitFor();
  await page.waitForFunction(()=>[...window.__oracleMedia].some(a=>!a.paused&&/beyond.the.waking.veil/i.test(a.currentSrc||a.src)));
+ await waitText('Engraved signature reference · return to the map to see the actual 3D material.');
  await capture('studio');
  await text('Return to universe').click();
  await text('Journal').click();await waitText('Dream Journal');
@@ -447,12 +470,31 @@ try{
  assert.equal(await text('Browser smoke ocean').count(),0,'journal filter');
  await label('Search the dream journal').fill('title:"browser smoke river"');
  await waitText('Browser smoke river');
+ await page.setViewportSize({width:700,height:260});
+ await label('Open dream Browser smoke river').click();
+ await label('Go back').waitFor();await label('Go back').click();await waitText('Dream Journal');
+ await page.setViewportSize({width:412,height:840});
+ step('Compact journal controls scroll and a matching dream opens in short landscape');
  assert.equal(await text('Browser smoke ocean').count(),0,'exact title field scope');
+ await label('Search the dream journal').fill('feeling:calm');
+ await waitText('Browser smoke river');
+ assert.equal(await text('Browser smoke ocean').count(),0,'reported feeling filter must not borrow the analysis mood');
+ await label('Search the dream journal').fill('waking:calm');
+ await waitText('No matching dreams');
  await label('Search the dream journal').fill('title:qa-no-such-dream-293');
  await waitText('No matching dreams');
  await label('Clear search').click();await waitText('Browser smoke river');
  await text('Search quick filters').click();
  await text('Water imagery').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
+ await label('Filter astral form Fractured rift').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift');
+ await text('Filter signature colour').click();
+ await label('Filter signature colour Amethyst violet').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift hue:violet');
+ await label('Any signature colour').click();
+ await text('Hide signature colours').click();
+ await label('Any astral form').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
  await label('Search the dream journal').fill('title:"unfinished');
  await waitText('Finish the quoted phrase before applying quick filters.');
@@ -739,6 +781,31 @@ try{
  // storage medium after unexpected database loss; never do this in production.
  await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:echoKey,raw:originalEcho});
  await text('Refresh checkpoint status').click();
+ await page.getByText(/Checkpoint comparison: 1 missing from journal · 0 missing from checkpoint/).filter({visible:true}).first().waitFor();
+ // Deliberately attempt deletion of an unrelated remaining record. The
+ // checkpoint and all current dreams must survive the rejected operation.
+ // Cold-open the exact fictional ID on the same origin. This deliberately
+ // isolates the deletion guard from journal navigation and lingering overlays;
+ // ordinary journal navigation is tested separately above and below.
+ await page.goto(base+'/dream/'+encodeURIComponent(subset.dreams[0].id),{waitUntil:'domcontentloaded'});
+ await waitText(subset.dreams[0].title);
+ await page.getByText(/^oracle summary$/i).filter({visible:true}).first().waitFor();
+ const firstDeleteDialog=dialogMessages.length;
+ await label('Delete dream').click();
+ const deleteConfirm=text('Delete');
+ if(await deleteConfirm.isVisible())await deleteConfirm.click();
+ const guardMessage=/Recovery checkpoint contains other missing dreams/;
+ for(let i=0;i<150;i++){
+  if(dialogMessages.slice(firstDeleteDialog).some(m=>guardMessage.test(m))||await page.getByText(guardMessage).filter({visible:true}).first().isVisible())break;
+  await page.waitForTimeout(100);
+ }
+ assert.ok(dialogMessages.slice(firstDeleteDialog).some(m=>guardMessage.test(m))||await page.getByText(guardMessage).filter({visible:true}).first().isVisible(),'Unrelated missing records must block deletion');
+ await dismiss();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),originalEcho,'blocked deletion must preserve the exact checkpoint');
+ await page.goto(base+'/settings',{waitUntil:'domcontentloaded'});await waitText('Refresh checkpoint status');
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(subset.dreams),'blocked deletion must preserve every current record');
+ step('Blocked individual deletion preserves both surviving journal and exact recovery checkpoint');
+ await text('Refresh checkpoint status').click();
  await text('Recover missing dreams from Vault Echo').click();
  const recoverEcho=text('Recover checkpoint');if(await recoverEcho.isVisible())await recoverEcho.click();
  await waitText('Checkpoint recovery complete').catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Checkpoint recovery complete')));});
@@ -749,6 +816,8 @@ try{
  await dismiss();await text('Enable Vault Echo').waitFor({timeout:15000});
  assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),null,'disable removes the local checkpoint and consent');
  step('Vault Echo consent, verified checkpoint, privacy invalidation, explicit recovery and disable verified');
+ await page.goto(base,{waitUntil:'domcontentloaded'});await waitText('Dream Map');
+ await text('Profile').click();await text('Settings & appearance').click();
 
  // Larger fictional fixture derived from the actual exported format rather than
  // bypassing the import service, vault storage or entitlement rules.

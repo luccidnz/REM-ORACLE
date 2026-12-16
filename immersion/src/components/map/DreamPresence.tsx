@@ -19,11 +19,13 @@ const vertex=`
  }`;
 const fragment=`
  uniform vec3 uTint;
+ uniform vec3 uAccent;
  varying float vWeight;
  void main(){
   float r=length(gl_PointCoord-vec2(.5));
   float alpha=(1.0-smoothstep(.06,.5,r))*vWeight*.48;
-  gl_FragColor=vec4(uTint,alpha);
+  vec3 tint=mix(uTint,uAccent,smoothstep(.58,1.0,vWeight)*.55);
+  gl_FragColor=vec4(tint,alpha);
   #include <colorspace_fragment>
  }`;
 export function bindDreamPresence(useFrame:typeof frameHook){
@@ -31,7 +33,7 @@ export function bindDreamPresence(useFrame:typeof frameHook){
   const ref=useRef<Points>(null);
   const shape=useMemo(()=>orbAppearance(dreamId),[dreamId]);
   const geometry=useMemo(()=>{const g=new BufferGeometry(),dust=astralDust(dreamId,shape,quality);g.setAttribute('position',new Float32BufferAttribute(dust.flatMap(p=>[p.x,p.y,p.z]),3));g.setAttribute('weight',new Float32BufferAttribute(dust.map(p=>p.weight),1));g.setAttribute('pointSize',new Float32BufferAttribute(dust.map(p=>p.size),1));g.computeBoundingSphere();return g;},[dreamId,shape,quality]);
-  const material=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uTint:{value:new Color(shape.glow)}},vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,blending:AdditiveBlending}),[shape]);
+  const material=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uTint:{value:new Color(shape.glow)},uAccent:{value:new Color(shape.accent)}},vertexShader:vertex,fragmentShader:fragment,transparent:true,depthWrite:false,blending:AdditiveBlending}),[shape]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);
   useEffect(()=>()=>material.dispose(),[material]);
   useFrame(({clock})=>{material.uniforms.uTime!.value=reduceMotion?0:clock.elapsedTime;if(ref.current)ref.current.rotation.y=reduceMotion?0:clock.elapsedTime*.035;});

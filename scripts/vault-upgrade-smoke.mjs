@@ -23,6 +23,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port;
 const profile=await mkdtemp(join(tmpdir(),'rem-oracle-upgrade-'));
+let singleProfile;
 let context,page;
 const currentBaseline=process.env.REM_ORACLE_CURRENT_BASELINE==='true';
 const draftKey='rem-oracle.private-draft.v1',echoKey='rem-oracle.vault-echo.v1';
@@ -36,8 +37,8 @@ const diagnosticDraft=currentBaseline?draftFixture:'FICTIONAL_DRAFT_SENTINEL';
 const text=v=>page.getByText(v,{exact:true}).filter({visible:true}).first();
 const label=v=>page.getByLabel(v,{exact:true}).filter({visible:true}).first();
 const wait=v=>text(v).waitFor({state:'visible',timeout:60000});
-async function launch(){
- context=await chromium.launchPersistentContext(profile,{headless:true,viewport:{width:412,height:840},isMobile:true,hasTouch:true,reducedMotion:'reduce',acceptDownloads:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+async function launch(storageProfile=profile){
+ context=await chromium.launchPersistentContext(storageProfile,{headless:true,viewport:{width:412,height:840},isMobile:true,hasTouch:true,reducedMotion:'reduce',acceptDownloads:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  page=context.pages()[0]||await context.newPage();page.setDefaultTimeout(30000);
  page.on('dialog',dialog=>{dialogMessages.push(dialog.message());console.log('[vault upgrade] browser dialog: '+dialog.message());void dialog.accept();});
  page.on('pageerror',error=>console.error('[vault upgrade] page error: '+error.message));
@@ -169,4 +170,23 @@ try{
   console.log('[vault upgrade] current live baseline: opted-in checkpoint, unfinished draft and both dream identities retained across upgrade and restart');
  }
  console.log('[vault upgrade] passed: same-origin upgrade + restart retained both fictional records');
-}finally{if(context)await context.close();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});}
+ // Reproduce a fresh install with exactly one saved dream, no opt-in backup.
+ // Use a second disposable profile and the candidate build only.
+ await context.close();context=null;
+ singleProfile=await mkdtemp(join(tmpdir(),'rem-oracle-single-'));
+ await launch(singleProfile);await openApp(true);
+ const oneTitle='Single fictional cold-start sentinel',oneContent='A fictional memory of a quiet garden beside a river.';
+ await create(oneTitle,oneContent);
+ const recordPath=new URL(page.url()).pathname;
+ assert.match(recordPath,/\/dream\//);
+ await context.close();context=null;
+ for(let attempt=0;attempt<2;attempt++){
+  await launch(singleProfile);await openApp(false);
+  await text('Journal').click();await wait('Dream Journal');await wait(oneTitle);
+  await page.getByText(/^1 recorded dream(?:s)?$/).filter({visible:true}).first().waitFor();
+  await text(oneTitle).click();await wait(oneTitle);await wait(oneContent);
+  assert.equal(new URL(page.url()).pathname,recordPath,'Single record identity changed across cold restart');
+  await context.close();context=null;
+ }
+ console.log('[vault upgrade] fresh candidate: single record survived two full browser restarts without opted-in checkpoints');
+}finally{if(context)await context.close();await new Promise(r=>server.close(r));await rm(profile,{recursive:true,force:true});if(singleProfile)await rm(singleProfile,{recursive:true,force:true});}

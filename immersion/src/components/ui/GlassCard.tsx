@@ -9,11 +9,12 @@ interface GlassCardProps extends PropsWithChildren {
 }
 
 export function GlassCard({ children, style, strong = false }: GlassCardProps) {
+  const layout=StyleSheet.flatten(style);
   return (
     <View style={[styles.shell, strong && styles.strong, style]}>
       {strong && <LinearGradient pointerEvents="none" colors={['#292338', '#141729', '#10212A']}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
-      <View>{children}</View>
+      <View style={{gap:layout?.gap,rowGap:layout?.rowGap,columnGap:layout?.columnGap}}>{children}</View>
     </View>
   );
 }

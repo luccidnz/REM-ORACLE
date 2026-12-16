@@ -93,7 +93,8 @@ export const orbFragment = `
     float edge = smoothstep(.74,1.0,abs(w));
     float seam = 1.0-smoothstep(.015,.19,abs(w));
     float window = sin(t*3.14159);
-    float pulse = .5+.5*cos(t*7.0-uTime*.56+uPhase+vSheet);
+    float direction=uFamily<.5?-.32:uFamily<1.5?.86:uFamily<2.5?.12:uFamily<3.5?.24:-.46;
+    float pulse = .5+.5*cos(t*7.0-uTime*direction+uPhase+vSheet);
     vec3 filament = mix(uRim, vec3(1.0,.85,.55), uLucid*.45);
     colour += mix(uBody,uRim,.58)*edge*(.12+.23*face)*familyRim;
     colour += filament*seam*(.13+.22*window*pulse+.28*uFocus)*familyRim;
@@ -207,6 +208,18 @@ export const orbFragment = `
     float filamentTrace=(1.0-smoothstep(.02,.17,branchField))*islands;
     if(uFinish<.5)colour+=mix(uBody,uRim,.58)*filamentTrace*.19;
     else if(uFinish>1.5&&uFinish<2.5)colour+=mix(uAccent,uRim,.60)*filamentTrace*.28;
+    // Stable ID-specific surface character; uneven fields prevent every member
+    // of a family reading as the same polished ornament. No additional mesh.
+    float idScale=1.0+.34*sin(uPhase*2.31);
+    float eddy=.5+.5*sin(t*8.0*idScale+w*5.0+3.2*sin(t*4.0-w*3.0+uPhase)+vSheet);
+    float inclusion=smoothstep(.64,.93,eddy)*smoothstep(.24,.84,pockets);
+    if(uFinish<.5){
+      if(uFamily<.5){colour=mix(colour*.65,colour+uAccent*.13,eddy);alpha*=.78+.22*eddy;}
+      else if(uFamily<1.5)colour+=mix(uBody,uAccent,.35)*inclusion*.15;
+      else if(uFamily<2.5)colour=mix(colour*.78,colour+uRim*.12,eddy);
+      else if(uFamily<3.5)colour+=uAccent*inclusion*glint*.23;
+      else colour=mix(colour*.55,colour+uAccent*.15,inclusion);
+    }
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;

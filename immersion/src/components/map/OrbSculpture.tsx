@@ -4,7 +4,7 @@ import { Color, DoubleSide, Group, ShaderMaterial } from 'three';
 import { bindDreamPresence } from './DreamPresence';
 import type { DreamRecord } from '@/core/models';
 import { sculptureScale,sculptureDetail } from '@/core/map/mapExploration';
-import { orbAppearance, orbFamilies } from '@/core/map/orbAppearance';
+import { orbAppearance, orbFamilies,astralMotion } from '@/core/map/orbAppearance';
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
@@ -58,14 +58,15 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       live.uResonance!.value = resonance*(reduceMotion?1:arrival*(.70+.30*Math.sin(waveAge.current*2.2)));
       live.uKept!.value = dream.isPinned ? 1 : dream.isFavourite ? .65 : 0;
       // World-space orientation: orbit reveals depth instead of a billboard.
-      root.current.rotation.y = shape.phase*.24+(reduceMotion?0:t*.045);
-      root.current.position.y = dream.position.y + (reduceMotion ? 0 : .045 * Math.sin(t * .39 + shape.phase));
+      const motion=astralMotion(shape,t,reduceMotion);
+      root.current.rotation.y = motion.yaw;
+      root.current.position.y = dream.position.y + motion.bob;
       const scale = baseScale * (selected ? 1.22 : 1+resonance*.10);
       const easing = reduceMotion ? 1 : 1 - Math.exp(-delta * 8);
       root.current.scale.setScalar(root.current.scale.x + (scale - root.current.scale.x) * easing);
       body.current.rotation.set(
-        .11 + (reduceMotion ? 0 : .13 * Math.sin(t * .36 + shape.phase)),
-        .18 * Math.sin(shape.phase) + (reduceMotion ? 0 : .34 * Math.sin(t * .29 + shape.phase)),
+        motion.pitch,
+        motion.roll,
         shape.tilt,
       );
     });
