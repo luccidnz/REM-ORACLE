@@ -46,13 +46,14 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  }
  async function submit(){
   if(running.current||!mode)return;
-  if(pass.length<16){setStatus('Use a unique passphrase of at least 16 characters.');return;}
+  if(pass.length<16||pass.length>1024){setStatus('Use a unique passphrase of 16–1024 characters.');return;}
   if((mode==='save'||mode==='store')&&pass!==confirm){setStatus('Passphrases do not match.');return;}
   const ticket=++epoch.current,phrase=pass,operation=mode;
   running.current=true;setBusy(true);setStatus('');setPass('');setConfirm('');
   try{
    if(operation==='save'){
-    await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
+    const snapshot=encodePersonalCodex(latest.current);
+    await PersonalCodexService.save(snapshot,phrase,()=>epoch.current===ticket&&encodePersonalCodex(latest.current)===snapshot);
     if(epoch.current===ticket)setStatus(Platform.OS==='web'?'Encrypted download requested. Check your saved file; the app cannot verify an external copy.':'Encrypted share requested. Verify your external copy separately.');
    }else if(operation==='store'){
     const snapshot=encodePersonalCodex(latest.current);
@@ -95,7 +96,7 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
   {nonempty.length>0?<Pressable accessibilityRole="button" accessibilityState={{expanded:review}} onPress={()=>setReview(v=>!v)} style={s.button}><Text style={s.buttonText}>{review?'Hide':'Review'} all {nonempty.length} codex associations</Text></Pressable>:null}
   {review?nonempty.slice(0,limit).map(n=><View key={n.motifId} style={s.entry}><Text style={s.title}>{n.motifId.replace(/-/g,' ')}</Text><TextInput accessibilityLabel={'Edit codex '+n.motifId} multiline autoCorrect={false} autoComplete="off" maxLength={PERSONAL_NOTE_LIMIT} value={n.note} onChangeText={note=>onChange(latest.current.map(a=>a.motifId===n.motifId?{...a,note}:a))} style={s.input}/><Pressable accessibilityRole="button" onPress={()=>onChange(latest.current.filter(a=>a.motifId!==n.motifId))} style={s.button}><Text style={s.buttonText}>Remove {n.motifId} from this session</Text></Pressable></View>):null}
   {review&&nonempty.length>limit?<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+6)} style={s.button}><Text style={s.buttonText}>Reveal more notes</Text></Pressable>:null}
-  {review?<Text style={s.note}>Editing or removing a note here does not change previously downloaded files. Save a new copy if you want to keep edits.</Text>:null}
+  {review?<Text style={s.note}>Editing or removing a note here does not change previous copies. Updates preserve unseen saved symbols; to persist removals, unlock all saved notes, edit them, then explicitly replace the local copy. Export an independent copy first.</Text>:null}
  </View>;
 }
 const s=StyleSheet.create({
