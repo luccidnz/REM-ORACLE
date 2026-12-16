@@ -3,6 +3,7 @@ import { AppState,Platform,Pressable, StyleSheet, Text, TextInput, View } from '
 import { router,useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { NarrativeThreshold } from '@/components/ui/NarrativeThreshold';
 import { interpretDreamMeanings,type MeaningEntry } from '@/core/analysis/dreamMeanings';
 import { archetypalReadings,recordedMotifEchoes,type MotifRecord } from '@/core/analysis/dreamPatterns';
 import {personalReflections,PERSONAL_NOTE_LIMIT,type PersonalAssociation} from '@/core/analysis/personalSymbolism';
@@ -51,8 +52,9 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  const whole=spiritual?reading.spiritualTogether:reading.together;
  const visibleWhole=wholeExpanded?whole:whole.slice(0,2);
  return <View testID="dream-meanings-reading" style={styles.root}>
- <Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text>
+ <View style={styles.folioHeading}><Text style={styles.folioKicker}>THE ORACLE · A PRIVATE READING</Text><Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text><View style={styles.folioRule}/></View>
  <Text style={styles.note}>Explore the images in your dream through symbolic and spiritual lenses. These are possible interpretations, not fixed truths or predictions.</Text>
+ <NarrativeThreshold content={content}/>
  {!reading.limited?<View style={styles.switcher}>{[false,true].map(value=><Pressable key={String(value)} accessibilityRole="button" accessibilityState={{selected:spiritual===value}} onPress={()=>{setSpiritual(value);setWholeExpanded(false);}} style={[styles.button,spiritual===value&&styles.selected]}><Text style={styles.buttonText}>{value?'Spiritual lens':'Symbolic lens'}</Text></Pressable>)}</View>:null}
  {whole.length?<GlassCard strong style={[styles.card,styles.wholeCard,spiritual&&styles.spiritualCard]}><LinearGradient pointerEvents="none" colors={spiritual?['#173A414A','#19233A20','#10132100']:['#593B762F','#27204418','#10132100']} style={StyleSheet.absoluteFill}/><Text style={[styles.kicker,spiritual&&styles.spiritualKicker]}>{spiritual?'THE DREAM AS A WHOLE · SPIRITUAL':'THE DREAM AS A WHOLE · SYMBOLIC'}</Text>{visibleWhole.map(p=><Text selectable key={p} style={styles.body}>{p}</Text>)}{whole.length>2?<Pressable accessibilityRole="button" accessibilityState={{expanded:wholeExpanded}} onPress={()=>setWholeExpanded(v=>!v)} style={styles.storyToggle}><Text style={styles.question}>{wholeExpanded?'Show less':'Explore more connections ('+(whole.length-2)+')'}</Text><Text style={styles.buttonText}>{wholeExpanded?'−':'+'}</Text></Pressable>:null}</GlassCard>:null}
  {context.anchors.length?<GlassCard style={styles.card}><Pressable accessibilityRole="button" accessibilityState={{expanded:anchorsOpen}} onPress={()=>setAnchorsOpen(v=>!v)} style={styles.storyToggle}><View style={{flex:1,gap:4}}><Text style={styles.title}>Why this reading?</Text><Text style={styles.note}>Explore the wording behind the contextual insights.</Text></View><Text style={styles.buttonText}>{anchorsOpen?'−':'+'}</Text></Pressable>{anchorsOpen?<View testID="oracle-context-anchors" style={{gap:12}}>{context.anchors.map(a=><View key={a.id} style={styles.innerCard}><Text style={styles.kicker}>{a.title}</Text>{a.wording.map(w=><Text key={w} selectable style={styles.body}>“{w}”</Text>)}</View>)}{context.questions.length?<View style={styles.innerCard}><Text style={styles.kicker}>QUESTIONS ARISING FROM THESE DETAILS</Text>{context.questions.map(q=><Text key={q} style={styles.question}>{q}</Text>)}</View>:null}<Text style={styles.note}>These are wording cues, not proof that events share a cause or a fixed meaning.</Text></View>:null}</GlassCard>:null}
@@ -72,6 +74,7 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  </View>;
 }
 const styles=StyleSheet.create({
+ folioHeading:{gap:8,paddingTop:8},folioKicker:{...typography.overline,color:'#CBB893',letterSpacing:1.4},folioRule:{height:1,backgroundColor:'#74684F',width:'58%'},
  personalInput:{...typography.body,color:colours.text,minHeight:88,textAlignVertical:'top',borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,padding:12,backgroundColor:'#14162A'},
  innerCard:{gap:8,paddingTop:10,borderTopWidth:1,borderTopColor:colours.borderStrong},
  storyToggle:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
