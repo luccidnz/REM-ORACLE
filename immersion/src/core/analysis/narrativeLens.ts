@@ -9,13 +9,36 @@ export const agencyLabels:Record<AgencyKind,string>={choice:'Expressed choice',c
 // Literal first-person phrases only. Do not infer agency from a dictionary symbol.
 // Exclude ambiguous reported speech, quotation, hypothetical and negated wording
 // conservatively; ordinary language can still exceed this limited parser.
+// Quoted passages can span multiple sentences. Apostrophes within words
+// are not closing quotes. Unclosed quotes conservatively suppress later cues.
+function quotationRanges(content:string):[number,number][]{
+ const ranges:[number,number][]=[];
+ let open:{index:number;close:string}|null=null;
+ for(let i=0;i<content.length;i++){
+  const ch=content[i]!;
+  if(open){
+   if(ch===open.close&&!((ch==="'"||ch==='’')&&/[\p{L}\p{N}]/u.test(content[i-1]??'')&&/[\p{L}\p{N}]/u.test(content[i+1]??''))){
+    ranges.push([open.index,i+1]);open=null;
+   }
+   continue;
+  }
+  if(ch==='"'||ch==='“')open={index:i,close:ch==='“'?'”':'"'};
+  else if((ch==="'"||ch==='‘')&&!/[\p{L}\p{N}]/u.test(content[i-1]??'')&&/[\p{L}\p{N}]/u.test(content[i+1]??''))open={index:i,close:ch==='‘'?'’':"'"};
+ }
+ if(open)ranges.push([open.index,content.length]);
+ return ranges;
+}
 export function agencyCues(content:string):AgencyCue[]{
  const cues:AgencyCue[]=[];
+ const quoted=quotationRanges(content);
+ let quoteIndex=0;
  const re=new RegExp(cuePattern.source,cuePattern.flags);
  for(const m of content.matchAll(re)){
   const index=m.index??0, before=content.slice(Math.max(0,index-150),index);
+  while(quoteIndex<quoted.length&&quoted[quoteIndex]![1]<=index)quoteIndex++;
+  if(quoteIndex<quoted.length&&quoted[quoteIndex]![0]<index+m[0].length)continue;
   const clause=before.split(/[.!?;\n]/).at(-1)??'';
-  if(/[“"‘]/.test(clause)||/(?:^|\s)'\s*$/.test(clause)||/\b(?:said|told|whispered|shouted|asked|if|whether|as if|pretended|imagined|wished)\b/i.test(clause))continue;
+  if(/\b(?:said|told|whispered|shouted|asked|if|whether|as if|pretended|imagined|wished)\b/i.test(clause))continue;
   const kind=classification[m[1]!.toLowerCase().replace(/’/g,"'")];
   if(!kind)continue;
   const action=m[2]!.split(/\s+(?:but|and then|when|because|although|while)\b/i)[0]!.trim();
