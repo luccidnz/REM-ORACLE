@@ -13,7 +13,7 @@ import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
-import { orbAppearance,orbFamilyLabels } from '@/core/map/orbAppearance';
+import { orbAppearance,orbFamilyLabels,orbColourName } from '@/core/map/orbAppearance';
 import { rediscoverCycle } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
@@ -116,7 +116,7 @@ export default function JournalScreen() {
                       {item.isFavourite ? <WebSafeIcon name="star" size={15} color={colours.amber} /> : null}
                     </View>
                     <Text style={styles.date}>{relativeDreamDate(item.dreamDate)} · {palette.label}{item.isLucid ? ' · Lucid' : ''}</Text>
-                    <Text style={[styles.date,{color:signature.glow}]}>{orbFamilyLabels[signature.family]}</Text>
+                    <Text style={[styles.date,{color:signature.glow}]}>{orbFamilyLabels[signature.family]} · {orbColourName(signature.paletteIndex)}</Text>
                     <Text numberOfLines={2} style={styles.summary}>{item.analysis.summary}</Text>
                     <View style={styles.tags}>{item.analysis.emotions.slice(0, 3).map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
                   </View>

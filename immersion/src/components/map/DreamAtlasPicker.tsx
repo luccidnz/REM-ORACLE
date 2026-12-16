@@ -7,7 +7,7 @@ import { MoodSeal } from '@/components/ui/MoodSeal';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { unvisitedPool,journeyProgress } from '@/core/map/explorationTrail';
 import { compareDreams } from '@/core/map/livingUniverse';
-import { orbAppearance,orbFamilyLabels } from '@/core/map/orbAppearance';
+import { orbAppearance,orbFamilyLabels,orbColourName } from '@/core/map/orbAppearance';
 import { colours, typography } from '@/theme/tokens';
 
 import { atlasLinkedScores, filterAtlasDreams, rediscoverDream, type AtlasLens as Lens } from '@/core/map/atlasDiscovery';
@@ -49,7 +49,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
             const comparison=lens==='linked'&&source?compareDreams(source,item):null;
             return <Pressable accessibilityRole="button" accessibilityLabel={'Focus '+item.title} accessibilityState={{selected:item.id===selectedId}} onPress={()=>onSelect(item)} style={[styles.row,item.id===selectedId&&styles.active]}>
               <MoodSeal dreamId={item.id} size={50}/>
-              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{orbFamilyLabels[appearance.family]} · {item.dreamDate}</Text>{lens==='linked'&&<><Text style={styles.sub}>Similarity score: {Math.round((linked.get(item.id)??0)*100)}/100 · heuristic</Text>{comparison?<Text style={styles.sub}>{comparison.shared.length?'Shared motifs: '+comparison.shared.map(m=>m.label).join(' · '):'No shared recorded motif; other analysis cues may contribute.'}</Text>:null}</>}{visited.has(item.id)&&<Text style={styles.sub}>Visited this journey</Text>}</View>
+              <View style={{flex:1,minWidth:0}}><Text numberOfLines={2} style={styles.rowTitle}>{item.title}{item.isPinned?'  ◆':item.isFavourite?'  ★':''}</Text><Text style={[styles.sub,{color:appearance.glow}]}>{orbFamilyLabels[appearance.family]} · {orbColourName(appearance.paletteIndex)} · {item.dreamDate}</Text>{lens==='linked'&&<><Text style={styles.sub}>Similarity score: {Math.round((linked.get(item.id)??0)*100)}/100 · heuristic</Text>{comparison?<Text style={styles.sub}>{comparison.shared.length?'Shared motifs: '+comparison.shared.map(m=>m.label).join(' · '):'No shared recorded motif; other analysis cues may contribute.'}</Text>:null}</>}{visited.has(item.id)&&<Text style={styles.sub}>Visited this journey</Text>}</View>
               <WebSafeIcon name="locate-outline" size={22} color={appearance.glow}/>
             </Pressable>;
           }}/>

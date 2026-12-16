@@ -18,6 +18,17 @@ export const orbPalette = [
 ] as const;
 
 
+// Names are aligned with the original palette indices. No palette colours or
+// ID hashing change; these describe a visual identity, not a dream symbol.
+export const orbPaletteNames=[
+ ['violet','Amethyst violet'],['rose','Astral rose'],['red','Ember red'],
+ ['copper','Copper flame'],['gold','Solar gold'],['olive','Peridot green'],
+ ['jade','Jade green'],['teal','Ocean teal'],['blue','Glacial blue'],
+ ['indigo','Midnight indigo'],['mauve','Mystic mauve'],['silver','Lunar silver'],
+] as const;
+export type OrbColour=typeof orbPaletteNames[number][0];
+export function orbColourName(index:number){return orbPaletteNames[index]?.[1]??'Unknown colour';}
+
 export const orbFamilies = ['veil', 'helix', 'calyx', 'rift', 'drift'] as const;
 export type OrbFamily = typeof orbFamilies[number];
 export const orbFamilyLabels:Record<OrbFamily,string>={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'};

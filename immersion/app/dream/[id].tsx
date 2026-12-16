@@ -7,7 +7,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { compareDreams,describeDreamSpan } from '@/core/map/livingUniverse';
-import { orbAppearance,orbFamilyLabels } from '@/core/map/orbAppearance';
+import { orbAppearance,orbFamilyLabels,orbColourName } from '@/core/map/orbAppearance';
 import { DreamMeaningsReading } from '@/components/ui/DreamMeaningsReading';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
@@ -121,7 +121,7 @@ export default function DreamDetailScreen() {
           </View>
         </View>
         <Text accessibilityRole="header" style={styles.title}>{dream.title}</Text>
-        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signatureName} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signatureName} · {orbColourName(signature.paletteIndex)} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
       </LinearGradient>
 
       <SectionLabel style={styles.section}>In your words</SectionLabel>

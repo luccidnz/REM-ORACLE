@@ -37,3 +37,15 @@ test('astral form selection preserves unrelated queries and searches stable drea
  assert.equal(selectDreamForm('title:"form:rift" -form:drift FORM:VEIL',null),'title:"form:rift" -form:drift');
  assert.equal(selectDreamForm('title:"unfinished',family),'title:"unfinished');
 });
+
+test('visual hue and form compose independently of recorded colour words',async()=>{
+ const {selectDreamHue,selectDreamForm}=await import('../.core-build/src/core/map/dreamSearch.js');
+ const {orbAppearance,orbPaletteNames}=await import('../.core-build/src/core/map/orbAppearance.js');
+ const ds=Array.from({length:120},(_,i)=>make('hue-'+i,'2026-01-01'));
+ const a=orbAppearance(ds[0].id),h=orbPaletteNames[a.paletteIndex][0];
+ const q=selectDreamHue(selectDreamForm('text:memory hue:gold',a.family),h);
+ assert.equal(q,'text:memory form:'+a.family+' hue:'+h);
+ assert.deepEqual(filterJournalDreams(ds,q,'all','newest').map(d=>d.id).sort(),ds.filter(d=>{const b=orbAppearance(d.id);return b.family===a.family&&b.paletteIndex===a.paletteIndex;}).map(d=>d.id).sort());
+ assert.equal(selectDreamHue('title:"hue:gold" -hue:blue HUE:RED',null),'title:"hue:gold" -hue:blue');
+ assert.equal(selectDreamHue('title:"unfinished',h),'title:"unfinished');
+});

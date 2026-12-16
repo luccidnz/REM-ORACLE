@@ -1,4 +1,4 @@
-import {orbAppearance,orbFamilies,type OrbFamily} from './orbAppearance.js';
+import {orbAppearance,orbFamilies,orbPaletteNames,type OrbFamily,type OrbColour} from './orbAppearance.js';
 export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;isPinned?:boolean;isFavourite?:boolean;isLucid?:boolean;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
@@ -21,6 +21,7 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
    if(key==='text')return normalize(dream.content).includes(value);
    if(key==='mood')return normalize(a.dominantMood??'')===value||(a.emotions??[]).some(e=>normalize(e.key)===value);
    if(key==='form')return orbAppearance(dream.id).family===value;
+   if(key==='hue')return orbPaletteNames[orbAppearance(dream.id).paletteIndex]?.[0]===value;
    if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
    if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
    if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
@@ -67,4 +68,11 @@ export function selectDreamForm(query:string,family:OrbFamily|null){
  const tokens=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
  const rest=tokens.filter(raw=>!orbFamilies.some(f=>normalize(raw)==='form:'+f));
  return [...rest,...(family?['form:'+family]:[])].join(' ');
+}
+
+export function selectDreamHue(query:string,hue:OrbColour|null){
+ if(hasUnclosedQueryQuote(query)||(hue!==null&&!orbPaletteNames.some(p=>p[0]===hue)))return query;
+ const tokens=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ const rest=tokens.filter(raw=>!orbPaletteNames.some(p=>normalize(raw)==='hue:'+p[0]));
+ return [...rest,...(hue?['hue:'+hue]:[])].join(' ');
 }

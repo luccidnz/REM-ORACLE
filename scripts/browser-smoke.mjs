@@ -473,6 +473,11 @@ try{
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
  await label('Filter astral form Fractured rift').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift');
+ await text('Filter signature colour').click();
+ await label('Filter signature colour Amethyst violet').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift hue:violet');
+ await label('Any signature colour').click();
+ await text('Hide signature colours').click();
  await label('Any astral form').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
  await label('Search the dream journal').fill('title:"unfinished');

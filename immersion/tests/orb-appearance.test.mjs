@@ -38,3 +38,9 @@ test('family-specific surfaces remain bounded, finite and deterministic',async()
   }
  }
 });
+
+test('all existing palette indices have distinct readable names without changing colour identity',async()=>{
+ const {orbPalette,orbPaletteNames,orbColourName}=await import('../.core-build/src/core/map/orbAppearance.js');
+ assert.equal(orbPaletteNames.length,orbPalette.length);assert.equal(new Set(orbPaletteNames.map(p=>p[0])).size,12);assert.equal(new Set(orbPaletteNames.map(p=>p[1])).size,12);
+ for(let i=0;i<orbPalette.length;i++)assert.equal(orbColourName(i),orbPaletteNames[i][1]);
+});
