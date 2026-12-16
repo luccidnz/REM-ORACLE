@@ -1,0 +1,75 @@
+import {useCallback,useRef,useState} from 'react';
+import {AppState,Platform,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {useFocusEffect} from 'expo-router';
+import {decodePersonalCodex,encodePersonalCodex,mergePersonalCodex} from '@/core/analysis/personalCodex';
+import {PERSONAL_NOTE_LIMIT,type PersonalAssociation} from '@/core/analysis/personalSymbolism';
+import {PersonalCodexService} from '@/services/backup/PersonalCodexService';
+import {colours,typography} from '@/theme/tokens';
+
+export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[];onChange:(notes:PersonalAssociation[])=>void}){
+ const [mode,setMode]=useState<'save'|'open'|null>(null),[sealed,setSealed]=useState<string|null>(null);
+ const [pass,setPass]=useState(''),[confirm,setConfirm]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ const [review,setReview]=useState(false),[limit,setLimit]=useState(6);
+ const epoch=useRef(0),running=useRef(false),latest=useRef(notes);latest.current=notes;
+ const changeRef=useRef(onChange);changeRef.current=onChange;
+ const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setLimit(6);},[]);
+ useFocusEffect(useCallback(()=>{
+  const a=AppState.addEventListener('change',s=>{if(s==='background'||s==='inactive')clear();});
+  const visibility=()=>{if(document.hidden)clear();};
+  if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
+  return()=>{a.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);clear();};
+ },[clear]));
+ const available=PersonalCodexService.available();
+ const nonempty=notes.filter(n=>n.note.trim());
+ async function choose(){
+  if(running.current)return;
+  const ticket=++epoch.current;running.current=true;setBusy(true);setStatus('');setPass('');setConfirm('');setSealed(null);setMode(null);
+  try{const file=await PersonalCodexService.pick();if(epoch.current===ticket&&file){setSealed(file);setMode('open');}}
+  catch(e){if(epoch.current===ticket)setStatus(e instanceof Error?e.message:'Could not read the encrypted codex.');}
+  finally{if(epoch.current===ticket){running.current=false;setBusy(false);}}
+ }
+ async function submit(){
+  if(running.current||!mode)return;
+  if(pass.length<16){setStatus('Use a unique passphrase of at least 16 characters.');return;}
+  if(mode==='save'&&pass!==confirm){setStatus('Passphrases do not match.');return;}
+  const ticket=++epoch.current,phrase=pass,operation=mode;
+  running.current=true;setBusy(true);setStatus('');setPass('');setConfirm('');
+  try{
+   if(operation==='save'){
+    await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase);
+    if(epoch.current===ticket)setStatus('Encrypted download requested. Check your saved file; the app cannot verify an external copy.');
+   }else if(sealed){
+    const decoded=decodePersonalCodex(await PersonalCodexService.open(sealed,phrase));
+    if(epoch.current!==ticket)return;
+    const merged=mergePersonalCodex(latest.current,decoded);
+    changeRef.current(merged.notes);setStatus(merged.added+' associations imported; '+merged.skipped+' existing associations retained.');
+   }
+   if(epoch.current===ticket){setMode(null);setSealed(null);}
+  }catch(e){if(epoch.current===ticket)setStatus(e instanceof Error?e.message:'Could not complete the encrypted codex operation.');}
+  finally{if(epoch.current===ticket){running.current=false;setBusy(false);}}
+ }
+ return <View testID="personal-codex" style={s.panel}>
+  <Text style={s.title}>Personal Codex · protected portable copy</Text>
+  <Text style={s.note}>Your notes remain session-only unless you explicitly save an encrypted file. Open that file in another reading to reuse your own associations. Dream backups and the recovery checkpoint are unchanged. Keep the passphrase separately.</Text>
+  {!available?<Text style={s.note}>Encrypted codex files require a supported secure browser. Native encrypted storage is not yet available; no plaintext fallback is used.</Text>:<>
+   {mode===null?<View style={s.row}><Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setMode('save');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>Save encrypted codex</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void choose()} style={s.button}><Text style={s.buttonText}>Open encrypted codex</Text></Pressable></View>:<>
+    <TextInput accessibilityLabel="Codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={pass} onChangeText={setPass} maxLength={1024} style={s.input}/>
+    {mode==='save'?<TextInput accessibilityLabel="Confirm codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={confirm} onChangeText={setConfirm} maxLength={1024} style={s.input}/>:null}
+    <Text style={s.note}>{mode==='save'?'At least 16 characters. No passphrase recovery is available.':'Existing notes win if the file contains the same motif.'}</Text>
+    <View style={s.row}><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void submit()} style={s.button}><Text style={s.buttonText}>{mode==='save'?'Encrypt and download':'Unlock and merge'}</Text></Pressable><Pressable accessibilityRole="button" onPress={clear} style={s.button}><Text style={s.buttonText}>Cancel codex operation</Text></Pressable></View>
+   </>}
+  </>}
+  {busy?<Text accessibilityLiveRegion="polite" style={s.note}>Processing locally…</Text>:null}
+  {status?<Text accessibilityLiveRegion="polite" style={s.note}>{status}</Text>:null}
+  {nonempty.length>0?<Pressable accessibilityRole="button" accessibilityState={{expanded:review}} onPress={()=>setReview(v=>!v)} style={s.button}><Text style={s.buttonText}>{review?'Hide':'Review'} all {nonempty.length} codex associations</Text></Pressable>:null}
+  {review?nonempty.slice(0,limit).map(n=><View key={n.motifId} style={s.entry}><Text style={s.title}>{n.motifId.replace(/-/g,' ')}</Text><TextInput accessibilityLabel={'Edit codex '+n.motifId} multiline autoCorrect={false} autoComplete="off" maxLength={PERSONAL_NOTE_LIMIT} value={n.note} onChangeText={note=>onChange(latest.current.map(a=>a.motifId===n.motifId?{...a,note}:a))} style={s.input}/><Pressable accessibilityRole="button" onPress={()=>onChange(latest.current.filter(a=>a.motifId!==n.motifId))} style={s.button}><Text style={s.buttonText}>Remove {n.motifId} from this session</Text></Pressable></View>):null}
+  {review&&nonempty.length>limit?<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+6)} style={s.button}><Text style={s.buttonText}>Reveal more notes</Text></Pressable>:null}
+  {review?<Text style={s.note}>Editing or removing a note here does not change previously downloaded files. Save a new copy if you want to keep edits.</Text>:null}
+ </View>;
+}
+const s=StyleSheet.create({
+ panel:{padding:12,gap:10,borderWidth:1,borderColor:'#566867',borderRadius:12,backgroundColor:'#14232B'},
+ title:{...typography.bodyStrong,color:'#E9D5A8'},note:{...typography.caption,color:'#C4D2D7',lineHeight:20},
+ row:{flexDirection:'row',flexWrap:'wrap',gap:8},button:{minHeight:44,borderRadius:8,borderWidth:1,borderColor:'#617D7A',justifyContent:'center',padding:10},buttonText:{...typography.caption,color:'#B9E1DC'},
+ input:{...typography.body,minHeight:48,padding:10,color:colours.text,borderWidth:1,borderColor:'#617D7A',borderRadius:8,backgroundColor:'#101C26'},entry:{gap:6,borderTopWidth:1,borderTopColor:'#40565B',paddingTop:10}
+});
