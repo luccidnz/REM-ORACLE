@@ -247,6 +247,17 @@ export const orbFragment = `
         colour+=uAccent*fresnel*.18;
       }
     }
+    // Distinct material signatures inside the natural finish: broad low-frequency
+    // fields, not another shared polished rim. Reuse existing field calculations.
+    if(uFinish<.5){
+      float signatureField=.5+.5*sin(t*(4.0+2.0*sin(uPhase*3.17))+w*3.1+vSheet*.72+uPhase);
+      float quiet= smoothstep(.18,.75,signatureField);
+      if(uFamily<.5) colour=mix(colour*.68,colour+uAccent*.095,quiet);
+      else if(uFamily<1.5) colour+=uRim*pow(signatureField,9.0)*(.10+.12*face);
+      else if(uFamily<2.5) colour=mix(colour*.58,colour+uBody*.12,quiet);
+      else if(uFamily<3.5) colour*=.58+.42*quiet;
+      else colour=mix(colour*.48,colour+uAccent*.07,quiet*quiet);
+    }
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;
