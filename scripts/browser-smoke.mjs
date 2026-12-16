@@ -765,6 +765,19 @@ try{
  // storage medium after unexpected database loss; never do this in production.
  await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key:echoKey,raw:originalEcho});
  await text('Refresh checkpoint status').click();
+ await page.getByText(/Checkpoint comparison: 1 missing from journal · 0 missing from checkpoint/).filter({visible:true}).first().waitFor();
+ // Deliberately attempt deletion of an unrelated remaining record. The
+ // checkpoint and all current dreams must survive the rejected operation.
+ await label('Back').click();await text('Journal').click();await waitText('Dream Journal');
+ await label('Search the dream journal').fill('title:"'+subset.dreams[0].title+'"');
+ await text(subset.dreams[0].title).click();await label('Delete dream').click();
+ const deleteConfirm=text('Delete');if(await deleteConfirm.isVisible())await deleteConfirm.click();
+ await page.getByText(/Recovery checkpoint contains other missing dreams/).filter({visible:true}).first().waitFor().catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Recovery checkpoint contains other missing dreams')));});
+ await dismiss();
+ assert.equal(await page.evaluate(key=>localStorage.getItem(key),echoKey),originalEcho,'blocked deletion must preserve the exact checkpoint');
+ await label('Go back').click();await text('Profile').click();await text('Settings & appearance').click();
+ assert.deepEqual(identities((await exportVault()).data.dreams),identities(subset.dreams),'blocked deletion must preserve every current record');
+ await text('Refresh checkpoint status').click();
  await text('Recover missing dreams from Vault Echo').click();
  const recoverEcho=text('Recover checkpoint');if(await recoverEcho.isVisible())await recoverEcho.click();
  await waitText('Checkpoint recovery complete').catch(()=>{assert.ok(dialogMessages.some(m=>m.includes('Checkpoint recovery complete')));});

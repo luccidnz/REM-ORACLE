@@ -17,3 +17,13 @@ export function hasUnrelatedMissingCheckpointRecords(current:readonly {id:string
  const ids=new Set(current.map(d=>d.id));
  return checkpoint.some(d=>d.id!==deletingId&&!ids.has(d.id));
 }
+
+// Compare sets, not totals: an equal-sized checkpoint can still contain a
+// missing dream while lacking a new one. Never expose record contents.
+export function checkpointCoverage(currentIds:readonly string[],checkpoint:readonly {id:string}[]){
+ const current=new Set(currentIds),saved=new Set(checkpoint.map(d=>d.id));
+ let missingFromJournal=0,missingFromCheckpoint=0;
+ for(const id of saved)if(!current.has(id))missingFromJournal++;
+ for(const id of current)if(!saved.has(id))missingFromCheckpoint++;
+ return {missingFromJournal,missingFromCheckpoint};
+}

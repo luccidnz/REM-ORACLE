@@ -37,8 +37,9 @@ export default function SettingsScreen() {
   useEffect(()=>{const subscription=AppState.addEventListener('change',state=>{if(state!=='active'&&!pickerActive.current)closeSealed();});return()=>subscription.remove();},[closeSealed]);
   const [echoFailed,setEchoFailed]=useState(false);
   const [echoStatus,setEchoStatus]=useState<Awaited<ReturnType<typeof DreamRepository.echoStatus>>|null>(null);
-  useEffect(()=>{let active=true;void DreamRepository.echoStatus().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
-  const refreshEchoStatus=async()=>{try{setEchoStatus(await DreamRepository.echoStatus());setEchoFailed(false);}catch{setEchoStatus(null);setEchoFailed(true);}};
+  const readEchoCoverage=()=>{const state=useDreamStore.getState();return DreamRepository.echoStatus(!state.error&&!state.loading?state.dreams.map(d=>d.id):undefined);};
+  useEffect(()=>{let active=true;void readEchoCoverage().then(status=>{if(active)setEchoStatus(status);}).catch(()=>{if(active)setEchoFailed(true);});return()=>{active=false;};},[]);
+  const refreshEchoStatus=async()=>{try{setEchoStatus(await readEchoCoverage());setEchoFailed(false);}catch{setEchoStatus(null);setEchoFailed(true);}};
   const vaultLock=useRef(false);
   const runVaultAction=async(action:()=>Promise<void>)=>{if(vaultLock.current)return;vaultLock.current=true;setVaultBusy(true);try{await action();}finally{await refreshEchoStatus();vaultLock.current=false;setVaultBusy(false);}};
   const [protection,setProtection]=useState<'checking'|'granted'|'unprotected'|'unavailable'>('checking');
@@ -354,6 +355,7 @@ export default function SettingsScreen() {
           <View style={styles.protectionCard}>
             <Text style={styles.rowTitle}>Vault Echo · local recovery</Text>
             <Text accessibilityLiveRegion="polite" style={styles.rowBody}>{echoFailed?'Checkpoint status unavailable':!echoStatus?'Checking checkpoint status…':!echoStatus.available?'Checkpoint status unavailable':!echoStatus.enabled?'Off · optional additional text checkpoint':echoStatus.checkpoint?echoStatus.checkpoint.recordCount+' dreams · '+new Date(echoStatus.checkpoint.capturedAt).toLocaleString():'Enabled · no verified checkpoint yet'}</Text>
+            {echoStatus?.coverage&&(echoStatus.coverage.missingFromJournal>0||echoStatus.coverage.missingFromCheckpoint>0)?<Text accessibilityRole="alert" style={[styles.backupNote,{color:colours.amber}]}>Checkpoint comparison: {echoStatus.coverage.missingFromJournal} missing from journal · {echoStatus.coverage.missingFromCheckpoint} missing from checkpoint. Review recovery before destructive actions.</Text>:null}
             {echoStatus?.warning?<Text style={styles.backupNote}>{echoStatus.warning}</Text>:null}
             {echoStatus?.available?<OracleButton label={echoStatus.enabled?'Disable Vault Echo':'Enable Vault Echo'} secondary disabled={vaultBusy||(!echoStatus.enabled&&mutationBlocked)} onPress={()=>changeEcho()}/>:null}
             {echoStatus&&!echoStatus.available?<OracleButton label="Erase checkpoint and disable" secondary disabled={vaultBusy} onPress={()=>changeEcho(true)}/>:null}

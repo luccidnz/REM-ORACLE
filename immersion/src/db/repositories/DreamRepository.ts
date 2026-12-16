@@ -299,7 +299,7 @@ export const DreamRepository = {
     const db=await getReadyDatabase();
     return serialOperation(db,()=>mergeMissingUnderLock(db,records));
   },
-  async echoStatus(){return withVaultEchoLock(()=>VaultEchoService.status());},
+  async echoStatus(currentIds?:readonly string[]){return withVaultEchoLock(()=>VaultEchoService.status(currentIds));},
   async enableEcho(){
     const db=await getReadyDatabase();
     return serialOperation(db,async()=>{
