@@ -32,3 +32,13 @@ export function mergePersonalCodex(current:readonly PersonalAssociation[],incomi
  const notes=validate([...byId.values()]);
  return {notes,added,skipped};
 }
+
+// Authenticated, non-destructive local updates. A partial reading must not
+// silently discard symbols from other dreams. Replacement is an explicit mode.
+export async function prepareLocalCodexUpdate(raw:string,previous:string|null,passphrase:string,unlock:(sealed:string,passphrase:string)=>Promise<string>,replace=false){
+ const current=decodePersonalCodex(raw);
+ if(previous===null)return {raw:encodePersonalCodex(current),retained:0};
+ const saved=decodePersonalCodex(await unlock(previous,passphrase));
+ const merged=mergePersonalCodex(current,saved);
+ return {raw:encodePersonalCodex(replace?current:merged.notes),retained:replace?0:merged.added};
+}
