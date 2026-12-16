@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {agencyCues,narrativeLens,agencyObservatory} from '../.core-build/src/core/analysis/narrativeLens.js';
-import {encodePersonalCodex,decodePersonalCodex,mergePersonalCodex} from '../.core-build/src/core/analysis/personalCodex.js';
+import {encodePersonalCodex,decodePersonalCodex,mergePersonalCodex,prepareLocalCodexUpdate} from '../.core-build/src/core/analysis/personalCodex.js';
 import {orbAppearance} from '../.core-build/src/core/map/orbAppearance.js';
 import {astralMesh,astralEngraving} from '../.core-build/src/core/map/astralGeometry.js';
 import {realmTopology} from '../.core-build/src/core/map/nebulaProfile.js';
@@ -76,4 +76,15 @@ test('expanded folio engraving is deterministic, bounded and uses the same astra
   assert.ok(lines.every(l=>Object.values(l).every(Number.isFinite)&&l.x>=0&&l.x<=1&&l.y>=0&&l.y<=1&&l.length>0));
  }
  assert.equal(families.size,5);
+});
+
+test('local codex update authenticates old copy and preserves unseen symbols unless explicitly replaced',async()=>{
+ const current=encodePersonalCodex([{motifId:'water',note:'new note'}]);
+ const saved=encodePersonalCodex([{motifId:'water',note:'old note'},{motifId:'door',note:'unseen note'}]);
+ const unlock=async(sealed,pass)=>{assert.equal(sealed,'ciphertext');if(pass!=='correct')throw Error('Authentication failed');return saved;};
+ const merged=await prepareLocalCodexUpdate(current,'ciphertext','correct',unlock);
+ assert.equal(merged.retained,1);assert.deepEqual(decodePersonalCodex(merged.raw),[{motifId:'water',note:'new note'},{motifId:'door',note:'unseen note'}]);
+ assert.deepEqual(await prepareLocalCodexUpdate(current,'ciphertext','correct',unlock,true),{raw:current,retained:0});
+ await assert.rejects(prepareLocalCodexUpdate(current,'ciphertext','incorrect',unlock,true),/Authentication failed/);
+ assert.deepEqual(await prepareLocalCodexUpdate(current,null,'new',unlock),{raw:current,retained:0});
 });
