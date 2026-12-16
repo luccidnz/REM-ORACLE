@@ -1,12 +1,72 @@
-// Native encryption is not yet verified; never fall back to plaintext.
+import * as Crypto from 'expo-crypto';
+import * as SQLite from 'expo-sqlite';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
+import {parseNativeCodexEnvelope,sealNativeCodex,unsealNativeCodex} from '@/core/analysis/nativeCodexCipher';
+
+let db:SQLite.SQLiteDatabase|undefined;
+let picking=false;
+const MAX=2_500_000;
+function available(){return typeof TextEncoder==='function'&&typeof btoa==='function'&&typeof atob==='function'&&typeof Crypto.getRandomBytesAsync==='function';}
+// Separate database, never the dream vault or its recovery checkpoint.
+function storage(){
+ if(!available())throw Error('Encrypted codex is unavailable on this device.');
+ if(!db){const next=SQLite.openDatabaseSync('rem-oracle-personal-codex.db');
+  try{next.execSync('CREATE TABLE IF NOT EXISTS sealed_codex (id INTEGER PRIMARY KEY CHECK(id=1), envelope TEXT NOT NULL)');db=next;}
+  catch(e){next.closeSync();throw e;}
+ }
+ return db;
+}
+function read(database=storage()){return database.getFirstSync<{envelope:string}>('SELECT envelope FROM sealed_codex WHERE id=1')?.envelope??null;}
+async function verified(raw:string,pass:string){
+ const sealed=await sealNativeCodex(raw,pass,Crypto.getRandomBytesAsync);
+ if(await unsealNativeCodex(sealed,pass)!==raw)throw Error('Encrypted codex verification failed.');
+ return sealed;
+}
 export const PersonalCodexService={
- available:()=>false,
- localAvailable:()=>false,
- hasLocal:()=>false,
- async storeLocal(_raw:string,_passphrase:string,_maySave:()=>boolean=()=>true):Promise<void>{throw Error('Encrypted local codex is unavailable on this platform.');},
- readLocal():string|null{return null;},
- removeLocal():void{throw Error('Encrypted local codex is unavailable on this platform.');},
- async save(_raw:string,_passphrase:string,_maySave:()=>boolean=()=>true):Promise<void>{throw Error('Encrypted personal codex is unavailable on this platform.');},
- async pick():Promise<string|null>{throw Error('Encrypted personal codex is unavailable on this platform.');},
- async open(_sealed:string,_passphrase:string):Promise<string>{throw Error('Encrypted personal codex is unavailable on this platform.');},
+ available,localAvailable:available,isPicking:()=>picking,
+ hasLocal:()=>available()&&read()!==null,
+ readLocal():string|null{const sealed=read();if(sealed!==null)parseNativeCodexEnvelope(sealed);return sealed;},
+ async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
+  const database=storage(),previous=read(database);
+  const sealed=await verified(raw,passphrase);
+  if(!maySave())throw Error('Codex save cancelled.');
+  database.withTransactionSync(()=>{
+   if(read(database)!==previous)throw Error('Local codex changed during encryption. Reopen it first.');
+   database.runSync('INSERT INTO sealed_codex(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope',sealed);
+   if(read(database)!==sealed)throw Error('Local codex readback failed.');
+  });
+ },
+ removeLocal(){
+  const database=storage();database.withTransactionSync(()=>{
+   database.runSync('DELETE FROM sealed_codex WHERE id=1');
+   if(read(database)!==null)throw Error('Could not remove local codex.');
+  });
+ },
+ async save(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
+  if(!await Sharing.isAvailableAsync()||!FileSystem.cacheDirectory)throw Error('Encrypted file sharing is unavailable.');
+  const sealed=await verified(raw,passphrase);
+  if(!maySave())throw Error('Codex export cancelled.');
+  const uri=FileSystem.cacheDirectory+'rem-oracle-personal-codex-'+Date.now()+'-'+Crypto.randomUUID()+'.json';
+  try{
+   await FileSystem.writeAsStringAsync(uri,sealed,{encoding:FileSystem.EncodingType.UTF8});
+   if(await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8})!==sealed)throw Error('Encrypted file readback failed.');
+   if(!maySave())throw Error('Codex export cancelled.');
+   await Sharing.shareAsync(uri,{mimeType:'application/json',dialogTitle:'Export encrypted personal codex'});
+  }finally{await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>{});}
+ },
+ async pick():Promise<string|null>{
+  if(picking)throw Error('A codex file picker is already open.');
+  picking=true;
+  try{
+   const result=await DocumentPicker.getDocumentAsync({type:['application/json','text/json','text/plain'],copyToCacheDirectory:true,multiple:false});
+   if(result.canceled)return null;
+   const asset=result.assets[0];if(!asset)throw Error('No codex file selected.');
+   if(typeof asset.size==='number'&&asset.size>MAX)throw Error('Personal codex is too large.');
+   const info=await FileSystem.getInfoAsync(asset.uri);if(!info.exists||info.isDirectory||info.size>MAX)throw Error('Personal codex is too large or unavailable.');
+   const sealed=await FileSystem.readAsStringAsync(asset.uri,{encoding:FileSystem.EncodingType.UTF8});parseNativeCodexEnvelope(sealed);return sealed;
+  }finally{picking=false;}
+ },
+ open:unsealNativeCodex,
 };
