@@ -28,10 +28,14 @@ export type MotifRecord={id:string;title:string;content:string;createdAt:string;
 const excluded=new Set(['recurrence','lucidity','false-awakening','journey','transformation','crossing']);
 // A repeated motif is a textual overlap, not evidence that two dreams have the
 // same meaning. Count distinct saved records, never repeated words in one record.
-export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRecord[]){
+export const ECHO_PAGE_SIZE=60;
+export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRecord[],page=0){
  const seen=new Set([current.id]);
  const unique=records.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id)).filter(r=>{if(seen.has(r.id))return false;seen.add(r.id);return true;});
- const candidates=unique.slice(0,60);
+ const lastPage=Math.max(0,Math.ceil(unique.length/ECHO_PAGE_SIZE)-1);
+ const pageIndex=Number.isFinite(page)?Math.max(0,Math.min(lastPage,Math.floor(page))):0;
+ const offset=pageIndex*ECHO_PAGE_SIZE;
+ const candidates=unique.slice(offset,offset+ECHO_PAGE_SIZE);
  const own=matchDreamMeanings(current.content).filter(m=>!excluded.has(m.entry.id));
  const ownIds=new Set(own.map(m=>m.entry.id));
  const indexed=candidates.flatMap(r=>{const matches=matchDreamMeanings(r.content,ownIds);const ids=new Set(matches.map(m=>m.entry.id));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,matches,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8)}];});
@@ -50,5 +54,5 @@ export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRe
   const wakingComparison=comparison(narrative.waking.slice(0,8),row.waking);
   return {id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared,order,feelings:row.feelings,waking:row.waking,feelingComparison,wakingComparison};
  }).filter(row=>row.shared.length>=2).sort((a,b)=>b.shared.length-a.shared.length||b.dreamDate.localeCompare(a.dreamDate)||a.id.localeCompare(b.id)).slice(0,6);
- return {combinations,checked:candidates.length,available:unique.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
+ return {combinations,checked:candidates.length,available:unique.length,pageIndex,lastPage,first: candidates.length?offset+1:0,last:offset+candidates.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
 }

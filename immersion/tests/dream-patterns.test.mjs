@@ -82,3 +82,15 @@ test('shared imagery can carry different explicit feeling words and waking cues'
  assert.deepEqual(r.wakingComparison,{shared:['relieved'],onlyCurrent:[],onlyOther:[],comparable:true});
  assert.equal(recordedMotifEchoes(a,[record('c','A tree beside a phone.')]).combinations[0].feelingComparison.comparable,false);
 });
+
+test('older dream windows expose earlier motifs without unbounded scans or duplicated entries',()=>{
+ const current=record('current','A tree beside a phone.');
+ const entries=Array.from({length:125},(_,i)=>record('r'+String(i).padStart(3,'0'),i>=120?'A tree beside a phone.':'A tree.'));
+ const first=recordedMotifEchoes(current,entries,0),middle=recordedMotifEchoes(current,entries,1),last=recordedMotifEchoes(current,entries,2);
+ assert.deepEqual([first.first,first.last,middle.first,middle.last,last.first,last.last],[1,60,61,120,121,125]);
+ assert.equal(first.combinations.length,0);assert.equal(middle.combinations.length,0);assert.equal(last.combinations.length,5);
+ assert.deepEqual(recordedMotifEchoes(current,entries,999),last);
+ assert.deepEqual(recordedMotifEchoes(current,entries,NaN),first);
+ assert.deepEqual(recordedMotifEchoes(current,entries.slice().reverse(),1),middle);
+ assert.equal(new Set([first,middle,last].flatMap(x=>x.motifs.find(m=>m.id==='tree').records.map(d=>d.id))).size,125);
+});
