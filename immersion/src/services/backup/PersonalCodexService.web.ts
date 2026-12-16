@@ -14,9 +14,10 @@ export const PersonalCodexService={
  hasLocal:()=>localAvailable()&&localStorage.getItem(LOCAL_CODEX_KEY)!==null,
  async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
   if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
+  const previous=localStorage.getItem(LOCAL_CODEX_KEY);
   const sealed=await sealVerified(raw,passphrase);
   if(!maySave())throw Error('Codex save cancelled.');
-  const previous=localStorage.getItem(LOCAL_CODEX_KEY);
+  if(localStorage.getItem(LOCAL_CODEX_KEY)!==previous)throw Error('Local codex changed during encryption. Reopen it before replacing.');
   try{
    localStorage.setItem(LOCAL_CODEX_KEY,sealed);
    if(localStorage.getItem(LOCAL_CODEX_KEY)!==sealed)throw Error('Local codex readback failed.');
