@@ -13,6 +13,10 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  // A height-dependent rotation preserves radius exactly, unlike additive shear.
  const torsion=(character-.5)*.48;
  const depthArc=(asymmetry-.5)*.28;
+ // ID-specific continuous curvature; preserve family, palette, LOD and
+ // centre while making siblings less like repeated copies of one sculpture.
+ const signature=Math.sin(a.phase*3.17+a.tilt*7.1);
+ const flare=.5+.5*Math.cos(a.phase*5.13+a.spread*2.9);
  const steps=quality==='high'?32:quality==='balanced'?22:14;
  const sides=quality==='high'?10:quality==='balanced'?8:6;
  // Fixed family scale preserves the silhouette at every LOD. These two
@@ -76,7 +80,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    for(let s=0;s<2;s++)grid(s,steps,sides,(u,v)=>{
     const t=(u-.5)*2.6,side=s===0?1:-1,w=(v-.5)*2;
     const aperture=.29+.25*Math.cos(t*1.2),width=(.24+.63*Math.sin(Math.PI*u))*(1+.14*Math.sin(t*5+a.phase));
-    const curl=w*1.25+side*t*.64+a.phase*.23;
+    const curl=w*(1.05+.42*flare)+side*t*(.52+.22*signature)+a.phase*.23;
     return [side*aperture+w*width*Math.cos(curl)+bend*t,t+.19*Math.sin(w*2.2+t*2.3)*Math.sin(Math.PI*u),side*w*width*Math.sin(curl)+.25*Math.sin(t*2.5+a.phase)];
    });
    blade(2,u=>[.18*Math.sin(u*6+a.phase),(u-.5)*2.45,.30*Math.cos(u*5+a.phase)],u=>.06+.14*Math.sin(Math.PI*u),.7);
@@ -85,7 +89,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // Noncircular interwoven trajectories, offset in three spatial axes.
    for(let s=0;s<3;s++)tube(s,u=>{
     const t=u*tau,offset=s*tau/3,angle=t+offset+a.phase;
-    const x=(.78+.17*Math.cos(3*t+offset))*Math.sin(angle),y=1.05*Math.sin(2*t+offset*.6),z=(.52+.14*asymmetry)*Math.cos(3*t+offset);
+    const x=(.78+.17*Math.cos(3*t+offset))*Math.sin(angle),y=1.05*Math.sin(2*t+offset*.6)+.10*signature*Math.sin(3*t+offset),z=(.52+.14*asymmetry)*Math.cos(3*t+offset);
     return [x+bend*y*.4,y+.11*Math.cos(angle),z+twist*x*.3];
    },u=>.065+.045*Math.pow(.5+.5*Math.sin(u*tau*3+s+a.phase),2));
    break;
@@ -94,7 +98,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    crystal(0,[0,-.16,0],.35+.08*character,.86+.12*asymmetry,.34,a.phase,6);
    // Five folded plates, each ten triangles: retain the exact 62-triangle mineral budget.
    for(let s=0;s<5;s++)grid(s+1,5,1,(u,v)=>{
-    const angle=s*tau/5+a.phase+(u-.5)*1.8+twist;
+    const angle=s*tau/5+a.phase+(u-.5)*(1.35+.9*flare)+twist+.12*signature*Math.sin(u*tau+s);
     const r=.36+.64*Math.sin(Math.PI*u),w=(v-.5)*2;
     const shell=.16+.34*Math.sin(Math.PI*u);
     return [Math.cos(angle)*r+Math.sin(angle)*w*shell,-1.05+u*2.10+.14*Math.cos(w*2.3+angle),Math.sin(angle)*r-Math.cos(angle)*w*shell+.10*Math.sin(w*3)*Math.sin(Math.PI*u)];
@@ -103,7 +107,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
   case 'rift':
    // A fault system with suspended plates and a torn central gap.
    for(let s=0;s<5;s++){
-    const side=s%2===0?1:-1,y=(s-2)*.40,angle=a.phase+s*1.9;
+    const side=s%2===0?1:-1,y=(s-2)*.40+.07*signature*Math.sin(s*2.4),angle=a.phase+s*(1.65+.45*flare);
     crystal(s,[side*(.44+.13*Math.sin(angle)),y,.30*Math.cos(angle)],.24+.11*character,.43+.12*Math.cos(angle),.30,angle,4);
    }
    // One torn ribbon uses precisely the original rift tube's triangle budget.
@@ -112,7 +116,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
   case 'drift':
    // Broad ink ribbons stretch away from a shared origin, with open voids.
    for(let s=0;s<5;s++)blade(s,u=>{
-    const t=a.phase+s*tau/5+u*(1.1+.9*character),r=.12+u*.95;
+    const t=a.phase+s*tau/5+u*(1.1+.9*character)+.19*signature*Math.sin(u*tau+s),r=.12+u*(.84+.18*flare);
     return [r*Math.cos(t)+bend*u,(u-.5)*1.75+.30*Math.sin(t*1.8),r*Math.sin(t)+twist*u*u];
    },u=>(.04+.30*Math.pow(Math.sin(Math.PI*u),.8))*(1-.35*u),s*.8);
    break;
