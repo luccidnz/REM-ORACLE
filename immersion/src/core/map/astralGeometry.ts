@@ -51,23 +51,62 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    const top:P=[centre[0]+rx*.27,centre[1]+ry,centre[2]-rz*.2],bottom:P=[centre[0]-rx*.13,centre[1]-ry*.64,centre[2]+rz*.16];
    for(let i=0;i<n;i++){const p=ring(i),q=ring(i+1);for(const [tip,x,y] of [[top,p,q],[bottom,q,p]] as P[][]){const b=vertex(tip!,.95,.5,sheet);vertex(x!,.24,0,sheet);vertex(y!,.24,1,sheet);indices.push(b,b+1,b+2);}}
  };
+ // Renaissance forms retain ID palette, family assignment and centre, while
+ // replacing the former ornamental silhouettes with continuous spatial structures.
+ const blade=(sheet:number,path:(u:number)=>P,width:(u:number)=>number,roll:number)=>{
+  grid(sheet,steps,sides,(u,v)=>{
+   const p=path(u),lo=path(Math.max(0,u-.001)),hi=path(Math.min(1,u+.001));
+   const t=unit(hi.map((x,j)=>x-lo[j]!) as P);
+   const ref:P=[Math.cos(roll+a.phase),0,Math.sin(roll+a.phase)];
+   const n=unit(cross(t,ref)),b=unit(cross(t,n));
+   const angle=roll+u*2.7+a.phase*.3;
+   const w=(v-.5)*2*width(u),fold=.16*Math.sin(v*Math.PI*2)*Math.sin(u*Math.PI);
+   return p.map((x,j)=>x+w*(n[j]!*Math.cos(angle)+b[j]!*Math.sin(angle))+fold*b[j]!) as P;
+  });
+ };
  switch(a.family){
   case 'veil':
-   for(let s=0;s<3;s++)grid(s,steps,sides,(u,v)=>{const t=(u-.5)*2.5,angle=s*tau/3+(.38+.32*character)*Math.sin(u*4+a.phase)+twist*(u-.5)+.22*Math.sin(u*7+s*1.7+a.phase),w=(v-.5)*(1.26+.42*asymmetry)*Math.pow(Math.max(0,Math.sin(Math.PI*u)),.6)*(1+.15*Math.sin(u*11+s*2+a.phase));const fold=.12*Math.sin(v*8+u*9+s+a.phase)*Math.sin(Math.PI*u);return [Math.cos(angle)*w+.32*Math.sin(t*1.9+a.phase)+bend*t*t*.3,t+(.12+.12*character)*Math.sin(v*Math.PI)+fold,Math.sin(angle)*w+.19*Math.sin(v*6+t*2+s)+fold*Math.cos(angle)];});
+   // Two opposing saddle membranes curl around an open aperture.
+   for(let s=0;s<2;s++)grid(s,steps,sides,(u,v)=>{
+    const t=(u-.5)*2.6,side=s===0?1:-1,w=(v-.5)*2;
+    const aperture=.29+.25*Math.cos(t*1.2),width=(.24+.63*Math.sin(Math.PI*u))*(1+.14*Math.sin(t*5+a.phase));
+    const curl=w*1.25+side*t*.64+a.phase*.23;
+    return [side*aperture+w*width*Math.cos(curl)+bend*t,t+.19*Math.sin(w*2.2+t*2.3)*Math.sin(Math.PI*u),side*w*width*Math.sin(curl)+.25*Math.sin(t*2.5+a.phase)];
+   });
+   blade(2,u=>[.18*Math.sin(u*6+a.phase),(u-.5)*2.45,.30*Math.cos(u*5+a.phase)],u=>.06+.14*Math.sin(Math.PI*u),.7);
    break;
   case 'helix':
-   for(let s=0;s<3;s++)tube(s,u=>{const t=u*tau*(1.24+.46*character)+a.phase+s*tau/3+.24*Math.sin(u*8+a.phase+s),r=.45+(.20+.18*asymmetry)*Math.sin(u*Math.PI)+.095*Math.sin(u*9+s*2+a.phase)*Math.sin(Math.PI*u);return [r*Math.cos(t)+bend*Math.sin(Math.PI*u),(u-.5)*2.45+.09*Math.sin(t*1.7),r*Math.sin(t)+twist*Math.sin(Math.PI*u*2)*.4];},u=>.055+(.07+.055*character)*Math.pow(Math.sin(Math.PI*u),.6)*(.82+.18*Math.cos(u*12+s*2+a.phase)));
+   // Noncircular interwoven trajectories, offset in three spatial axes.
+   for(let s=0;s<3;s++)tube(s,u=>{
+    const t=u*tau,offset=s*tau/3,angle=t+offset+a.phase;
+    const x=(.78+.17*Math.cos(3*t+offset))*Math.sin(angle),y=1.05*Math.sin(2*t+offset*.6),z=(.52+.14*asymmetry)*Math.cos(3*t+offset);
+    return [x+bend*y*.4,y+.11*Math.cos(angle),z+twist*x*.3];
+   },u=>.065+.045*Math.pow(.5+.5*Math.sin(u*tau*3+s+a.phase),2));
    break;
   case 'calyx':
-   crystal(0,[0,-.04,0],.43+.10*character,1.15+.24*asymmetry,.43,a.phase,6);
-   for(let i=0;i<5;i++){const t=tau*i/5+a.phase+twist*Math.sin(i*2.4);crystal(i+1,[(.53+.15*asymmetry)*Math.cos(t),-.18+(.18+.18*character)*Math.sin(t*2),(.53+.15*asymmetry)*Math.sin(t)],.24+.09*character,.72+.22*Math.cos(t),.29,t,5);}
+   // A mineral seed nested in asymmetric curved plates, not a crystal bouquet.
+   crystal(0,[0,-.16,0],.35+.08*character,.86+.12*asymmetry,.34,a.phase,6);
+   for(let s=0;s<4;s++)grid(s+1,steps,sides,(u,v)=>{
+    const angle=s*tau/4+a.phase+(u-.5)*1.8+twist;
+    const r=.36+.64*Math.sin(Math.PI*u),w=(v-.5)*2;
+    const shell=.16+.34*Math.sin(Math.PI*u);
+    return [Math.cos(angle)*r+Math.sin(angle)*w*shell,-1.05+u*2.10+.14*Math.cos(w*2.3+angle),Math.sin(angle)*r-Math.cos(angle)*w*shell+.10*Math.sin(w*3)*Math.sin(Math.PI*u)];
+   });
    break;
   case 'rift':
-   for(let i=0;i<5;i++){const t=tau*i/5+a.phase+twist*Math.sin(i*2.2);crystal(i,[(.72+.16*character)*Math.cos(t),(.54+.24*asymmetry)*Math.sin(t*2+.6+a.tilt),(.55+.17*asymmetry)*Math.sin(t)],.27+.10*Math.sin(t+1),.51+.18*Math.cos(t),.34,t,4);}
-   tube(5,u=>[.22*Math.sin(u*8+a.phase),(u-.5)*1.4,.23*Math.cos(u*8+a.phase)],u=>.045+.025*Math.sin(u*Math.PI));
+   // A fault system with suspended plates and a torn central gap.
+   for(let s=0;s<5;s++){
+    const side=s%2===0?1:-1,y=(s-2)*.40,angle=a.phase+s*1.9;
+    crystal(s,[side*(.44+.13*Math.sin(angle)),y,.30*Math.cos(angle)],.24+.11*character,.43+.12*Math.cos(angle),.30,angle,4);
+   }
+   for(let s=0;s<2;s++)blade(5+s,u=>[(s===0?1:-1)*(.28+.38*Math.sin(u*Math.PI)),(u-.5)*2.45,.30*Math.sin(u*6+a.phase+s)],u=>.07+.25*Math.sin(Math.PI*u),s*1.6);
    break;
   case 'drift':
-   for(let s=0;s<5;s++)tube(s,u=>{const t=a.phase+s*tau/5+u*(2.2+1.2*character)+.36*Math.sin(u*6+s*1.4+a.phase),r=.10+u*(.83+.19*asymmetry)*(.91+.09*Math.sin(s*2.1+a.phase+u*7));return [Math.cos(t)*r+(.24+.5*bend)*u,(u-.5)*1.8+(.12+.13*asymmetry)*Math.sin(t*2)+.13*Math.sin(s+u*7)*u,Math.sin(t)*r+.65*twist*u*u];},u=>.016+.23*Math.pow(1-u,1.4)*(.80+.20*Math.cos(s+u*8+a.phase)));
+   // Broad ink ribbons stretch away from a shared origin, with open voids.
+   for(let s=0;s<5;s++)blade(s,u=>{
+    const t=a.phase+s*tau/5+u*(1.1+.9*character),r=.12+u*.95;
+    return [r*Math.cos(t)+bend*u,(u-.5)*1.75+.30*Math.sin(t*1.8),r*Math.sin(t)+twist*u*u];
+   },u=>(.04+.30*Math.pow(Math.sin(Math.PI*u),.8))*(1-.35*u),s*.8);
    break;
  }
  return {positions,uvs,sheets,indices,seams};
