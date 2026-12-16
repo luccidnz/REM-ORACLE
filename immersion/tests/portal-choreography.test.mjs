@@ -26,3 +26,22 @@ test('individual portal motion stays within a bounded family choreography',()=>{
  }
  assert.ok([...byFamily.values()].every(v=>v.size>10));
 });
+
+test('portal wake is bounded, deterministic and varies with the dream identity',async()=>{
+ const first=portalChoreography('wake-0');
+ assert.deepEqual(first.wake,portalChoreography('wake-0').wake);
+ const signatures=new Set();
+ for(let i=0;i<100;i++){
+  const p=portalChoreography('wake-'+i);
+  assert.ok(p.wake.length>0&&p.wake.length<=20);
+  for(const w of p.wake){assert.ok(Object.values(w).every(Number.isFinite));assert.ok(Math.abs(w.x)<.5&&Math.abs(w.y)<.5&&w.weight>=0&&w.weight<=1);}
+  signatures.add(JSON.stringify(p.wake));
+ }
+ assert.equal(signatures.size,100);
+ const {portalCanEnter}=await import('../.core-build/src/core/map/portalChoreography.js');
+ assert.equal(portalCanEnter('active',false),true);
+ assert.equal(portalCanEnter('active',true),false);
+ assert.equal(portalCanEnter('inactive',false),false);
+ assert.equal(portalCanEnter('background',false),false);
+ assert.equal(portalCanEnter(null,false),true);
+});

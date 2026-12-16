@@ -94,3 +94,15 @@ test('older dream windows expose earlier motifs without unbounded scans or dupli
  assert.deepEqual(recordedMotifEchoes(current,entries.slice().reverse(),1),middle);
  assert.equal(new Set([first,middle,last].flatMap(x=>x.motifs.find(m=>m.id==='tree').records.map(d=>d.id))).size,125);
 });
+
+test('matching feeling words across different phases do not imply a shared in-dream feeling',()=>{
+ const a=record('a','A tree beside a phone. In my dream, I felt calm. I woke feeling afraid. I felt curious.');
+ const b=record('b','A tree beside a phone. In my dream, I felt afraid. I woke feeling calm. I felt curious.');
+ const r=recordedMotifEchoes(a,[b]);
+ const c=r.combinations[0];
+ assert.deepEqual(r.currentInDream,['calm']);assert.deepEqual(r.currentUnspecified,['curious']);
+ assert.deepEqual(c.dreamComparison,{shared:[],onlyCurrent:['calm'],onlyOther:['afraid'],comparable:true});
+ assert.deepEqual(c.wakingComparison,{shared:[],onlyCurrent:['afraid'],onlyOther:['calm'],comparable:true});
+ assert.deepEqual(c.unspecifiedComparison,{shared:['curious'],onlyCurrent:[],onlyOther:[],comparable:true});
+ assert.equal(recordedMotifEchoes(a,[record('c','A tree beside a phone. I felt calm.')]).combinations[0].dreamComparison.comparable,false);
+});
