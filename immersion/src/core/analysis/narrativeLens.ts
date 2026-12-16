@@ -1,3 +1,4 @@
+import {quotationRanges} from './quotationRanges.js';
 import {dreamNarrative} from './dreamNarrative.js';
 
 export type AgencyKind='choice'|'constraint'|'attempt'|'achievement';
@@ -11,23 +12,6 @@ export const agencyLabels:Record<AgencyKind,string>={choice:'Expressed choice',c
 // conservatively; ordinary language can still exceed this limited parser.
 // Quoted passages can span multiple sentences. Apostrophes within words
 // are not closing quotes. Unclosed quotes conservatively suppress later cues.
-function quotationRanges(content:string):[number,number][]{
- const ranges:[number,number][]=[];
- let open:{index:number;close:string}|null=null;
- for(let i=0;i<content.length;i++){
-  const ch=content[i]!;
-  if(open){
-   if(ch===open.close&&!((ch==="'"||ch==='’')&&/[\p{L}\p{N}]/u.test(content[i-1]??'')&&/[\p{L}\p{N}]/u.test(content[i+1]??''))){
-    ranges.push([open.index,i+1]);open=null;
-   }
-   continue;
-  }
-  if(ch==='"'||ch==='“')open={index:i,close:ch==='“'?'”':'"'};
-  else if((ch==="'"||ch==='‘')&&!/[\p{L}\p{N}]/u.test(content[i-1]??'')&&/[\p{L}\p{N}]/u.test(content[i+1]??''))open={index:i,close:ch==='‘'?'’':"'"};
- }
- if(open)ranges.push([open.index,content.length]);
- return ranges;
-}
 export function agencyCues(content:string):AgencyCue[]{
  const cues:AgencyCue[]=[];
  const quoted=quotationRanges(content);
