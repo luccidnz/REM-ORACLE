@@ -1,3 +1,4 @@
+import {explicitFeelingCues} from '../.core-build/src/core/analysis/dreamNarrative.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {analyseDream} from '../.core-build/src/core/analysis/deterministicAnalyzer.js';
@@ -23,4 +24,15 @@ test('phase evidence deduplicates by dream and does not infer missing timing',()
  assert.deepEqual(r.phases.map(p=>[p.phase,p.count]),[['dream',1],['waking',1],['unspecified',1]]);
  assert.deepEqual(r.phases[0].feelings,[{feeling:'afraid',ids:['a']}]);assert.deepEqual(r.paired.map(p=>p.id),['a']);
  assert.deepEqual(feelingObservatory([b]).paired,[]);
+});
+
+test('quoted dialogue across sentences is not attributed to the dreamer; real phase cues survive',()=>{
+ const a=draft('q','She said “I felt terrified. I woke feeling sad.” In the dream, I felt afraid. I woke feeling calm and relieved.');
+ const cues=explicitFeelingCues(a.content);
+ assert.deepEqual(cues.map(c=>[c.feeling,c.phase]),[['afraid','dream'],['calm','waking'],['relieved','waking']]);
+ assert.equal(a.content.slice(cues[2].index,cues[2].index+8),'relieved');
+ assert.equal(feelingObservatory([a]).paired.length,1);
+ assert.deepEqual(explicitFeelingCues('He said "I felt afraid. I woke feeling calm."'),[]);
+ assert.deepEqual(explicitFeelingCues("She whispered 'I felt sad. I felt lonely.'"),[]);
+ assert.deepEqual(explicitFeelingCues('“I felt scared. I woke feeling calm.'),[]);
 });
