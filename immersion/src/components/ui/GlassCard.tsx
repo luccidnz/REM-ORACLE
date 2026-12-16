@@ -6,13 +6,14 @@ import { colours, radius } from '@/theme/tokens';
 interface GlassCardProps extends PropsWithChildren {
   style?: StyleProp<ViewStyle>;
   strong?: boolean;
+  gradient?: readonly [string,string,...string[]];
 }
 
-export function GlassCard({ children, style, strong = false }: GlassCardProps) {
+export function GlassCard({ children, style, strong = false, gradient }: GlassCardProps) {
   const layout=StyleSheet.flatten(style);
   return (
     <View style={[styles.shell, strong && styles.strong, style]}>
-      {strong && <LinearGradient pointerEvents="none" colors={['#292338', '#141729', '#10212A']}
+      {(strong||gradient) && <LinearGradient pointerEvents="none" colors={gradient??['#292338', '#141729', '#10212A']}
         start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
       <View style={{gap:layout?.gap,rowGap:layout?.rowGap,columnGap:layout?.columnGap}}>{children}</View>
     </View>
