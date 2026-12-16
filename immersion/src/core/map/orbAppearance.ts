@@ -50,3 +50,20 @@ export function orbAppearance(id: string) {
 }
 
 export type OrbAppearance = ReturnType<typeof orbAppearance>;
+
+ // Motion is an identity property of the family rather than a shared spin.
+ // Keep amplitude small and freeze all time-dependent motion for accessibility.
+export function astralMotion(a:OrbAppearance,time:number,reduced:boolean){
+ const t=reduced||!Number.isFinite(time)?0:time;
+ const active=reduced?0:1;
+ const p=a.phase;
+ const profiles={
+  veil:[.026,.16,.24,.045,.33],
+  helix:[.072,.08,.17,.026,.51],
+  calyx:[.018,.045,.12,.018,.23],
+  rift:[.035,.10,.13,.031,.37],
+  drift:[.042,.19,.29,.052,.29]
+ } as const;
+ const [spin,rock,sway,bob,rate]=profiles[a.family];
+ return {yaw:p*.24+t*spin,bob:active*bob*Math.sin(t*rate+p),pitch:.11+active*rock*Math.sin(t*rate+p),roll:.18*Math.sin(p)+active*sway*Math.sin(t*rate*.73+p)};
+}

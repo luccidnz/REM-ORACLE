@@ -29,3 +29,10 @@ test('checkpoint coverage detects equal-sized but different sets without exposin
  assert.deepEqual(checkpointCoverage(['a','a'],[record('a'),record('a')]),{missingFromJournal:0,missingFromCheckpoint:0});
  assert.deepEqual(checkpointCoverage([], [record('a')]),{missingFromJournal:1,missingFromCheckpoint:0});
 });
+
+test('optional voice URI and SQLite null are equivalent only when no audio is attached',()=>{
+ const a=record('a'),{audioUri,...without}=a;
+ assert.equal(sameVaultIdentity(a,without),true);
+ assert.equal(verifyVaultIdentities([without],[a]),1);
+ assert.equal(sameVaultIdentity({...a,audioUri:'file://fictional'},without),false);
+});

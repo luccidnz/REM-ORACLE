@@ -1,8 +1,8 @@
 // Verify durable user-owned fields without coupling verification to derived
 // graph coordinates, reading versions or analysis JSON representation.
-export type VaultIdentity={id:string;title:string;content:string;dreamDate:string;createdAt:string;updatedAt:string;isLucid:boolean;isPinned:boolean;isFavourite:boolean;audioUri:string|null};
+export type VaultIdentity={id:string;title:string;content:string;dreamDate:string;createdAt:string;updatedAt:string;isLucid:boolean;isPinned:boolean;isFavourite:boolean;audioUri?:string|null};
 export function sameVaultIdentity(a:VaultIdentity,b:VaultIdentity){
- return a.id===b.id&&a.title===b.title&&a.content===b.content&&a.dreamDate===b.dreamDate&&a.createdAt===b.createdAt&&a.updatedAt===b.updatedAt&&a.isLucid===b.isLucid&&a.isPinned===b.isPinned&&a.isFavourite===b.isFavourite&&a.audioUri===b.audioUri;
+ return a.id===b.id&&a.title===b.title&&a.content===b.content&&a.dreamDate===b.dreamDate&&a.createdAt===b.createdAt&&a.updatedAt===b.updatedAt&&a.isLucid===b.isLucid&&a.isPinned===b.isPinned&&a.isFavourite===b.isFavourite&&(a.audioUri??null)===(b.audioUri??null);
 }
 export function verifyVaultIdentities(expected:readonly VaultIdentity[],actual:readonly VaultIdentity[]){
  if(actual.length!==expected.length)throw new Error('Vault record count could not be confirmed.');
