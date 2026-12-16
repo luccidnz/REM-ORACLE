@@ -474,6 +474,11 @@ try{
  await page.setViewportSize({width:412,height:840});
  step('Compact journal controls scroll and a matching dream opens in short landscape');
  assert.equal(await text('Browser smoke ocean').count(),0,'exact title field scope');
+ await label('Search the dream journal').fill('feeling:calm');
+ await waitText('Browser smoke river');
+ assert.equal(await text('Browser smoke ocean').count(),0,'reported feeling filter must not borrow the analysis mood');
+ await label('Search the dream journal').fill('waking:calm');
+ await waitText('No matching dreams');
  await label('Search the dream journal').fill('title:qa-no-such-dream-293');
  await waitText('No matching dreams');
  await label('Clear search').click();await waitText('Browser smoke river');

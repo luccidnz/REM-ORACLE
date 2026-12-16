@@ -49,3 +49,21 @@ test('visual hue and form compose independently of recorded colour words',async(
  assert.equal(selectDreamHue('title:"hue:gold" -hue:blue HUE:RED',null),'title:"hue:gold" -hue:blue');
  assert.equal(selectDreamHue('title:"unfinished',h),'title:"unfinished');
 });
+
+test('feeling search uses reported first-person wording rather than stored mood scores',()=>{
+ const ds=[
+  make('reported','2026-01-01',{content:'I felt calm. I woke feeling relieved.'}),
+  make('waking','2026-01-01',{content:'I woke feeling calm.'}),
+  make('dream','2026-01-01',{content:'In my dream, I felt calm.'}),
+  make('other','2026-01-01',{content:'My friend was calm. I felt worried.'}),
+  make('negated','2026-01-01',{content:'I was not calm.'}),
+  make('hypothetical','2026-01-01',{content:'I wondered if I felt calm.'})
+ ];
+ const search=q=>filterJournalDreams(ds,q,'all','newest').map(d=>d.id).sort();
+ assert.deepEqual(search('feeling:calm'),['dream','reported','waking']);
+ assert.deepEqual(search('waking:calm'),['waking']);
+ assert.deepEqual(search('dreamfeeling:calm'),['dream']);
+ assert.deepEqual(search('feeling:calm waking:relieved'),['reported']);
+ assert.deepEqual(search('mood:calm -feeling:calm'),['hypothetical','negated','other']);
+ assert.deepEqual(search('feeling:cal'),[]);
+});

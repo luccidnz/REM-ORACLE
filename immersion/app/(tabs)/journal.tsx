@@ -72,7 +72,7 @@ export default function JournalScreen() {
         {query ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setQuery('')} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted} /></Pressable> : null}
       </View>
 
-      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try is:lucid, title:river, mood:calm or after:2026-01-01. Clear search to see all dreams.</Text>:null}
+      {query?<Text style={[styles.subtitle,{fontSize:11,marginHorizontal:22,marginTop:5}]}>Try feeling:calm, waking:relieved, dreamfeeling:afraid or title:river. Clear search to see all dreams.</Text>:null}
       <View style={styles.filters}>
         {FILTERS.map((entry) => {
           const active = filter === entry.key;
