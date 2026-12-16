@@ -1,12 +1,44 @@
 import {decryptBackup,encryptBackup,encryptedBackupAvailable,validateEncryptedEnvelope} from './EncryptedEnvelope';
 import {decodePersonalCodex} from '@/core/analysis/personalCodex';
 
+const LOCAL_CODEX_KEY='rem-oracle.personal-codex.encrypted.v1';
+function localAvailable(){try{return encryptedBackupAvailable()&&typeof localStorage!=='undefined'&&typeof localStorage.getItem(LOCAL_CODEX_KEY)!=='undefined';}catch{return false;}}
+async function sealVerified(raw:string,passphrase:string){
+ decodePersonalCodex(raw);
+ const sealed=await encryptBackup(raw,passphrase);
+ if(await decryptBackup(sealed,passphrase)!==raw)throw Error('Encrypted codex verification failed.');
+ return sealed;
+}
 export const PersonalCodexService={
+ localAvailable,
+ hasLocal:()=>localAvailable()&&localStorage.getItem(LOCAL_CODEX_KEY)!==null,
+ async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
+  if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
+  const sealed=await sealVerified(raw,passphrase);
+  if(!maySave())throw Error('Codex save cancelled.');
+  const previous=localStorage.getItem(LOCAL_CODEX_KEY);
+  try{
+   localStorage.setItem(LOCAL_CODEX_KEY,sealed);
+   if(localStorage.getItem(LOCAL_CODEX_KEY)!==sealed)throw Error('Local codex readback failed.');
+  }catch(error){
+   try{if(previous===null)localStorage.removeItem(LOCAL_CODEX_KEY);else localStorage.setItem(LOCAL_CODEX_KEY,previous);}catch{/* external copy remains the recovery path */}
+   throw error;
+  }
+ },
+ readLocal():string|null{
+  if(!localAvailable())return null;
+  const sealed=localStorage.getItem(LOCAL_CODEX_KEY);
+  if(sealed!==null){if(sealed.length>2_500_000)throw Error('Personal codex is too large.');validateEncryptedEnvelope(sealed);}
+  return sealed;
+ },
+ removeLocal(){
+  if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
+  localStorage.removeItem(LOCAL_CODEX_KEY);
+  if(localStorage.getItem(LOCAL_CODEX_KEY)!==null)throw Error('Could not remove local codex.');
+ },
  available:encryptedBackupAvailable,
  async save(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
-  decodePersonalCodex(raw);
-  const sealed=await encryptBackup(raw,passphrase);
-  if(await decryptBackup(sealed,passphrase)!==raw)throw Error('Encrypted codex verification failed.');
+  const sealed=await sealVerified(raw,passphrase);
   if(!maySave())throw Error('Codex export cancelled.');
   const uri=URL.createObjectURL(new Blob([sealed],{type:'application/json'}));
   const a=document.createElement('a');
