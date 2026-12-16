@@ -36,3 +36,14 @@ test('quoted dialogue across sentences is not attributed to the dreamer; real ph
  assert.deepEqual(explicitFeelingCues("She whispered 'I felt sad. I felt lonely.'"),[]);
  assert.deepEqual(explicitFeelingCues('“I felt scared. I woke feeling calm.'),[]);
 });
+
+test('self-attributed closed dialogue remains evidence and Unicode does not shift offsets',()=>{
+ const own='I said “I felt sad. I felt calm.”';
+ assert.deepEqual(explicitFeelingCues(own).map(c=>c.feeling),['sad','calm']);
+ assert.deepEqual(explicitFeelingCues('If I said “I felt sad.”'),[]);
+ assert.deepEqual(explicitFeelingCues('I said “I felt sad.'),[]);
+ const mixed='İstanbul. I woke feeling CALM and RELIEVED.';
+ const cues=explicitFeelingCues(mixed);
+ assert.deepEqual(cues.map(c=>[c.feeling,c.phase]),[['calm','waking'],['relieved','waking']]);
+ assert.equal(mixed.slice(cues[1].index,cues[1].index+8),'RELIEVED');
+});
