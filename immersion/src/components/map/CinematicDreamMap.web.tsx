@@ -5,7 +5,7 @@ import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
-import {adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
+import {adaptiveBatchQuality,adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
 import { FogExp2,type Mesh,type ShaderMaterial } from 'three';
 import type { DreamConnection, DreamRecord } from '@/core/models';
 import { CameraRig } from './CameraRig';
@@ -115,6 +115,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
   const resolution=useRef(initialResolution());
   const [appliedScale,setAppliedScale]=useState(1);
+  const batchQuality=adaptiveBatchQuality(renderProfile.effectiveQuality,quality,appliedScale,comparisonMode);
   useEffect(()=>{resolution.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
   useEffect(()=>{resolution.current={...resolution.current,slow:0,fast:0};},[active,performanceScope]);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
@@ -288,7 +289,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
-          {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
+          {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}

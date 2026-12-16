@@ -1,3 +1,4 @@
+import { contextualOccurrence } from './contextualCues.js';
 import type {
   DreamAnalysis,
   DreamDraft,
@@ -13,7 +14,7 @@ import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
 import { readNarrative } from './reading.js';
 
-export const ENGINE_VERSION = 'local-oracle-1.2.4';
+export const ENGINE_VERSION = 'local-oracle-1.2.9';
 
 const STOP_WORDS = new Set([
   'the', 'and', 'that', 'with', 'from', 'this', 'then', 'was', 'were', 'have', 'had', 'into', 'like', 'just',
@@ -36,8 +37,8 @@ function tokenize(text: string): string[] {
 
 function countOccurrences(haystack: string, term: string): number {
   const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const matches = haystack.match(new RegExp(`\\b${escaped}\\b`, 'gi'));
-  return matches?.length ?? 0;
+  const matches = haystack.matchAll(new RegExp(`\\b${escaped}\\b`, 'gi'));
+  return [...matches].filter(m=>contextualOccurrence(haystack,term,m.index??0)).length;
 }
 
 // Only suppress straightforward, nearby negation. This is deliberately not a

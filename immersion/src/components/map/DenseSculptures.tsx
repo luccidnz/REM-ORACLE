@@ -2,7 +2,7 @@ import {useEffect,useMemo} from 'react';
 import type {ThreeEvent,useFrame as frameHook} from '@react-three/fiber';
 import {BufferAttribute,BufferGeometry,Color,DoubleSide,Euler,Matrix4,Quaternion,ShaderMaterial,SphereGeometry,Vector3} from 'three';
 import type {DreamRecord} from '@/core/models';
-import {batchFaceOwner,type FaceRange} from '@/core/map/denseUniverse';
+import {batchFaceOwner,denseGeometryKey,type FaceRange} from '@/core/map/denseUniverse';
 import {orbAppearance,orbFamilies} from '@/core/map/orbAppearance';
 import {sculptureScale,sculptureDetail} from '@/core/map/mapExploration';
 import type {EffectiveMapQuality} from '@/core/map/renderPolicy';
@@ -32,7 +32,10 @@ function buildBatch(dreams:DreamRecord[],quality:EffectiveMapQuality,sceneCount:
 }
 export function bindDenseSculptures(useFrame:typeof frameHook){
  return function DenseSculptures({dreams,quality,sceneCount,material,reduceMotion,onPress}:Props){
-  const {geometry,ranges}=useMemo(()=>buildBatch(dreams,quality,sceneCount),[dreams,quality,sceneCount]);
+  const geometryKey=denseGeometryKey(dreams);
+  // geometryKey covers every record field read by buildBatch; byId below
+  // remains tied to the actual current records for selection callbacks.
+  const {geometry,ranges}=useMemo(()=>buildBatch(dreams,quality,sceneCount),[geometryKey,quality,sceneCount]);
   const hit=useMemo(()=>new SphereGeometry(1.8,12,8),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>hit.dispose(),[hit]);
   const byId=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);

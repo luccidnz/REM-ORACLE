@@ -1,4 +1,5 @@
-import {orbAppearance} from './orbAppearance.js';
+import {orbAppearance,orbFamilies,orbPaletteNames,type OrbFamily,type OrbColour} from './orbAppearance.js';
+import {explicitFeelingCues,type FeelingCue} from '../analysis/dreamNarrative.js';
 export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;isPinned?:boolean;isFavourite?:boolean;isLucid?:boolean;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
@@ -8,6 +9,7 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
  if(!words.length)return ()=>true;
  return dream=>{
  const a=dream.analysis;
+ let feelingCues:FeelingCue[]|undefined;
  const symbolWords=a.symbols.flatMap(s=>[s.label,s.canonical??'',...(s.evidence??[])]);
  const themeWords=a.themes.flatMap(t=>[t.label,t.key??'']);
  const fields=[dream.title,dream.content,dream.dreamDate,a.summary,...symbolWords,...themeWords,...(a.emotions??[]).map(e=>e.key),a.dominantMood??''].map(normalize);
@@ -20,7 +22,12 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
    if(key==='title')return normalize(dream.title).includes(value);
    if(key==='text')return normalize(dream.content).includes(value);
    if(key==='mood')return normalize(a.dominantMood??'')===value||(a.emotions??[]).some(e=>normalize(e.key)===value);
+   if(key==='feeling'||key==='waking'||key==='dreamfeeling'){
+    feelingCues??=explicitFeelingCues(dream.content);
+    return feelingCues.some(c=>normalize(c.feeling)===value&&(key==='feeling'||c.phase===(key==='waking'?'waking':'dream')));
+   }
    if(key==='form')return orbAppearance(dream.id).family===value;
+   if(key==='hue')return orbPaletteNames[orbAppearance(dream.id).paletteIndex]?.[0]===value;
    if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
    if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
    if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
@@ -46,6 +53,8 @@ export const quickDreamFilters=[
  {label:'Lucid only',token:'is:lucid'},
  {label:'Saved only',token:'is:saved'},
  {label:'Calm cues',token:'mood:calm'},
+ {label:'Felt calm',token:'feeling:calm'},
+ {label:'Woke relieved',token:'waking:relieved'},
  {label:'Water imagery',token:'symbolid:water'},
 ] as const;
 export function queryHasToken(query:string,token:string){
@@ -58,4 +67,20 @@ export function toggleQueryToken(query:string,token:string){
  const words=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
  if(queryHasToken(query,token))return words.filter(raw=>normalize(raw)!==normalize(token)).join(' ');
  return [query.trim(),token].filter(Boolean).join(' ');
+}
+
+// A form selector edits only known positive form tokens. Quoted prose,
+// negative filters and unknown tokens are preserved; no stored data changes.
+export function selectDreamForm(query:string,family:OrbFamily|null){
+ if(hasUnclosedQueryQuote(query)||(family!==null&&!orbFamilies.includes(family)))return query;
+ const tokens=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ const rest=tokens.filter(raw=>!orbFamilies.some(f=>normalize(raw)==='form:'+f));
+ return [...rest,...(family?['form:'+family]:[])].join(' ');
+}
+
+export function selectDreamHue(query:string,hue:OrbColour|null){
+ if(hasUnclosedQueryQuote(query)||(hue!==null&&!orbPaletteNames.some(p=>p[0]===hue)))return query;
+ const tokens=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ const rest=tokens.filter(raw=>!orbPaletteNames.some(p=>normalize(raw)==='hue:'+p[0]));
+ return [...rest,...(hue?['hue:'+hue]:[])].join(' ');
 }

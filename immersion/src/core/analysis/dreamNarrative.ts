@@ -1,27 +1,35 @@
+import { recurringWording } from './contextualCues.js';
 // Read-only narrative cues. This is a conservative text parser, not a
 // reconstruction of events or an inference about the dreamer's history.
 export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:string};
-export type FeelingCue={feeling:string;phase:'waking'|'unspecified';index:number};
-const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
+export type FeelingCue={feeling:string;phase:'waking'|'dream'|'unspecified';index:number};
+const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|stressed|uneasy|overwhelmed|numb|homesick|heartbroken|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
+const tail=(s:string)=>s.length<=220?s:'…'+s.slice(-217).trimStart();
 export function narrativeBeats(content:string):NarrativeBeat[]{
- const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(Boolean)??[];
+ const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(s=>/[\p{L}\p{N}]/u.test(s))??[];
  if(!sentences.length)return [];
  const result:NarrativeBeat[]=[{kind:'opening',excerpt:clip(sentences[0]!)}];
  const pivot=sentences.findIndex((s,i)=>i>0&&/\b(?:suddenly|unexpectedly|at that moment|everything changed|turned into|transformed into|but then)\b/i.test(s)&&!/\b(?:not|never)\s+(?:suddenly|unexpectedly|turned into|transformed into)\b/i.test(s));
  const ending=sentences.length-1;
  if(pivot>0)result.push({kind:'turning-point',excerpt:clip(sentences[pivot]!)});
- if(ending>0&&ending!==pivot)result.push({kind:'ending',excerpt:clip(sentences[ending]!)});
+ // If the final sentence is also a turning point, label its ending rather
+ // than omitting it. Preserve the actual final words of a long sentence.
+ if(ending>0){if(ending===pivot)result.pop();result.push({kind:'ending',excerpt:tail(sentences[ending]!)});}
  return result;
 }
 export function explicitFeelingCues(content:string):FeelingCue[]{
  const text=content.toLowerCase().replace(/’/g,"'");
- const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
+ const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i awoke and felt|i woke up and felt|i woke and felt|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
  const cues:FeelingCue[]=[];
  for(const m of text.matchAll(re)){
-  const phase=m[1]!.startsWith('i woke')?'waking':'unspecified';
   const index=m.index??0;
-  if(/\b(?:if|whether|wish)\s+$/.test(text.slice(Math.max(0,index-18),index)))continue;
+  const preceding=text.slice(Math.max(0,index-64),index).split(/[.!?;\n]/).pop()??'';
+  const phase:FeelingCue['phase']=/^i (?:woke|awoke)/.test(m[1]!)||/\b(?:on waking|after waking|when i woke)\s*,?\s*$/.test(preceding)?'waking':/\b(?:in (?:my|the) dream|while dreaming)\s*,?\s*$/.test(preceding)?'dream':'unspecified';
+  if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s+$/.test(preceding))continue;
+  // Explicitly reported speech by another person is not the dreamer's feeling.
+  if(/\b(?:he|she|they|someone|my (?:friend|partner|mother|father|mum|dad|brother|sister))\s+(?:said|told me|whispered|shouted)\s*(?:that\s+|[:,"“]\s*)?$/i.test(preceding))continue;
+  if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]==='safe')continue;
   cues.push({feeling:m[2]!,phase,index});
   let rest=text.slice(index+m[0].length);
   for(let n=0;n<4;n++){
@@ -37,12 +45,13 @@ export function dreamNarrative(content:string){
  const cues=explicitFeelingCues(content);
  const distinct=[...new Set(cues.map(c=>c.feeling))];
  const waking=[...new Set(cues.filter(c=>c.phase==='waking').map(c=>c.feeling))];
+ const inDream=[...new Set(cues.filter(c=>c.phase==='dream').map(c=>c.feeling))];
  const separate=cues.filter(c=>c.phase!=='waking');
- const recurring=/\b(?:recurring dream|repeated dream|over and over|kept dreaming|same dream|dream repeated)\b/i.test(content)&&!/\b(?:not|never|wasn't|was not)\s+(?:a |the )?(?:recurring|repeated|same) dream\b/i.test(content);
+ const recurring=Boolean(recurringWording(content));
  const questions:string[]=[];
  if(beats.some(b=>b.kind==='turning-point'))questions.push('What changed at the marked turning point, and how did you respond?');
  if(waking.length&&separate.length)questions.push('How did the feelings you described on waking compare with the feelings elsewhere in the account?');
  else if(distinct.length>1)questions.push('Did these different feelings occur together, or did one give way to another?');
  if(recurring)questions.push('Across repetitions, which events, choices or feelings stay the same, and which change?');
- return {beats,cues,distinct,waking,recurring,questions};
+ return {beats,cues,distinct,waking,inDream,recurring,questions};
 }

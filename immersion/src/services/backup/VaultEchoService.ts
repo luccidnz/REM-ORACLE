@@ -1,4 +1,5 @@
 import type { DreamRecord } from '@/core/models';
+import { hasUnrelatedMissingCheckpointRecords,checkpointCoverage } from '@/core/map/vaultIntegrity';
 import { createVaultEcho, decodeVaultEcho } from '@/core/map/vaultEcho';
 import { createBackupJson, decodeBackupJson } from './BackupCodec';
 import { echoStorage } from './echoStorage';
@@ -39,13 +40,14 @@ function verifiedRecords(raw:string){
 // All service calls must run under the repository's serialized operation lock.
 export const VaultEchoService={
   noteReadFailure(){warning='Recovery checkpoint could not be refreshed because the vault read was not verified.';},
-  async status(){
+  async status(currentIds?:readonly string[]){
     try{
-      if(!echoStorage.supported())return {enabled:false,available:false,checkpoint:null,warning:'Recovery checkpoints are unavailable on this platform.'};
+      if(!echoStorage.supported())return {enabled:false,available:false,checkpoint:null,coverage:null,warning:'Recovery checkpoints are unavailable on this platform.'};
       const state=await readState();
-      if(state?.checkpoint)verifiedRecords(state.checkpoint);
-      return {enabled:Boolean(state),available:true,checkpoint:await echo.inspect(),warning};
-    }catch{return {enabled:false,available:false,checkpoint:null,warning:'Recovery checkpoint status could not be verified. Keep an external backup.'};}
+      const records=state?.checkpoint?verifiedRecords(state.checkpoint):null;
+      const coverage=records&&currentIds?checkpointCoverage(currentIds,records):null;
+      return {enabled:Boolean(state),available:true,checkpoint:await echo.inspect(),coverage,warning};
+    }catch{return {enabled:false,available:false,checkpoint:null,coverage:null,warning:'Recovery checkpoint status could not be verified. Keep an external backup.'};}
   },
   async enable(){
     if(!echoStorage.supported())throw new Error('Recovery checkpoints require supported local storage and browser locking.');
@@ -69,6 +71,15 @@ export const VaultEchoService={
       const saved=await echo.checkpoint({version:1,capturedAt:new Date().toISOString(),recordCount:records.length,payload},true);
       warning=saved?null:'Recovery checkpoint was not updated.';
     }catch{warning='Recovery checkpoint could not be updated. Your journal and external backup options are separate.';}
+  },
+  async guardSingleDeletion(current:DreamRecord[],id:string){
+    // Fail closed if an existing checkpoint cannot be decoded. Explicit
+    // checkpoint disable remains available as a separate privacy decision.
+    const state=await readState();
+    if(state?.checkpoint&&hasUnrelatedMissingCheckpointRecords(current,verifiedRecords(state.checkpoint),id)){
+      warning='Recovery checkpoint contains other missing dreams. Recover them before deleting an entry.';
+      throw new Error(warning);
+    }
   },
   // Invalidate BEFORE a deliberate delete/replacement. A failure blocks the
   // destructive operation rather than retaining a hidden copy of deleted text.

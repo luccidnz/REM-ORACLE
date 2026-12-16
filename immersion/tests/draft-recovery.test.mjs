@@ -11,3 +11,17 @@ test('capture date shortcuts respect the local calendar and count words without 
  assert.equal(captureWordCount('  one\n two\tthree  '),3);
  assert.equal(captureWordCount('   '),0);
 });
+
+test('empty and unreadable recovery copies are distinguishable',async()=>{
+ const {draftReadState}=await import('../.core-build/src/core/map/draftRecovery.js');
+ assert.equal(draftReadState(null),'empty');assert.equal(draftReadState(''),'unreadable');assert.equal(draftReadState('{bad'),'unreadable');
+ assert.equal(draftReadState(encodeRecoverableDraft({title:'a',content:'b',dreamDate:'2026-12-05',isLucid:false})),'recoverable');
+});
+test('native recovery adapter verifies writes and erasure and rejects silent failures',async()=>{
+ const {verifiedDraftStorage}=await import('../.core-build/src/core/map/verifiedDraftStorage.js');
+ let raw=null,ignore=false;
+ const store=verifiedDraftStorage({read:async()=>raw,write:async v=>{if(!ignore)raw=v;},remove:async()=>{if(!ignore)raw=null;}});
+ await store.write('fictional');assert.equal(await store.read(),'fictional');
+ ignore=true;await assert.rejects(store.write('other'),/verified/);await assert.rejects(store.remove(),/verified/);
+ assert.equal(await store.read(),'fictional');ignore=false;await store.remove();assert.equal(await store.read(),null);
+});

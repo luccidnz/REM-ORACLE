@@ -38,3 +38,22 @@ test('family-specific surfaces remain bounded, finite and deterministic',async()
   }
  }
 });
+
+test('all existing palette indices have distinct readable names without changing colour identity',async()=>{
+ const {orbPalette,orbPaletteNames,orbColourName}=await import('../.core-build/src/core/map/orbAppearance.js');
+ assert.equal(orbPaletteNames.length,orbPalette.length);assert.equal(new Set(orbPaletteNames.map(p=>p[0])).size,12);assert.equal(new Set(orbPaletteNames.map(p=>p[1])).size,12);
+ for(let i=0;i<orbPalette.length;i++)assert.equal(orbColourName(i),orbPaletteNames[i][1]);
+});
+
+test('astral family motion differs without disturbing reduced-motion identity',async()=>{
+ const {astralMotion,orbFamilies}=await import('../.core-build/src/core/map/orbAppearance.js');
+ const a=orbAppearance('fictional-motion');
+ const profiles=orbFamilies.map(family=>astralMotion({...a,family},10,false));
+ assert.equal(new Set(profiles.map(JSON.stringify)).size,5);
+ for(const family of orbFamilies){
+  const shape={...a,family};
+  assert.deepEqual(astralMotion(shape,100,true),astralMotion(shape,0,true));
+  assert.equal(astralMotion(shape,100,true).bob,0);
+  for(let t=0;t<100;t++){const m=astralMotion(shape,t,false);assert.ok(Object.values(m).every(Number.isFinite));assert.ok(Math.abs(m.bob)<=.052);assert.ok(Math.abs(m.pitch-.11)<=.20);assert.ok(Math.abs(m.roll-.18*Math.sin(a.phase))<=.30);}
+ }
+});

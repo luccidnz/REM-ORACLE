@@ -27,9 +27,22 @@ test('recurrence is a wording cue not a universal meaning',()=>{
  assert.equal(dreamNarrative('It was not a recurring dream.').recurring,false);
  assert.ok(dreamNarrative('I kept dreaming about a garden.').questions.some(q=>q.includes('Across repetitions')));
 });
-test('whole-dream readings include direct feelings only with recognised imagery',()=>{
+test('whole-dream readings include direct feelings with or without recognised imagery',()=>{
  const r=interpretDreamMeanings('I felt afraid beside a tree. I woke feeling relieved.');
  assert.ok(r.together.some(p=>p.includes('on waking (relieved)')));
  assert.ok(r.spiritualTogether.some(p=>p.includes('on waking (relieved)')));
- assert.deepEqual(interpretDreamMeanings('I felt sad and confused.').together,[]);
+ const feelingOnly=interpretDreamMeanings('I felt sad and confused.');
+ assert.equal(feelingOnly.matches.length,0);assert.ok(feelingOnly.together.some(p=>p.includes('sad, confused')));assert.ok(feelingOnly.spiritualTogether.some(p=>p.includes('sad, confused')));
+});
+
+test('closing excerpt preserves the real end and is not replaced by a final turning point',()=>{
+ const ending='Suddenly '+('a long fictional passage '.repeat(24))+'the last door closed.';
+ const beats=narrativeBeats('I entered. '+ending);
+ assert.equal(beats.at(-1).kind,'ending');assert.ok(beats.at(-1).excerpt.endsWith('the last door closed.'));assert.ok(beats.at(-1).excerpt.length<=220);
+});
+test('repeated actions inside one scene are not classified as recurring dreams',()=>{
+ const t='The door opened over and over.';
+ assert.equal(dreamNarrative(t).recurring,false);
+ assert.ok(!interpretDreamMeanings(t).matches.some(m=>m.entry.id==='recurrence'));
+ assert.ok(dreamNarrative('I dreamt this over and over.').recurring);
 });

@@ -18,3 +18,10 @@ export function nativeAtmosphereBudget(octaves:number,pulses:number,scale:number
  const factor=Math.max(.55,Math.min(1,Number.isFinite(scale)?scale:1));
  return {octaves:Math.max(1,Math.min(octaves,Math.ceil(octaves*factor))),pulses:Math.max(0,Math.floor(pulses*factor))};
 }
+
+// Only the static overview batch is simplified after sustained load has
+// already reduced the adaptive scale. Manual quality and comparison retain
+// the baseline. Focused sculptures and resonating neighbours are independent.
+export function adaptiveBatchQuality(quality:'high'|'balanced'|'battery',mode:'auto'|'high'|'balanced'|'battery',scale:number,comparison:boolean){
+ return mode==='auto'&&!comparison&&quality==='balanced'&&Number.isFinite(scale)&&scale<=.70?'battery':quality;
+}
