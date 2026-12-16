@@ -2,7 +2,7 @@ name: REM ORACLE standalone ARM64 QA
 on:
   workflow_dispatch:
   push:
-    branches: ['feature/ascension-dense-focus']
+    branches: ['feature/ascension-dense-focus', 'qa/ascension-android-*']
     paths: ['.github/workflows/android-standalone-qa.yml','scripts/prepare-native-qa.mjs','immersion/**']
 permissions:
   contents: read
@@ -83,6 +83,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/qa-apk"
           cp "$APK" "$GITHUB_WORKSPACE/qa-apk/REM-ORACLE-QA-arm64.apk"
           sha256sum "$GITHUB_WORKSPACE/qa-apk/REM-ORACLE-QA-arm64.apk" > "$GITHUB_WORKSPACE/android-qa/apk-sha256.txt"
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD > "$GITHUB_WORKSPACE/android-qa/source-revision.txt"
       - name: Preserve standalone QA APK
         uses: actions/upload-artifact@v4
         with:
