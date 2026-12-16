@@ -235,9 +235,9 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    if(fadeTimer.current===null)player.volume = soundEnabled?ambienceGain(universe.value.volume):0;
+    if(fadeTimer.current===null)player.volume = soundEnabled&&sceneActive&&!portalId&&!vaultError&&playingOwner.current===player?ambienceGain(universe.value.volume):0;
     void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
-  }, [player,universe.value.volume,soundEnabled]);
+  }, [player,universe.value.volume,soundEnabled,sceneActive,portalId,vaultError]);
 
   useFocusEffect(useCallback(() => {
     try {if (universe.ready && soundEnabled && sceneActive && !portalId && !vaultError) startAmbience();}catch{/* autoplay can be restricted by the browser */}
@@ -264,7 +264,7 @@ export default function DreamMapScreen() {
     if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
   };
 
-  const retrySound=()=>{if(soundEnabled&&sceneActive&&!portalId&&!vaultError&&universe.ready){try{startAmbience();}catch{OracleAlert.alert('Sound playback unavailable','Try again or choose a different soundscape.');}}};
+  const retrySound=()=>{if(soundEnabled&&sceneActive&&!portalId&&!vaultError&&universe.ready){try{startAmbience();}catch{OracleAlert.alert('Sound playback unavailable','Try playback again, or keep ambience muted.');}}};
   const toggleSound = async () => {
     if(soundBusyRef.current||!universe.ready)return;
     soundBusyRef.current=true;setSoundBusy(true);
