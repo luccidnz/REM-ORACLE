@@ -33,7 +33,7 @@ export function explicitFeelingCues(content:string):FeelingCue[]{
   if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s+$/.test(preceding))continue;
   // Explicitly reported speech by another person is not the dreamer's feeling.
   if(/\b(?:he|she|they|someone|my (?:friend|partner|mother|father|mum|dad|brother|sister))\s+(?:said|told me|whispered|shouted)\s*(?:that\s+|[:,"“]\s*)?$/i.test(preceding))continue;
-  if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]!.toLowerCase()==='safe')continue;
+  if(/^\s+(?:for|about)\b/i.test(text.slice(index+m[0].length))&&m[2]!.toLowerCase()==='safe')continue;
   cues.push({feeling:m[2]!.toLowerCase(),phase,index});
   let offset=index+m[0].length,rest=text.slice(offset);
   for(let n=0;n<4;n++){
