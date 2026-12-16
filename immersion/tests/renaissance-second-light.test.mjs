@@ -55,3 +55,13 @@ test('all four selectable atmosphere keys get unique large-scale topologies',()=
  assert.equal(realmTopology('ocean'),3);
  assert.ok(realmTopology('unknown')>=0&&realmTopology('unknown')<5);
 });
+
+test('agency lens excludes speech spanning sentences and retains unquoted contractions',()=>{
+ const content='He said “I tried to run. I managed to hide.” I couldn’t climb. I chose to wait.';
+ const cues=agencyCues(content);
+ assert.deepEqual(cues.map(c=>c.kind),['constraint','choice']);
+ for(const c of cues)assert.equal(content.slice(c.index,c.index+c.wording.length),c.wording);
+ assert.deepEqual(agencyCues('She said "Hello. I decided to stay."'),[]);
+ assert.deepEqual(agencyCues("He whispered 'Hello. I tried to escape.'"),[]);
+ assert.deepEqual(agencyCues('“I managed to leave. I decided to go.'),[]);
+});
