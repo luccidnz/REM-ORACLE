@@ -15,7 +15,7 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  const changeRef=useRef(onChange);changeRef.current=onChange;
  const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setRemovePending(false);setLimit(6);},[]);
  useFocusEffect(useCallback(()=>{
-  const a=AppState.addEventListener('change',s=>{if(s==='background'||s==='inactive')clear();});
+  const a=AppState.addEventListener('change',s=>{if(s==='background'||s==='inactive'){if(!PersonalCodexService.isPicking())clear();else{setPass('');setConfirm('');setReview(false);}}});
   const visibility=()=>{if(document.hidden)clear();};
   if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
   return()=>{a.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);clear();};
@@ -52,10 +52,10 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
   try{
    if(operation==='save'){
     await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
-    if(epoch.current===ticket)setStatus('Encrypted download requested. Check your saved file; the app cannot verify an external copy.');
+    if(epoch.current===ticket)setStatus(Platform.OS==='web'?'Encrypted download requested. Check your saved file; the app cannot verify an external copy.':'Encrypted share requested. Verify your external copy separately.');
    }else if(operation==='store'){
     await PersonalCodexService.storeLocal(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
-    if(epoch.current===ticket)setStatus('Encrypted local codex saved and verified. Keep a separate encrypted download in case browser storage is lost.');
+    if(epoch.current===ticket)setStatus('Encrypted local codex saved and verified. Keep a separate encrypted download in case device storage is lost.');
    }else if(sealed){
     const decoded=decodePersonalCodex(await PersonalCodexService.open(sealed,phrase));
     if(epoch.current!==ticket)return;
@@ -69,7 +69,7 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  return <View testID="personal-codex" style={s.panel}>
   <Text style={s.title}>Personal Codex · protected portable copy</Text>
   <Text style={s.note}>Your notes remain session-only unless you explicitly save an encrypted file or local encrypted copy. Reopen either in another reading to reuse your own associations. Dream backups and recovery checkpoints are unchanged. Keep the passphrase separately.</Text>
-  {!available?<Text style={s.note}>Encrypted codex files require a supported secure browser. Native encrypted storage is not yet available; no plaintext fallback is used.</Text>:<>
+  {!available?<Text style={s.note}>Encrypted codex files require supported secure device storage and cryptography. No plaintext fallback is used.</Text>:<>
    {mode===null?<View style={s.row}><Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setMode('save');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>Save encrypted codex</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void choose()} style={s.button}><Text style={s.buttonText}>Open encrypted codex</Text></Pressable></View>:<>
     <TextInput accessibilityLabel="Codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={pass} onChangeText={setPass} maxLength={1024} style={s.input}/>
     {mode!=='open'?<TextInput accessibilityLabel="Confirm codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={confirm} onChangeText={setConfirm} maxLength={1024} style={s.input}/>:null}
@@ -79,13 +79,13 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
   </>}
   {localAvailable&&mode===null?<View style={s.entry}>
    <Text style={s.title}>Remember across readings</Text>
-   <Text style={s.note}>The optional local copy stays encrypted in this browser until removed. It is not unlocked automatically. Clearing browser data can erase it; an encrypted download is the independent recovery copy.</Text>
+   <Text style={s.note}>The optional local copy stays encrypted on this device until removed. It is not unlocked automatically. Clearing app or browser data can erase it; an encrypted file is the independent recovery copy.</Text>
    <View style={s.row}>
     <Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setRemovePending(false);setMode('store');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>{localExists?'Replace local encrypted codex':'Save local encrypted codex'}</Text></Pressable>
     {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={openLocal} style={s.button}><Text style={s.buttonText}>Open local encrypted codex</Text></Pressable>:null}
     {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={()=>setRemovePending(v=>!v)} style={s.button}><Text style={s.buttonText}>Remove local copy…</Text></Pressable>:null}
    </View>
-   {removePending?<View style={s.entry}><Text style={s.note}>Remove only the encrypted copy stored in this browser? Current session notes and external files will remain.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={removeLocal} style={s.button}><Text style={s.buttonText}>Confirm remove local codex</Text></Pressable></View>:null}
+   {removePending?<View style={s.entry}><Text style={s.note}>Remove only the encrypted copy stored on this device? Current session notes and external files will remain.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={removeLocal} style={s.button}><Text style={s.buttonText}>Confirm remove local codex</Text></Pressable></View>:null}
   </View>:null}
   {busy?<Text accessibilityLiveRegion="polite" style={s.note}>Processing locally…</Text>:null}
   {status?<Text accessibilityLiveRegion="polite" style={s.note}>{status}</Text>:null}
