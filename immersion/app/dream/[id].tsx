@@ -114,7 +114,7 @@ export default function DreamDetailScreen() {
         <Image source={require('../../assets/branding/veil.jpg')} accessible={false} resizeMode="cover" style={styles.heroArt}/>
         <LinearGradient colors={['#0A0C1AE8',`${signature.primary}30`,'#0C1021F5']} locations={[0,.45,1]} style={StyleSheet.absoluteFill}/>
         <View style={styles.heroRow}>
-          <View accessible={false} style={[styles.signatureFrame,{borderColor:signature.glow+'70'}]}><MoodSeal dreamId={dream.id} size={72}/></View>
+          <View accessible={false} style={[styles.signatureFrame,{borderColor:signature.glow+'70'}]}><MoodSeal dreamId={dream.id} size={96}/></View>
           <View style={styles.heroMeta}>
             <Text style={[styles.heroKicker,{color:signature.glow}]}>MEMORY RECORD</Text>
             <Text style={styles.date}>{formatDreamDate(dream.dreamDate)}</Text>
