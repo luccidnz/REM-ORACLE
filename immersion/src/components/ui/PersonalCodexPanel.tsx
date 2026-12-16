@@ -10,13 +10,14 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  const [mode,setMode]=useState<'save'|'store'|'open'|null>(null),[sealed,setSealed]=useState<string|null>(null);
  const [pass,setPass]=useState(''),[confirm,setConfirm]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [removePending,setRemovePending]=useState(false);
+ const [replaceLocal,setReplaceLocal]=useState(false);
  const [review,setReview]=useState(false),[limit,setLimit]=useState(6);
  const epoch=useRef(0),running=useRef(false),latest=useRef(notes);latest.current=notes;
  const changeRef=useRef(onChange);changeRef.current=onChange;
- const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setRemovePending(false);setLimit(6);},[]);
+ const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setRemovePending(false);setReplaceLocal(false);setLimit(6);},[]);
  useFocusEffect(useCallback(()=>{
   const a=AppState.addEventListener('change',s=>{if(s==='background'||s==='inactive'){if(!PersonalCodexService.isPicking())clear();else{setPass('');setConfirm('');setReview(false);}}});
-  const visibility=()=>{if(document.hidden)clear();};
+  const visibility=()=>{if(document.hidden){if(!PersonalCodexService.isPicking())clear();else{setPass('');setConfirm('');setReview(false);}}};
   if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
   return()=>{a.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);clear();};
  },[clear]));
@@ -54,15 +55,16 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
     await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
     if(epoch.current===ticket)setStatus(Platform.OS==='web'?'Encrypted download requested. Check your saved file; the app cannot verify an external copy.':'Encrypted share requested. Verify your external copy separately.');
    }else if(operation==='store'){
-    await PersonalCodexService.storeLocal(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
-    if(epoch.current===ticket)setStatus('Encrypted local codex saved and verified. Keep a separate encrypted download in case device storage is lost.');
+    const snapshot=encodePersonalCodex(latest.current);
+    const retained=await PersonalCodexService.storeLocal(snapshot,phrase,()=>epoch.current===ticket&&encodePersonalCodex(latest.current)===snapshot,replaceLocal);
+    if(epoch.current===ticket)setStatus('Encrypted local codex saved and verified. '+(retained?retained+' previous associations preserved. ':'')+'Keep a separate encrypted download in case device storage is lost.');
    }else if(sealed){
     const decoded=decodePersonalCodex(await PersonalCodexService.open(sealed,phrase));
     if(epoch.current!==ticket)return;
     const merged=mergePersonalCodex(latest.current,decoded);
     changeRef.current(merged.notes);setStatus(merged.added+' associations imported; '+merged.skipped+' existing associations retained.');
    }
-   if(epoch.current===ticket){setMode(null);setSealed(null);}
+   if(epoch.current===ticket){setMode(null);setSealed(null);setReplaceLocal(false);}
   }catch(e){if(epoch.current===ticket)setStatus(e instanceof Error?e.message:'Could not complete the encrypted codex operation.');}
   finally{if(epoch.current===ticket){running.current=false;setBusy(false);}}
  }
@@ -73,7 +75,8 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
    {mode===null?<View style={s.row}><Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setMode('save');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>Save encrypted codex</Text></Pressable><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void choose()} style={s.button}><Text style={s.buttonText}>Open encrypted codex</Text></Pressable></View>:<>
     <TextInput accessibilityLabel="Codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={pass} onChangeText={setPass} maxLength={1024} style={s.input}/>
     {mode!=='open'?<TextInput accessibilityLabel="Confirm codex passphrase" secureTextEntry autoComplete="off" autoCapitalize="none" autoCorrect={false} editable={!busy} value={confirm} onChangeText={setConfirm} maxLength={1024} style={s.input}/>:null}
-    <Text style={s.note}>{mode==='store'?'This replaces the previous local encrypted copy with current session notes. Keep an external copy. At least 16 characters; no passphrase recovery.':mode==='save'?'At least 16 characters. No passphrase recovery is available.':'Existing notes win if the codex contains the same motif.'}</Text>
+    <Text style={s.note}>{mode==='store'?(localExists?'Use the existing local codex passphrase. Current notes update matching symbols; other saved associations are preserved unless you explicitly replace the copy.':'At least 16 characters; no passphrase recovery. Keep an external encrypted copy.'):mode==='save'?'At least 16 characters. No passphrase recovery is available.':'Existing notes win if the codex contains the same motif.'}</Text>
+    {mode==='store'&&localExists?<><Pressable accessibilityRole="checkbox" accessibilityState={{checked:replaceLocal,disabled:busy}} disabled={busy} onPress={()=>setReplaceLocal(v=>!v)} style={s.button}><Text style={s.buttonText}>{replaceLocal?'☑':'☐'} Replace all saved notes with this session</Text></Pressable>{replaceLocal?<Text style={s.note}>Warning: saved associations absent from this session will be removed. Export a separate copy first.</Text>:null}</>:null}
     <View style={s.row}><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void submit()} style={s.button}><Text style={s.buttonText}>{mode==='save'?'Encrypt and download':mode==='store'?'Encrypt and save locally':'Unlock and merge'}</Text></Pressable><Pressable accessibilityRole="button" onPress={clear} style={s.button}><Text style={s.buttonText}>Cancel codex operation</Text></Pressable></View>
    </>}
   </>}
@@ -81,7 +84,7 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
    <Text style={s.title}>Remember across readings</Text>
    <Text style={s.note}>The optional local copy stays encrypted on this device until removed. It is not unlocked automatically. Clearing app or browser data can erase it; an encrypted file is the independent recovery copy.</Text>
    <View style={s.row}>
-    <Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setRemovePending(false);setMode('store');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>{localExists?'Replace local encrypted codex':'Save local encrypted codex'}</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setRemovePending(false);setReplaceLocal(false);setMode('store');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>{localExists?'Update local encrypted codex':'Save local encrypted codex'}</Text></Pressable>
     {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={openLocal} style={s.button}><Text style={s.buttonText}>Open local encrypted codex</Text></Pressable>:null}
     {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={()=>setRemovePending(v=>!v)} style={s.button}><Text style={s.buttonText}>Remove local copy…</Text></Pressable>:null}
    </View>
