@@ -28,3 +28,6 @@ GitHub Actions run 49705411813 passed package identity, ARM64-only libraries, em
 | Cold restart | Repeat after an extended idle period without clearing storage | Records still present; no assumptions about long-term durability |
 
 Report PASS / FAIL / NOT RUN for each item, with exact revision and steps. Record actual observed frame intervals and subjective audio/visual impressions separately. Never infer the cause of the earlier tester incident from a successful QA run. Do not release on an earlier revision's evidence.
+
+## Native export verification (Sprint 15 staging)
+The candidate verifies temporary JSON readback before opening the share sheet, removes its own failed temporary output, and explicitly reports that an independent external copy is not confirmed. Test this with fictional data on physical hardware, including cancellation, low storage and share failure. A successful share request does not imply a saved external file. Do not assume cache files are encrypted or durable. Native encrypted backup remains outstanding.

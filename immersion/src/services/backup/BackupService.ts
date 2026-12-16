@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import {verifiedBackupExport} from '@/core/map/verifiedBackupExport';
 import type { DreamRecord } from '@/core/models';
 import { createBackupJson, importBackupJson, mergeBackupJson } from '@/services/backup/BackupCore';
 
@@ -15,16 +16,13 @@ export const BackupService = {
     const directory = FileSystem.cacheDirectory;
     if (!directory) throw new Error('No writable cache directory is available.');
     const uri = `${directory}rem-oracle-backup-${Date.now()}.json`;
-    try{
-      await FileSystem.writeAsStringAsync(uri, payload, { encoding: FileSystem.EncodingType.UTF8 });
-      const readback=await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
-      if(readback!==payload)throw new Error('The temporary backup could not be verified. No export was requested.');
-      await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: 'Export private REM ORACLE backup' });
-    }catch(error){
+    await verifiedBackupExport(payload,{
+      write:raw=>FileSystem.writeAsStringAsync(uri,raw,{encoding:FileSystem.EncodingType.UTF8}),
+      read:()=>FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8}),
+      share:()=>Sharing.shareAsync(uri,{mimeType:'application/json',dialogTitle:'Export private REM ORACLE backup'}),
       // Remove only our own failed temporary output; never touch a selected file or the vault.
-      await FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>undefined);
-      throw error;
-    }
+      discardFailedOutput:()=>FileSystem.deleteAsync(uri,{idempotent:true}),
+    });
     return uri;
   },
 
