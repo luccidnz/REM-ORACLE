@@ -2,7 +2,7 @@ import {dreamNarrative} from './dreamNarrative.js';
 
 export type AgencyKind='choice'|'constraint'|'attempt'|'achievement';
 export type AgencyCue={kind:AgencyKind;wording:string;index:number};
-const cuePattern=/\bI\s+(decided to|chose to|refused to|could not|couldn['’]t|was unable to|tried to|managed to|succeeded in)\s+([^.!?;\n,]{2,100})/gi;
+const cuePattern=/\bI\s+(decided to|chose to|refused to|could not|couldn['’]t|was unable to|tried to|managed to|succeeded in)\s+([^.!?;\n,]{2,100}?)(?=\s+\b(?:but|and then|when|because|although|while|and I)\b|[.!?;\n,]|$)/gi;
 const classification:Record<string,AgencyKind>={'decided to':'choice','chose to':'choice','refused to':'choice','could not':'constraint',"couldn't":'constraint','was unable to':'constraint','tried to':'attempt','managed to':'achievement','succeeded in':'achievement'};
 export const agencyLabels:Record<AgencyKind,string>={choice:'Expressed choice',constraint:'Expressed difficulty',attempt:'Expressed attempt',achievement:'Expressed accomplishment'};
 
