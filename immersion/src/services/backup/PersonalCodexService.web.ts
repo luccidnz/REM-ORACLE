@@ -3,10 +3,11 @@ import {decodePersonalCodex} from '@/core/analysis/personalCodex';
 
 export const PersonalCodexService={
  available:encryptedBackupAvailable,
- async save(raw:string,passphrase:string){
+ async save(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
   decodePersonalCodex(raw);
   const sealed=await encryptBackup(raw,passphrase);
   if(await decryptBackup(sealed,passphrase)!==raw)throw Error('Encrypted codex verification failed.');
+  if(!maySave())throw Error('Codex export cancelled.');
   const uri=URL.createObjectURL(new Blob([sealed],{type:'application/json'}));
   const a=document.createElement('a');
   try{a.href=uri;a.download='rem-oracle-personal-codex-'+Date.now()+'.json';a.rel='noopener';document.body.appendChild(a);a.click();}
