@@ -37,9 +37,7 @@ import { MAP_THEMES } from '@/components/map/theme';
 import { OracleAlert } from '@/services/ui/OracleAlert';
 
 const AUDIO_SOURCES:Record<Soundscape,number>={
- 'tidal-veil':require('../../assets/audio/tidal-veil.wav'),
- 'mist-forest':require('../../assets/audio/mist-forest.wav'),
- 'astral-current':require('../../assets/audio/astral-current.wav'),
+ 'beyond-the-waking-veil':require('../../assets/beyond_the_waking_veil.ogg'),
 };
 const MODES: Array<{ key: MapViewMode; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
   { key: 'universe', label: 'Universe', icon: 'planet-outline' },

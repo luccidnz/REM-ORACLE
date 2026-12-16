@@ -20,5 +20,7 @@ SOURCE="$STAGE/REM-ORACLE"
 node "$ROOT/patches/web-mobile-polish.mjs" "$SOURCE"
 node "$ROOT/patches/web-icon-hardening.mjs" "$SOURCE"
 cp -R "$ROOT/immersion/." "$SOURCE/"
-node "$ROOT/scripts/generate-ambience.mjs" "$SOURCE/assets/audio"
+rm -f "$SOURCE/assets/audio/tidal-veil.wav" "$SOURCE/assets/audio/mist-forest.wav" "$SOURCE/assets/audio/astral-current.wav"
+# The approved signature asset is copied with immersion; never regenerate it.
+test -s "$SOURCE/assets/beyond_the_waking_veil.ogg"
 mv "$SOURCE" "$DEST"
