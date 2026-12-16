@@ -52,3 +52,11 @@ test('observed intensifiers do not assign another person’s feelings to the dre
  assert.deepEqual(dreamNarrative('I awoke and felt calm.').waking,['calm']);
  assert.deepEqual(dreamNarrative('I wondered if I felt sad.').distinct,[]);
 });
+
+test('reported personal associations supply grounded evidence without inventing one',()=>{
+ const t='The place reminded me of my childhood garden.';
+ const r=contextualReflections(t);
+ assert.equal(r.anchors.find(a=>a.id==='personal-association').wording[0],t.slice(0,-1));
+ assert.ok(r.symbolic.some(s=>s.includes('Your own connection')));
+ assert.ok(!contextualReflections('The place had a garden.').anchors.some(a=>a.id==='personal-association'));
+});

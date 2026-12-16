@@ -43,7 +43,7 @@ test('neutral language does not fabricate emotional evidence', () => {
   assert.equal(result.emotionalIntensity, 0);
   assert.equal(result.valence, 0);
   assert.equal(result.arousal, 0);
-  assert.equal(result.engineVersion, 'local-oracle-1.2.6');
+  assert.equal(result.engineVersion, 'local-oracle-1.2.7');
 });
 
 test('oracle recognises a broader real-world dream symbol vocabulary', () => {

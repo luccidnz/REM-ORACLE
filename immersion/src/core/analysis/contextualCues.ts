@@ -2,7 +2,7 @@
 const normalize=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ');
 export function recurringWording(content:string):string|null{
  const text=normalize(content);
- const pattern=/\b(?:recurring dream|repeated dream|over and over|kept dreaming|same dream|dream repeated|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/g;
+ const pattern=/\b(?:recurring dream|repeated dream|dream(?:t|ed) (?:this|that|it) over and over|kept dreaming|same dream|dream repeated|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/g;
  for(const m of text.matchAll(pattern)){
   const before=text.slice(Math.max(0,(m.index??0)-45),m.index);
   if(!/\b(?:not|never|wasn't|was not)\s+(?:a |the )?$/.test(before))return m[0];
@@ -106,9 +106,16 @@ export function contextualReflections(content:string){
   spiritual.push('A familiar setting in an unfamiliar form can offer a contemplative image of continuity through change. Its personal associations matter more than assigning the place a universal spiritual significance.');
   questions.push('Which details made the place recognisable, and which differences mattered most?');
  }
+ const association=evidence(/\b(?:it|this|that|the (?:place|house|room|scene|sound|smell|image|person|voice)) reminded me of [^.!?;\n]{3,110}/i,true);
+ if(association){
+  anchor('personal-association','An association you described',[association.wording]);
+  symbolic.push('You explicitly connect an image or experience to another memory or association. Your own connection offers a starting point for understanding this scene that is more specific than a general dictionary definition.');
+  spiritual.push('Your remembered association can be approached as an image of continuity between experiences, through your own spiritual or cultural framework. Its meaning remains yours to explore.');
+  questions.push('What qualities or memories connect the image with the association you described?');
+ }
  if(recurringWording(content)){
   // The recurrence interpretation comes from explicit wording, not an inferred pattern.
-  const recurrence=evidence(/\b(?:recurring dream|repeated dream|same dream|dream repeated|kept dreaming|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/i,true);
+  const recurrence=evidence(/\b(?:recurring dream|repeated dream|dream(?:t|ed) (?:this|that|it) over and over|same dream|dream repeated|kept dreaming|(?:second|third|fourth|[2-9](?:nd|rd|th)) time (?:that )?(?:i(?:'ve| have| had)?|i'd) (?:dreamt|dreamed|dreaming)|dream(?:t|ed) (?:this|that|it) again)\b/i,true);
   if(recurrence)anchor('recurrence','Reported repetition',[recurrence.wording]);
   questions.push('What stayed the same across these dreams, and what changed?');
  }

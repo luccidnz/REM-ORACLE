@@ -14,7 +14,7 @@ import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
 import { readNarrative } from './reading.js';
 
-export const ENGINE_VERSION = 'local-oracle-1.2.6';
+export const ENGINE_VERSION = 'local-oracle-1.2.7';
 
 const STOP_WORDS = new Set([
   'the', 'and', 'that', 'with', 'from', 'this', 'then', 'was', 'were', 'have', 'had', 'into', 'like', 'just',

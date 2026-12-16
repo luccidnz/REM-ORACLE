@@ -5,6 +5,7 @@ export type NarrativeBeat={kind:'opening'|'turning-point'|'ending';excerpt:strin
 export type FeelingCue={feeling:string;phase:'waking'|'dream'|'unspecified';index:number};
 const feelings='calm|peaceful|afraid|scared|terrified|anxious|worried|sad|grief|relieved|relief|happy|joyful|angry|confused|curious|wonder|awe|lonely|safe|hopeful|stressed|uneasy|overwhelmed|numb|homesick|heartbroken|frustrated|excited|love|loving|embarrassed|fear|joy|sadness|anger|confusion';
 const clip=(s:string)=>s.length<=220?s:s.slice(0,217).trimEnd()+'…';
+const tail=(s:string)=>s.length<=220?s:'…'+s.slice(-217).trimStart();
 export function narrativeBeats(content:string):NarrativeBeat[]{
  const sentences=content.trim().match(/[^.!?\n]+(?:[.!?]+|(?=\n|$))/g)?.map(s=>s.trim()).filter(s=>/[\p{L}\p{N}]/u.test(s))??[];
  if(!sentences.length)return [];
@@ -12,7 +13,9 @@ export function narrativeBeats(content:string):NarrativeBeat[]{
  const pivot=sentences.findIndex((s,i)=>i>0&&/\b(?:suddenly|unexpectedly|at that moment|everything changed|turned into|transformed into|but then)\b/i.test(s)&&!/\b(?:not|never)\s+(?:suddenly|unexpectedly|turned into|transformed into)\b/i.test(s));
  const ending=sentences.length-1;
  if(pivot>0)result.push({kind:'turning-point',excerpt:clip(sentences[pivot]!)});
- if(ending>0&&ending!==pivot)result.push({kind:'ending',excerpt:clip(sentences[ending]!)});
+ // If the final sentence is also a turning point, label its ending rather
+ // than omitting it. Preserve the actual final words of a long sentence.
+ if(ending>0){if(ending===pivot)result.pop();result.push({kind:'ending',excerpt:tail(sentences[ending]!)});}
  return result;
 }
 export function explicitFeelingCues(content:string):FeelingCue[]{

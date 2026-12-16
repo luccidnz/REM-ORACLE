@@ -33,3 +33,15 @@ test('whole-dream readings include direct feelings only with recognised imagery'
  assert.ok(r.spiritualTogether.some(p=>p.includes('on waking (relieved)')));
  assert.deepEqual(interpretDreamMeanings('I felt sad and confused.').together,[]);
 });
+
+test('closing excerpt preserves the real end and is not replaced by a final turning point',()=>{
+ const ending='Suddenly '+('a long fictional passage '.repeat(24))+'the last door closed.';
+ const beats=narrativeBeats('I entered. '+ending);
+ assert.equal(beats.at(-1).kind,'ending');assert.ok(beats.at(-1).excerpt.endsWith('the last door closed.'));assert.ok(beats.at(-1).excerpt.length<=220);
+});
+test('repeated actions inside one scene are not classified as recurring dreams',()=>{
+ const t='The door opened over and over.';
+ assert.equal(dreamNarrative(t).recurring,false);
+ assert.ok(!interpretDreamMeanings(t).matches.some(m=>m.entry.id==='recurrence'));
+ assert.ok(dreamNarrative('I dreamt this over and over.').recurring);
+});
