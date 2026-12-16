@@ -1,5 +1,5 @@
 import { useCallback,useMemo,useRef,useState } from 'react';
-import { Image,Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
+import { AppState,Image,Platform,Pressable, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router,useFocusEffect,useLocalSearchParams } from 'expo-router';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
@@ -7,7 +7,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Screen } from '@/components/ui/Screen';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { compareDreams,describeDreamSpan } from '@/core/map/livingUniverse';
-import { orbAppearance } from '@/core/map/orbAppearance';
+import { orbAppearance,orbFamilyLabels } from '@/core/map/orbAppearance';
 import { DreamMeaningsReading } from '@/components/ui/DreamMeaningsReading';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { TagPill } from '@/components/ui/TagPill';
@@ -50,7 +50,13 @@ export default function DreamDetailScreen() {
 
   const player = useAudioPlayer(dream?.audioUri ?? null);
   const playerStatus = useAudioPlayerStatus(player);
-  useFocusEffect(useCallback(()=>()=>{try{player.pause();}catch{/* disposed audio */}},[player]));
+  useFocusEffect(useCallback(()=>{
+    const pause=()=>{try{player.pause();}catch{/* disposed audio */}};
+    const sync=()=>{if(AppState.currentState==='background'||AppState.currentState==='inactive'||(Platform.OS==='web'&&typeof document!=='undefined'&&document.hidden))pause();};
+    const subscription=AppState.addEventListener('change',sync);
+    if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',sync);
+    return()=>{subscription.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',sync);pause();};
+  },[player]));
 
   if (!dream) {
     return <Screen><View style={styles.missing}><Text style={styles.missingTitle}>{vaultError?'Vault unavailable':vaultLoading?'Checking dream vault…':'Dream not found'}</Text>{vaultError?<Text style={styles.date}>The journal read could not be verified. Keep the existing storage intact and retry from the journal.</Text>:null}<Pressable onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')}><Text style={styles.backLink}>Return to the journal</Text></Pressable></View></Screen>;
@@ -59,7 +65,7 @@ export default function DreamDetailScreen() {
   const reading= presentation?.analysis??dream.analysis;
   const palette = MOOD_PALETTE[dream.analysis.dominantMood];
   const signature = orbAppearance(dream.id);
-  const signatureName={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'}[signature.family];
+  const signatureName=orbFamilyLabels[signature.family];
 
   const updateFlagsSafely = async (flags: { isPinned?: boolean; isFavourite?: boolean }) => {
     if(busyRef.current)return;
@@ -96,8 +102,8 @@ export default function DreamDetailScreen() {
         <Pressable style={styles.circleButton} onPress={() => router.canGoBack()?router.back():router.replace('/(tabs)/journal')} accessibilityRole="button" accessibilityLabel="Go back"><WebSafeIcon name="chevron-back" size={26} color={colours.text} /></Pressable>
         <View style={[styles.headerActions,narrowHeader&&{flexWrap:'wrap',flexShrink:1}]}>
           <Pressable style={styles.smallCircleButton} onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} accessibilityRole="button" accessibilityLabel="Locate dream on map"><WebSafeIcon name="locate-outline" size={20} color={colours.cyan} /></Pressable>
-          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
-          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
+          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" accessibilityState={{selected:dream.isPinned,disabled:busy}} onPress={() => { void updateFlagsSafely({ isPinned: !dream.isPinned }); }} accessibilityLabel={dream.isPinned ? 'Unpin dream' : 'Pin dream'}><WebSafeIcon name={dream.isPinned ? 'pin' : 'pin-outline'} size={20} color={dream.isPinned ? colours.cyan : colours.textMuted} /></Pressable>
+          <Pressable style={styles.smallCircleButton} disabled={busy} accessibilityRole="button" accessibilityState={{selected:dream.isFavourite,disabled:busy}} onPress={() => { void updateFlagsSafely({ isFavourite: !dream.isFavourite }); }} accessibilityLabel={dream.isFavourite ? 'Remove favourite' : 'Favourite dream'}><WebSafeIcon name={dream.isFavourite ? 'star' : 'star-outline'} size={20} color={dream.isFavourite ? colours.amber : colours.textMuted} /></Pressable>
           <Pressable style={[styles.smallCircleButton, styles.delete]} onPress={confirmDelete} disabled={busy} accessibilityRole="button" accessibilityLabel="Delete dream"><WebSafeIcon name="trash-outline" size={20} color={colours.danger} /></Pressable>
         </View>
       </View>
@@ -135,10 +141,10 @@ export default function DreamDetailScreen() {
       {presentation?.recomputed?<Text style={[styles.date,{marginBottom:10}]}>Refreshed on this screen using the latest local reading logic. Your saved entry and map identity remain unchanged.</Text>:null}
       <GlassCard><Text style={styles.readingKicker}>01 · WHAT WAS RECORDED</Text><Text selectable style={styles.cardText}>{reading.summary}</Text></GlassCard>
 
-      <SectionLabel style={styles.section}>Symbolic Reflection</SectionLabel>
+      <SectionLabel style={styles.section}>Narrative Reflection</SectionLabel>
       <GlassCard strong style={{ borderColor: `${palette.primary}55` }}>
         <LinearGradient colors={[`${palette.primary}15`, 'transparent']} style={StyleSheet.absoluteFill} />
-        <Text style={[styles.readingKicker,{color:palette.glow}]}>02 · POSSIBLE MEANING</Text><Text selectable style={styles.reflection}>{reading.interpretation}</Text><Text style={styles.readingNote}>A symbolic lens, not a verdict. Keep what resonates with your own experience.</Text>
+        <Text style={[styles.readingKicker,{color:palette.glow}]}>02 · ANOTHER VIEW OF THE ACCOUNT</Text><Text selectable style={styles.reflection}>{reading.interpretation}</Text><Text style={styles.readingNote}>A symbolic lens, not a verdict. Keep what resonates with your own experience.</Text>
       </GlassCard>
 
       {dream.analysis.emotions.length > 0 && <>

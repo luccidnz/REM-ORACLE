@@ -55,9 +55,9 @@ export function contextualReflections(content:string){
  const lossNegated=/\b(?:in real life|in waking life|in reality)\b[^.!?]{0,70}\b(?:not|never|hadn't|didn't|hasn't|wasn't)\b[^.!?]{0,35}\b(?:passed away|died|deceased|dead)\b/.test(text);
  if(lossDream&&lossWaking&&!lossNegated){
   anchor('loss','Dream and waking-life contrast',[lossDream.wording,lossWaking.wording]);
-  symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. The contrast between their dream presence and waking absence may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
+  symbolic.push('Your account contrasts a person’s presence in the dream with a death you report in waking life. If these refer to the same person, the contrast between dream presence and waking absence may matter more than isolated objects. You might explore how their behaviour, the familiar setting and your relationship fit together, without assuming how you felt.');
   spiritual.push('If your own spiritual outlook makes room for an ongoing bond with someone who has died, their presence may be a meaningful space for remembrance or contemplation. The dream itself cannot establish contact or a message; what you experienced and what it means to you can remain distinct.');
-  questions.push('What was it like to encounter this person in the dream, knowing what you know on waking?');
+  questions.push('If these refer to the same person, what was it like to encounter them in the dream, knowing what you know on waking?');
  }
  const search=evidence(/\b(?:ran away|run away|running away|escaped)\b/i,true);
  const conceal=evidence(/\b(?:we|i)\s+(?:hid|were hiding|tried to hide)\s+(?:her|him|them|the child|the dog|someone)\b/i,true);
@@ -68,7 +68,7 @@ export function contextualReflections(content:string){
   spiritual.push('The search and concealment can offer a contemplative lens on care, sanctuary and boundaries: when does shelter support another person, and when does it restrict their freedom? The answer belongs to your experience, not a fixed spiritual rule.');
   questions.push('What were you hoping would happen when you hid someone, and how did the search change the scene?');
  }
- const observed=evidence(/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/i,true);
+ const observed=evidence(/\b(?:he|she|they|my (?:brother|sister|mother|father|mum|dad|friend|partner))\s+(?:looked|appeared|seemed)\s+(?:(?:very|really|quite|rather|extremely)\s+)?(stressed|worried|sad|afraid|withdrawn|relieved|angry|calm)\b/i,true);
  if(observed){
   anchor('observed','Another person’s apparent feeling',[observed.wording]);
   const feeling=observed.match[1]!.toLowerCase();
@@ -90,6 +90,21 @@ export function contextualReflections(content:string){
   symbolic.push('You describe an expectation and a contrasting outcome. The difference between what you anticipated and what happened may be a useful part of the reading, especially if it changed your next action.');
   spiritual.push('The contrast between expectation and experience can be contemplated through openness and discernment, without assuming that the unexpected outcome was a lesson imposed from outside the dream.');
   questions.push('How did your response change when the scene did not match what you expected?');
+ }
+ // Directly described contrasts and attempted actions, not inferred motives.
+ const blockedSpeech=evidence(/\bi (?:tried|wanted) to (?:speak|talk|shout|call out|say something)\s*,?\s*but\s+(?:i (?:couldn't|could not)(?: speak| talk| shout| say anything)?|no (?:sound|words) came out|my voice (?:wouldn't|would not) come out)\b/i,true);
+ if(blockedSpeech){
+  anchor('blocked-expression','Attempted expression and its limit',[blockedSpeech.wording]);
+  symbolic.push('You describe wanting or trying to express something, followed by an inability to do so. The contrast between intention and what became possible may be more revealing than a dictionary meaning for the voice.');
+  spiritual.push('The gap between intention and expression can be contemplated through inner attention, silence and personal agency. You do not need to interpret that silence as a message or an imposed restriction.');
+  questions.push('What did you want to express, and what happened when you tried?');
+ }
+ const changedPlace=evidence(/\bi (?:recognised|recognized|knew) (?:the|this|that|my|our) (?:house|room|street|school|home|place)\s*,?\s*but\s+[^.!?;\n]{0,65}\b(?:looked different|had changed|was different|was unfamiliar|didn't look the same|did not look the same)\b/i,true);
+ if(changedPlace){
+  anchor('changed-place','Recognition and altered surroundings',[changedPlace.wording]);
+  symbolic.push('You describe recognising a place while also noticing that it was different. Familiarity and unfamiliarity coexist here; what changed and what remained recognisable may be more important than the general symbolism of the setting.');
+  spiritual.push('A familiar setting in an unfamiliar form can offer a contemplative image of continuity through change. Its personal associations matter more than assigning the place a universal spiritual significance.');
+  questions.push('Which details made the place recognisable, and which differences mattered most?');
  }
  if(recurringWording(content)){
   // The recurrence interpretation comes from explicit wording, not an inferred pattern.

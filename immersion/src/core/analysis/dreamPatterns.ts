@@ -34,10 +34,18 @@ export function recordedMotifEchoes(current:MotifRecord,records:readonly MotifRe
  const candidates=unique.slice(0,60);
  const own=matchDreamMeanings(current.content).filter(m=>!excluded.has(m.entry.id));
  const ownIds=new Set(own.map(m=>m.entry.id));
- const indexed=candidates.flatMap(r=>{const ids=new Set(matchDreamMeanings(r.content,ownIds).map(m=>m.entry.id));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8)}];});
+ const indexed=candidates.flatMap(r=>{const matches=matchDreamMeanings(r.content,ownIds);const ids=new Set(matches.map(m=>m.entry.id));if(!ids.size)return [];const narrative=dreamNarrative(r.content);return [{record:r,ids,matches,feelings:narrative.distinct.slice(0,8),waking:narrative.waking.slice(0,8)}];});
  const motifs=own.map(m=>({id:m.entry.id,title:m.entry.title,records:indexed.filter(r=>r.ids.has(m.entry.id)).map(r=>({id:r.record.id,title:r.record.title,dreamDate:r.record.dreamDate,feelings:r.feelings,waking:r.waking}))})).filter(m=>m.records.length>0).sort((a,b)=>b.records.length-a.records.length||a.title.localeCompare(b.title));
  const narrative=dreamNarrative(current.content);
  // Compare multi-motif overlaps separately from single common dictionary words.
- const combinations=indexed.map(row=>({id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared:own.filter(m=>row.ids.has(m.entry.id)).map(m=>({id:m.entry.id,title:m.entry.title})),feelings:row.feelings,waking:row.waking})).filter(row=>row.shared.length>=2).sort((a,b)=>b.shared.length-a.shared.length||b.dreamDate.localeCompare(a.dreamDate)||a.id.localeCompare(b.id)).slice(0,6);
+ const combinations=indexed.map(row=>{
+  const shared=own.filter(m=>row.ids.has(m.entry.id)).map(m=>({id:m.entry.id,title:m.entry.title}));
+  const firstOrder=own.filter(m=>row.ids.has(m.entry.id)).slice().sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
+  const otherOrder=row.matches.slice().sort((a,b)=>a.index-b.index||a.entry.id.localeCompare(b.entry.id));
+  // Overlapping aliases can occur at the same index. Do not infer an order for ties.
+  const comparable=shared.length>=2&&new Set(firstOrder.map(m=>m.index)).size===shared.length&&new Set(otherOrder.map(m=>m.index)).size===shared.length;
+  const order=comparable?(firstOrder.every((m,i)=>m.entry.id===otherOrder[i]?.entry.id)?'same' as const:'different' as const):'unclear' as const;
+  return {id:row.record.id,title:row.record.title,dreamDate:row.record.dreamDate,shared,order,feelings:row.feelings,waking:row.waking};
+ }).filter(row=>row.shared.length>=2).sort((a,b)=>b.shared.length-a.shared.length||b.dreamDate.localeCompare(a.dreamDate)||a.id.localeCompare(b.id)).slice(0,6);
  return {combinations,checked:candidates.length,available:unique.length,motifs,currentFeelings:narrative.distinct.slice(0,8),currentWaking:narrative.waking.slice(0,8)};
 }

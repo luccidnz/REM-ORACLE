@@ -63,3 +63,13 @@ test('echoes preserve different reported feelings rather than assigning a common
  assert.deepEqual(echo.waking,['relieved']);
  assert.equal(echo.dreamDate,other.dreamDate);
 });
+
+test('motif comparisons distinguish first mention order without treating it as chronology',()=>{
+ const current=record('current','A tree stood near a phone.');
+ const same=record('same','A tree. A phone.');
+ const different=record('different','A phone. A tree.');
+ const r=recordedMotifEchoes(current,[same,different]);
+ assert.equal(r.combinations.find(x=>x.id==='same').order,'same');
+ assert.equal(r.combinations.find(x=>x.id==='different').order,'different');
+ assert.ok(!JSON.stringify(r).includes('A tree stood near'));
+});

@@ -17,3 +17,10 @@ test('reported first-person feelings and observed affect remain distinct',()=>{
  const c=contextualReflections(d.content);assert.match(c.symbolic[0],/someone else appearing worried/);assert.match(c.symbolic[0],/not necessarily your own emotion/);
  assert.equal(contextualReflections('I felt worried.').symbolic.length,0);
 });
+
+test('previous candidate version refreshes for display only',()=>{
+ const saved={...d,analysis:{...analyseDream(d),engineVersion:'local-oracle-1.2.5'}};
+ const before=structuredClone(saved);
+ assert.equal(readingPresentation(saved).recomputed,true);
+ assert.deepEqual(saved,before);
+});

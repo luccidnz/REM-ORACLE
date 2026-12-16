@@ -35,3 +35,20 @@ test('the explicit recurrence cue retains the original source wording',()=>{
  const input='This is the second time that I’ve dreamt about a lake.';
  assert.ok(contextualReflections(input).anchors.find(a=>a.id==='recurrence').wording[0].includes('I’ve'));
 });
+
+test('blocked speech and altered familiar places receive evidence-linked reflections',()=>{
+ const input='I tried to speak, but no sound came out. I recognised the house, but it looked different.';
+ const r=contextualReflections(input);
+ assert.ok(r.anchors.some(a=>a.id==='blocked-expression'));
+ assert.ok(r.anchors.some(a=>a.id==='changed-place'));
+ for(const a of r.anchors)for(const wording of a.wording)assert.ok(input.includes(wording));
+ assert.ok(!contextualReflections('She tried to speak, but no sound came out.').anchors.some(a=>a.id==='blocked-expression'));
+ assert.ok(!contextualReflections('I recognised the house.').anchors.some(a=>a.id==='changed-place'));
+});
+test('observed intensifiers do not assign another person’s feelings to the dreamer',()=>{
+ const r=contextualReflections('My sister looked really worried.');
+ assert.ok(r.anchors.some(a=>a.id==='observed'));
+ assert.deepEqual(dreamNarrative('My sister looked really worried.').distinct,[]);
+ assert.deepEqual(dreamNarrative('I awoke and felt calm.').waking,['calm']);
+ assert.deepEqual(dreamNarrative('I wondered if I felt sad.').distinct,[]);
+});

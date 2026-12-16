@@ -17,13 +17,13 @@ export function narrativeBeats(content:string):NarrativeBeat[]{
 }
 export function explicitFeelingCues(content:string):FeelingCue[]{
  const text=content.toLowerCase().replace(/’/g,"'");
- const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i woke up and felt|i woke and felt|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
+ const re=new RegExp("\\b(i woke feeling|i woke up feeling|i woke with|i awoke feeling|i awoke and felt|i woke up and felt|i woke and felt|i felt|i was feeling|i became|i was)\\s+(?:(?:very|quite|really|so|extremely)\\s+)?("+feelings+")\\b","gi");
  const cues:FeelingCue[]=[];
  for(const m of text.matchAll(re)){
   const index=m.index??0;
   const preceding=text.slice(Math.max(0,index-64),index).split(/[.!?;\n]/).pop()??'';
   const phase:FeelingCue['phase']=/^i (?:woke|awoke)/.test(m[1]!)||/\b(?:on waking|after waking|when i woke)\s*,?\s*$/.test(preceding)?'waking':/\b(?:in (?:my|the) dream|while dreaming)\s*,?\s*$/.test(preceding)?'dream':'unspecified';
-  if(/\b(?:if|whether|wish)\s+$/.test(text.slice(Math.max(0,index-18),index)))continue;
+  if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if)\s+$/.test(preceding))continue;
   if(/^\s+(?:for|about)\b/.test(text.slice(index+m[0].length))&&m[2]==='safe')continue;
   cues.push({feeling:m[2]!,phase,index});
   let rest=text.slice(index+m[0].length);

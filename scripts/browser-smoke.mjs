@@ -198,6 +198,7 @@ try{
  await motifEchoes.getByText('Water · 1 other dream',{exact:true}).waitFor();
  await motifEchoes.getByText('SHARED IMAGE COMBINATIONS',{exact:true}).waitFor();
  await motifEchoes.getByRole('button',{name:'Compare shared images in Browser smoke ocean'}).waitFor();
+ await motifEchoes.getByRole('button',{name:'Compare shared images in Browser smoke ocean'}).getByText(/first-mention order/i).waitFor();
  await motifEchoes.getByText(/Feelings in this account: calm · peaceful/).waitFor();
  await motifEchoes.getByRole('button',{name:'Read motif echo Browser smoke ocean',exact:true}).first().getByText('Reported feelings: peaceful',{exact:true}).waitFor();
  await capture('oracle-motif-echoes');
@@ -459,6 +460,10 @@ try{
  await label('Clear search').click();await waitText('Browser smoke river');
  await text('Search quick filters').click();
  await text('Water imagery').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
+ await label('Filter astral form Fractured rift').click();
+ assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift');
+ await label('Any astral form').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
  await label('Search the dream journal').fill('title:"unfinished');
  await waitText('Finish the quoted phrase before applying quick filters.');
