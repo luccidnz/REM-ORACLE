@@ -11,6 +11,7 @@ async function sealVerified(raw:string,passphrase:string){
 }
 export const PersonalCodexService={
  localAvailable,
+ isPicking:()=>false,
  hasLocal:()=>localAvailable()&&localStorage.getItem(LOCAL_CODEX_KEY)!==null,
  async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
   if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
