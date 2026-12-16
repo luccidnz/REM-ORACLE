@@ -15,6 +15,7 @@ import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
 import { observatoryIndex } from '@/core/insights/renaissanceIndex';
 import { FeelingObservatory } from '@/components/ui/FeelingObservatory';
+import { NarrativePathways } from '@/components/ui/NarrativePathways';
 import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue,relationshipLabel,emotionalWindow,emotionalChartDates,motifRecurrence } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
@@ -119,6 +120,7 @@ export default function InsightsScreen() {
       </GlassCard>
 
 
+      <NarrativePathways dreams={scopedDreams}/>
       <ArchaeologyPanel dreams={visibleDreams} section="discoveries"/>
       </>:null}
       {section==='symbols'?<>
