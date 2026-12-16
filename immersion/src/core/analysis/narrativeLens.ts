@@ -15,12 +15,12 @@ export function agencyCues(content:string):AgencyCue[]{
  for(const m of content.matchAll(re)){
   const index=m.index??0, before=content.slice(Math.max(0,index-150),index);
   const clause=before.split(/[.!?;\n]/).at(-1)??'';
-  if(/[“"‘]/.test(clause)||/\b(?:said|told|whispered|shouted|asked|if|whether|as if|pretended|imagined|wished)\b/i.test(clause))continue;
+  if(/[“"‘]/.test(clause)||/(?:^|\s)'\s*$/.test(clause)||/\b(?:said|told|whispered|shouted|asked|if|whether|as if|pretended|imagined|wished)\b/i.test(clause))continue;
   const kind=classification[m[1]!.toLowerCase().replace(/’/g,"'")];
   if(!kind)continue;
   const action=m[2]!.split(/\s+(?:but|and then|when|because|although|while)\b/i)[0]!.trim();
   if(action.length<2)continue;
-  cues.push({kind,wording:content.slice(index,index+m[0].indexOf(m[2]!)+action.length).trim(),index});
+  cues.push({kind,wording:content.slice(index,index+m[0].length-m[2]!.length+action.length).trim(),index});
   if(cues.length>=12)break;
  }
  return cues;
