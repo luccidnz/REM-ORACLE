@@ -41,7 +41,7 @@ export function contextualReflections(content:string){
   for(const m of original.matchAll(re)){
    const index=m.index??0;
    const before=original.slice(Math.max(0,index-45),index).split(/[.!?;,\n]|\b(?:but|however)\b/i).pop()??'';
-   if(positiveOnly&&/\b(?:not|never|no|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/i.test(before))continue;
+   if(positiveOnly&&/\b(?:not|never|no|nobody|no one|didn't|wasn't|weren't|hadn't)\b(?:\s+\w+){0,3}\s*$/i.test(before))continue;
    if(m[0].length<=180)return {wording:content.slice(index,index+m[0].length),match:m};
   }
   return null;
