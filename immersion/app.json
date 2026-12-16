@@ -35,7 +35,7 @@
         "expo-audio",
         {
           "microphonePermission": "Allow REM ORACLE to record a private voice note for your dream.",
-          "enableBackgroundPlayback": false,
+          "enableBackgroundPlayback": true,
           "enableBackgroundRecording": false
         }
       ],

@@ -115,6 +115,8 @@ export default function DreamDetailScreen() {
         <Pressable accessibilityRole="button" onPress={() => { setSelectedDream(dream.id); router.replace({pathname:'/(tabs)/map',params:{focus:dream.id}}); }} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8,marginTop:8}}><WebSafeIcon name="locate-outline" size={19} color={signature.glow}/><Text style={{...typography.caption,color:signature.glow,flex:1}}>Astral signature · {signatureName} · locate on map</Text><WebSafeIcon name="arrow-forward" size={17} color={signature.glow}/></Pressable>
       </LinearGradient>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Return to Sleep" onPress={()=>{try{player.pause();}catch{/* already stopped */}router.push('/return-to-sleep');}} style={{marginTop:16,padding:14,borderRadius:16,minHeight:54,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#171326',flexDirection:'row',alignItems:'center',gap:10}}><WebSafeIcon name="moon-outline" size={24} color={colours.lunar}/><View style={{flex:1}}><Text style={{...typography.bodyStrong,color:colours.text}}>Return to Sleep</Text><Text style={{...typography.caption,color:colours.textMuted}}>Beyond the Waking Veil · rest after recording</Text></View><WebSafeIcon name="chevron-forward" size={18} color={colours.textMuted}/></Pressable>
+
       <SectionLabel style={styles.section}>In your words</SectionLabel>
       <GlassCard>
         <Text selectable numberOfLines={dream.content.length > 500 && expandedDream !== dream.id ? 6 : undefined} style={styles.raw}>{dream.content}</Text>

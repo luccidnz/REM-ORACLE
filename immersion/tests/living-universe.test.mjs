@@ -45,7 +45,7 @@ test('discoveries have real evidence and no invented milestones',()=>{
 test('preferences tolerate invalid or old storage without losing safe defaults',()=>{
  assert.deepEqual(parseUniversePreferences('{'),DEFAULT_UNIVERSE);
  assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'bad',volume:100,waves:false,drift:'bad'})),{...DEFAULT_UNIVERSE,waves:false});
- assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false,soundscape:'tidal-veil'});
+ assert.deepEqual(parseUniversePreferences(JSON.stringify({material:'crystal',volume:.28,waves:false,drift:false})),{material:'crystal',volume:.28,waves:false,drift:false,soundscape:'beyond-the-waking-veil'});
 });
 
 test('large vaults remain bounded, deterministic and retain every dream',()=>{
@@ -78,7 +78,7 @@ test('motif timelines respect the supplied window, deduplicate and order entries
  assert.equal(describeDreamSpan(null),'Dates unavailable');
 });
 
-test('old studio preferences migrate to the default soundscape; invalid choices and gain are bounded',async()=>{const {ambienceGain}=await import('../.core-build/src/core/map/universePreferences.js');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'bad'})).soundscape,'tidal-veil');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'mist-forest'})).soundscape,'mist-forest');assert.equal(ambienceGain(100),.22);assert.equal(ambienceGain(NaN),0);assert.ok(ambienceGain(.06)<ambienceGain(.28));});
+test('old studio preferences migrate to the default soundscape; invalid choices and gain are bounded',async()=>{const {ambienceGain}=await import('../.core-build/src/core/map/universePreferences.js');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'bad'})).soundscape,'beyond-the-waking-veil');assert.equal(parseUniversePreferences(JSON.stringify({soundscape:'mist-forest'})).soundscape,'beyond-the-waking-veil');assert.equal(ambienceGain(100),.22);assert.equal(ambienceGain(NaN),0);assert.ok(ambienceGain(.06)<ambienceGain(.28));});
 
 test('overlapping formation membership stays within the permitted scene and keeps unique primary placement',async()=>{const {formationMembers}=await import('../.core-build/src/core/map/livingUniverse.js');const d=[make('a','2025-01-01',['water','house']),make('b','2025-01-01',['water','house']),make('c','2025-01-01',['water']),make('d','2025-01-01',['house']),make('e','2025-01-01',['house']),make('f','2025-01-01',['water']),make('g','2025-01-01',['water'])];const result=livingConstellations(d);const water=result.groups.find(g=>g.key==='symbol:water');assert.ok(water);assert.equal(water.ids.length,5);assert.equal(water.allIds.length,5);const house=result.groups.find(g=>g.key==='symbol:house');assert.ok(house);assert.equal(house.ids.length,2);assert.equal(house.allIds.length,4);assert.equal(formationMembers(result.dreams,house,false).length,2);assert.equal(formationMembers(result.dreams,house,true).length,4);assert.equal(formationMembers(result.dreams.filter(d=>d.id!=='a'),house,true).length,3);assert.equal(new Set(result.groups.flatMap(g=>g.ids)).size,7);});
 
