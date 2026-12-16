@@ -55,8 +55,9 @@ export type OrbAppearance = ReturnType<typeof orbAppearance>;
  // Keep amplitude small and freeze all time-dependent motion for accessibility.
 export function astralMotion(a:OrbAppearance,time:number,reduced:boolean){
  const t=reduced||!Number.isFinite(time)?0:time;
- const active=reduced?0:1;
  const p=a.phase;
+ if(reduced)return {yaw:p*.24,bob:0,pitch:.11,roll:.18*Math.sin(p)};
+ const active=1;
  const profiles={
   veil:[.026,.16,.24,.045,.33],
   helix:[.072,.08,.17,.026,.51],
