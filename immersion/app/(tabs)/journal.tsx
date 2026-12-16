@@ -13,6 +13,7 @@ import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { TagPill } from '@/components/ui/TagPill';
 import { useDreamStore } from '@/stores/useDreamStore';
 import { filterJournalDreams, type JournalOrder } from '@/core/map/journalDiscovery';
+import { orbAppearance,orbFamilyLabels } from '@/core/map/orbAppearance';
 import { rediscoverCycle } from '@/core/map/atlasDiscovery';
 import { MOOD_PALETTE } from '@/core/analysis/lexicons';
 import { relativeDreamDate } from '@/utils/date';
@@ -101,12 +102,13 @@ export default function JournalScreen() {
           : <EmptyState title="The journal is quiet" body="Start with the colour, face or place that stayed with you. Your first entry will light an orb on the Dream Map." action="Record a dream" onAction={() => router.push('/dream/new')} />}
         renderItem={({ item }) => {
           const palette = MOOD_PALETTE[item.analysis.dominantMood];
+          const signature=orbAppearance(item.id);
           return (
             <Pressable testID="journal-dream-row" accessibilityRole="button" onPress={() => router.push(`/dream/${item.id}`)} style={({ pressed }) => pressed && styles.pressed}>
               <GlassCard style={[styles.card, item.isPinned && styles.pinnedCard]}>
                 <LinearGradient colors={[`${palette.primary}20`, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={StyleSheet.absoluteFill} />
                 <View style={styles.cardContent}>
-                  <MoodSeal dreamId={item.id} />
+                  <MoodSeal dreamId={item.id} size={48}/>
                   <View style={styles.cardMain}>
                     <View style={styles.titleRow}>
                       <Text numberOfLines={2} style={styles.cardTitle}>{item.title}</Text>
@@ -114,6 +116,7 @@ export default function JournalScreen() {
                       {item.isFavourite ? <WebSafeIcon name="star" size={15} color={colours.amber} /> : null}
                     </View>
                     <Text style={styles.date}>{relativeDreamDate(item.dreamDate)} · {palette.label}{item.isLucid ? ' · Lucid' : ''}</Text>
+                    <Text style={[styles.date,{color:signature.glow}]}>{orbFamilyLabels[signature.family]}</Text>
                     <Text numberOfLines={2} style={styles.summary}>{item.analysis.summary}</Text>
                     <View style={styles.tags}>{item.analysis.emotions.slice(0, 3).map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
                   </View>

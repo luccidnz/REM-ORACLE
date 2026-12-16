@@ -25,3 +25,15 @@ test('field-specific, flag and date search remains scoped to actual records',()=
  for(const order of ['newest','oldest'])assert.equal(filterJournalDreams([a,b,c,invalid],'','all',order).at(-1).id,'bad');
  assert.equal(filterJournalDreams([a,b,c],'text:water','all','newest').length,0);
 });
+
+test('astral form selection preserves unrelated queries and searches stable dream identities',async()=>{
+ const {selectDreamForm}=await import('../.core-build/src/core/map/dreamSearch.js');
+ const {orbAppearance}=await import('../.core-build/src/core/map/orbAppearance.js');
+ const ds=Array.from({length:60},(_,i)=>make('signature-'+i,'2026-01-01'));
+ const family=orbAppearance(ds[0].id).family;
+ const q=selectDreamForm('title:"signature" -mood:fear form:veil',family);
+ assert.equal(q,'title:"signature" -mood:fear form:'+family);
+ assert.deepEqual(filterJournalDreams(ds,q,'all','newest').map(d=>d.id).sort(),ds.filter(d=>orbAppearance(d.id).family===family).map(d=>d.id).sort());
+ assert.equal(selectDreamForm('title:"form:rift" -form:drift FORM:VEIL',null),'title:"form:rift" -form:drift');
+ assert.equal(selectDreamForm('title:"unfinished',family),'title:"unfinished');
+});

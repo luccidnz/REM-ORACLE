@@ -20,6 +20,7 @@ export const orbPalette = [
 
 export const orbFamilies = ['veil', 'helix', 'calyx', 'rift', 'drift'] as const;
 export type OrbFamily = typeof orbFamilies[number];
+export const orbFamilyLabels:Record<OrbFamily,string>={veil:'Interference veil',helix:'Braided helix',calyx:'Mineral calyx',rift:'Fractured rift',drift:'Ink drift'};
 
 export function orbAppearance(id: string) {
   const bits = hashString(id);

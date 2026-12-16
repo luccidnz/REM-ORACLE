@@ -1,4 +1,4 @@
-import {orbAppearance} from './orbAppearance.js';
+import {orbAppearance,orbFamilies,type OrbFamily} from './orbAppearance.js';
 export type DreamSearchable={id:string;title:string;content:string;dreamDate:string;isPinned?:boolean;isFavourite?:boolean;isLucid?:boolean;analysis:{summary:string;symbols:readonly {label:string;canonical?:string;evidence?:readonly string[]}[];themes:readonly {label:string;key?:string}[];emotions?:readonly {key:string}[];dominantMood?:string}};
 const normalize=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const datePattern=/^\d{4}-\d{2}-\d{2}$/;
@@ -58,4 +58,13 @@ export function toggleQueryToken(query:string,token:string){
  const words=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
  if(queryHasToken(query,token))return words.filter(raw=>normalize(raw)!==normalize(token)).join(' ');
  return [query.trim(),token].filter(Boolean).join(' ');
+}
+
+// A form selector edits only known positive form tokens. Quoted prose,
+// negative filters and unknown tokens are preserved; no stored data changes.
+export function selectDreamForm(query:string,family:OrbFamily|null){
+ if(hasUnclosedQueryQuote(query)||(family!==null&&!orbFamilies.includes(family)))return query;
+ const tokens=query.match(/(?:[^\s"]+|"[^"]*")+/g)??[];
+ const rest=tokens.filter(raw=>!orbFamilies.some(f=>normalize(raw)==='form:'+f));
+ return [...rest,...(family?['form:'+family]:[])].join(' ');
 }

@@ -10,5 +10,8 @@ const choreography:Record<OrbFamily,{label:string;scale:number;rotate:number;spr
 export function portalChoreography(id:string){
  const appearance=orbAppearance(id);
  const segments=astralLines(appearance,100);
- return {...choreography[appearance.family],appearance,segments};
+ const base=choreography[appearance.family];
+ // The ID supplies a restrained individual trajectory within its family.
+ const twist=Math.sin(appearance.phase)*12,spread=base.spread*(.96+.08*(appearance.stretch-.86)/.34);
+ return {...base,rotate:base.rotate+twist,spread,appearance,segments,echoScale:.92+appearance.spread*.18,echoOffset:Math.cos(appearance.phase)*18};
 }
