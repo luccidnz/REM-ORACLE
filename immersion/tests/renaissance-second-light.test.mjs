@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {agencyCues,narrativeLens,agencyObservatory} from '../.core-build/src/core/analysis/narrativeLens.js';
 import {encodePersonalCodex,decodePersonalCodex,mergePersonalCodex} from '../.core-build/src/core/analysis/personalCodex.js';
 import {orbAppearance} from '../.core-build/src/core/map/orbAppearance.js';
-import {astralMesh} from '../.core-build/src/core/map/astralGeometry.js';
+import {astralMesh,astralEngraving} from '../.core-build/src/core/map/astralGeometry.js';
 import {realmTopology} from '../.core-build/src/core/map/nebulaProfile.js';
 
 test('agency lens grounds choice, constraint and accomplishment in exact wording',()=>{
@@ -64,4 +64,16 @@ test('agency lens excludes speech spanning sentences and retains unquoted contra
  assert.deepEqual(agencyCues('She said "Hello. I decided to stay."'),[]);
  assert.deepEqual(agencyCues("He whispered 'Hello. I tried to escape.'"),[]);
  assert.deepEqual(agencyCues('“I managed to leave. I decided to go.'),[]);
+});
+
+test('expanded folio engraving is deterministic, bounded and uses the same astral mesh identity',()=>{
+ const families=new Set();
+ for(let i=0;i<80;i++){
+  const a=orbAppearance('folio-'+i);families.add(a.family);
+  const lines=astralEngraving(a,112);
+  assert.deepEqual(lines,astralEngraving(a,112));
+  assert.ok(lines.length>0&&lines.length<=112);
+  assert.ok(lines.every(l=>Object.values(l).every(Number.isFinite)&&l.x>=0&&l.x<=1&&l.y>=0&&l.y<=1&&l.length>0));
+ }
+ assert.equal(families.size,5);
 });
