@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {agencyCues,narrativeLens,agencyObservatory} from '../.core-build/src/core/analysis/narrativeLens.js';
 import {encodePersonalCodex,decodePersonalCodex,mergePersonalCodex,prepareLocalCodexUpdate} from '../.core-build/src/core/analysis/personalCodex.js';
 import {orbAppearance} from '../.core-build/src/core/map/orbAppearance.js';
-import {astralMesh,astralEngraving} from '../.core-build/src/core/map/astralGeometry.js';
+import {astralMesh,astralEngraving,astralPortrait} from '../.core-build/src/core/map/astralGeometry.js';
 import {realmTopology} from '../.core-build/src/core/map/nebulaProfile.js';
 
 test('agency lens grounds choice, constraint and accomplishment in exact wording',()=>{
@@ -87,4 +87,14 @@ test('local codex update authenticates old copy and preserves unseen symbols unl
  assert.deepEqual(await prepareLocalCodexUpdate(current,'ciphertext','correct',unlock,true),{raw:current,retained:0});
  await assert.rejects(prepareLocalCodexUpdate(current,'ciphertext','incorrect',unlock,true),/Authentication failed/);
  assert.deepEqual(await prepareLocalCodexUpdate(current,null,'new',unlock),{raw:current,retained:0});
+});
+
+test('compact astral portrait matches mesh engraving and remains bounded across cache eviction',()=>{
+ const a=orbAppearance('portrait-original');
+ const first=astralPortrait(a,32);
+ assert.deepEqual(first,astralEngraving(a,32));
+ assert.equal(astralPortrait(a,32),first);
+ for(let i=0;i<120;i++)assert.ok(astralPortrait(orbAppearance('portrait-'+i),32).length<=32);
+ assert.deepEqual(astralPortrait(a,32),first);
+ assert.ok(astralPortrait(a,Infinity).length<=24);
 });
