@@ -1,4 +1,5 @@
 import type { DreamRecord } from '@/core/models';
+import { hasUnrelatedMissingCheckpointRecords } from '@/core/map/vaultIntegrity';
 import { createVaultEcho, decodeVaultEcho } from '@/core/map/vaultEcho';
 import { createBackupJson, decodeBackupJson } from './BackupCodec';
 import { echoStorage } from './echoStorage';
@@ -69,6 +70,15 @@ export const VaultEchoService={
       const saved=await echo.checkpoint({version:1,capturedAt:new Date().toISOString(),recordCount:records.length,payload},true);
       warning=saved?null:'Recovery checkpoint was not updated.';
     }catch{warning='Recovery checkpoint could not be updated. Your journal and external backup options are separate.';}
+  },
+  async guardSingleDeletion(current:DreamRecord[],id:string){
+    // Fail closed if an existing checkpoint cannot be decoded. Explicit
+    // checkpoint disable remains available as a separate privacy decision.
+    const state=await readState();
+    if(state?.checkpoint&&hasUnrelatedMissingCheckpointRecords(current,verifiedRecords(state.checkpoint),id)){
+      warning='Recovery checkpoint contains other missing dreams. Recover them before deleting an entry.';
+      throw new Error(warning);
+    }
   },
   // Invalidate BEFORE a deliberate delete/replacement. A failure blocks the
   // destructive operation rather than retaining a hidden copy of deleted text.

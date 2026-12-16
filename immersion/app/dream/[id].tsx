@@ -91,7 +91,7 @@ export default function DreamDetailScreen() {
     } finally {busyRef.current=false;setBusy(false);}
   };
 
-  const confirmDelete = () => OracleAlert.alert('Delete this dream?', 'This removes the dream and rebuilds its connections. Vault Echo will discard its previous checkpoint before deletion. External backups you have already saved are not changed.', [
+  const confirmDelete = () => OracleAlert.alert('Delete this dream?', 'This removes the dream and rebuilds its connections. Vault Echo will discard its previous checkpoint before deletion only if no other missing dreams are detected in it. External backups you have already saved are not changed.', [
     { text: 'Cancel', style: 'cancel' },
     { text: 'Delete', style: 'destructive', onPress: () => { void deleteDreamSafely(); } },
   ]);

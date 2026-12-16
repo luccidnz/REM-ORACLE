@@ -8,6 +8,7 @@ import { refreshSavedReading } from '@/core/analysis/refreshSavedReading';
 import { stableId } from '@/utils/hash';
 import { getDatabase } from '../database';
 import { missingVaultRecords } from '@/core/map/vaultMerge';
+import {verifyVaultIdentities} from '@/core/map/vaultIntegrity';
 import { VaultEchoService } from '@/services/backup/VaultEchoService';
 import { withVaultEchoLock } from '@/services/backup/echoStorage';
 
@@ -164,13 +165,7 @@ async function mergeMissingUnderLock(db:SQLiteDatabase,records:DreamRecord[]):Pr
       const missing=plan.missing.map(record=>refreshSavedReading({...record,audioUri:null}));
       const verify=async()=>{
         const confirmed=await readDreams(db);
-        const byId=new Map(confirmed.map(d=>[d.id,d]));
-        if(confirmed.length!==existing.length+missing.length)throw new Error('Merged vault count could not be confirmed');
-        for(const expected of [...existing,...missing]){
-          const actual=byId.get(expected.id);
-          if(!actual||actual.title!==expected.title||actual.content!==expected.content||actual.dreamDate!==expected.dreamDate||actual.createdAt!==expected.createdAt||actual.updatedAt!==expected.updatedAt||actual.isLucid!==expected.isLucid||actual.isPinned!==expected.isPinned||actual.isFavourite!==expected.isFavourite||actual.audioUri!==expected.audioUri)throw new Error('Merged vault record readback could not be confirmed');
-        }
-        return confirmed.length;
+        return verifyVaultIdentities([...existing,...missing],confirmed);
       };
       if(missing.length){
         await db.withTransactionAsync(async()=>{
@@ -227,6 +222,7 @@ export const DreamRepository = {
 
     return serialOperation(db,async()=>{
     let saved=dream;
+    const existing=await readDreams(db);
     await db.withTransactionAsync(async()=>{
     await db.runAsync(
       `INSERT INTO dreams(
@@ -249,8 +245,10 @@ export const DreamRepository = {
         dream.clusterId,
       ],
     );
-    const laidOut=await writeGraph(db,await readDreams(db));
-    saved=laidOut.find(item=>item.id===id)??dream;
+    await writeGraph(db,await readDreams(db));
+    const confirmed=await readDreams(db);
+    verifyVaultIdentities([...existing,dream],confirmed);
+    saved=confirmed.find(item=>item.id===id)!;
     });
     await captureVault(db);
     return saved;
@@ -261,7 +259,14 @@ export const DreamRepository = {
     const db = await getReadyDatabase();
     if(patch.isPinned===undefined&&patch.isFavourite===undefined)return;
     await serialOperation(db,async()=>{
-      await db.runAsync('UPDATE dreams SET is_pinned=COALESCE(?,is_pinned), is_favourite=COALESCE(?,is_favourite), updated_at=? WHERE id=?',[patch.isPinned===undefined?null:Number(patch.isPinned),patch.isFavourite===undefined?null:Number(patch.isFavourite),new Date().toISOString(),id]);
+      const existing=await readDreams(db);
+      if(!existing.some(d=>d.id===id))throw new Error('The dream is no longer available. Refresh the journal.');
+      const updatedAt=new Date().toISOString();
+      const expected=existing.map(d=>d.id===id?{...d,isPinned:patch.isPinned??d.isPinned,isFavourite:patch.isFavourite??d.isFavourite,updatedAt}:d);
+      await db.withTransactionAsync(async()=>{
+        await db.runAsync('UPDATE dreams SET is_pinned=COALESCE(?,is_pinned), is_favourite=COALESCE(?,is_favourite), updated_at=? WHERE id=?',[patch.isPinned===undefined?null:Number(patch.isPinned),patch.isFavourite===undefined?null:Number(patch.isFavourite),updatedAt,id]);
+        verifyVaultIdentities(expected,await readDreams(db));
+      });
       await captureVault(db);
     });
   },
@@ -271,6 +276,8 @@ export const DreamRepository = {
     await serialOperation(db,async()=>{
       const row=await db.getFirstAsync<DreamRow>('SELECT * FROM dreams WHERE id = ?',[id]);
       if(!row)return;
+      const existing=await readDreams(db);
+      await VaultEchoService.guardSingleDeletion(existing,id);
       await VaultEchoService.invalidate();
       let retained=false;
       await db.withTransactionAsync(async()=>{
@@ -279,6 +286,7 @@ export const DreamRepository = {
         const remaining=await readDreams(db);
         retained=Boolean(row.audio_uri&&remaining.some(d=>d.audioUri===row.audio_uri));
         await writeGraph(db,remaining);
+        verifyVaultIdentities(existing.filter(d=>d.id!==id),await readDreams(db));
       });
       await captureVault(db);
       if(!retained)await deleteLocalAudio(row.audio_uri);
@@ -336,6 +344,7 @@ export const DreamRepository = {
         );
       }
       await writeGraph(db, dreams);
+      verifyVaultIdentities(dreams,await readDreams(db));
     });
     await captureVault(db);
     const retainedAudio = new Set(dreams.map((dream) => dream.audioUri).filter((uri): uri is string => Boolean(uri)));
