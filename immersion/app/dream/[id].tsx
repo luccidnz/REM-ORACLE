@@ -114,7 +114,7 @@ export default function DreamDetailScreen() {
         <Image source={require('../../assets/branding/veil.jpg')} accessible={false} resizeMode="cover" style={styles.heroArt}/>
         <LinearGradient colors={['#0A0C1AE8',`${signature.primary}30`,'#0C1021F5']} locations={[0,.45,1]} style={StyleSheet.absoluteFill}/>
         <View style={styles.heroRow}>
-          <View accessible={false} style={[styles.signatureFrame,{borderColor:signature.glow+'70'}]}><MoodSeal dreamId={dream.id} size={96}/></View>
+          <View accessible={false} style={[styles.signatureFrame,{borderColor:signature.glow+'70'},!narrowHeader&&{width:112,height:112}]}><MoodSeal dreamId={dream.id} size={narrowHeader?72:96}/></View>
           <View style={styles.heroMeta}>
             <Text style={[styles.heroKicker,{color:signature.glow}]}>MEMORY RECORD</Text>
             <Text style={styles.date}>{formatDreamDate(dream.dreamDate)}</Text>
@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
   signatureFrame:{width:88,height:88,borderRadius:21,borderWidth:1,backgroundColor:'#0B0B19B8',alignItems:'center',justifyContent:'center'},
   heroKicker:{...typography.overline,fontSize:10,letterSpacing:1.7,marginBottom:5},
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
-  heroMeta: { flex: 1 },
+  heroMeta: { flex: 1,minWidth:0 },
   heroMood: { ...typography.caption, marginTop: 4 },
   title: { ...typography.h1, color: colours.text, marginTop: 16 },
   date: { ...typography.caption, color: colours.textMuted },
