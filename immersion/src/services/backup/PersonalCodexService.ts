@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
+import {prepareLocalCodexUpdate} from '@/core/analysis/personalCodex';
 import {parseNativeCodexEnvelope,sealNativeCodex,unsealNativeCodex} from '@/core/analysis/nativeCodexCipher';
 
 let db:SQLite.SQLiteDatabase|undefined;
@@ -28,15 +29,18 @@ export const PersonalCodexService={
  available,localAvailable:()=>{try{storage();return true;}catch{return false;}},isPicking:()=>picking,
  hasLocal:()=>available()&&read()!==null,
  readLocal():string|null{const sealed=read();if(sealed!==null)parseNativeCodexEnvelope(sealed);return sealed;},
- async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
+ async storeLocal(raw:string,passphrase:string,maySave:()=>boolean=()=>true,replace=false){
   const database=storage(),previous=read(database);
-  const sealed=await verified(raw,passphrase);
+  const update=await prepareLocalCodexUpdate(raw,previous,passphrase,unsealNativeCodex,replace);
+  if(!maySave())throw Error('Codex save cancelled.');
+  const sealed=await verified(update.raw,passphrase);
   if(!maySave())throw Error('Codex save cancelled.');
   database.withTransactionSync(()=>{
    if(read(database)!==previous)throw Error('Local codex changed during encryption. Reopen it first.');
    database.runSync('INSERT INTO sealed_codex(id,envelope) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET envelope=excluded.envelope',sealed);
    if(read(database)!==sealed)throw Error('Local codex readback failed.');
   });
+  return update.retained;
  },
  removeLocal(){
   const database=storage();database.withTransactionSync(()=>{
