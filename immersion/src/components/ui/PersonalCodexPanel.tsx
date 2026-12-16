@@ -36,7 +36,7 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
   running.current=true;setBusy(true);setStatus('');setPass('');setConfirm('');
   try{
    if(operation==='save'){
-    await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase);
+    await PersonalCodexService.save(encodePersonalCodex(latest.current),phrase,()=>epoch.current===ticket);
     if(epoch.current===ticket)setStatus('Encrypted download requested. Check your saved file; the app cannot verify an external copy.');
    }else if(sealed){
     const decoded=decodePersonalCodex(await PersonalCodexService.open(sealed,phrase));
