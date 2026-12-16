@@ -31,6 +31,10 @@ export default function BootScreen() {
     router.replace(latestOnboarded.current ? '/(tabs)/map' : '/onboarding');
   }, []);
 
+  // Some image loaders never deliver onLoadEnd after an interrupted load.
+  // Fall back to the brand title, then begin the full nine visible seconds.
+  useEffect(()=>{if(artReady)return;const watchdog=setTimeout(()=>{setArtFailed(true);setArtReady(true);},5000);return()=>clearTimeout(watchdog);},[artReady]);
+
   // Count the actual visible opening, not the database hydration or image fetch.
   // A motion preference change must never reset or shorten the opening clock.
   useEffect(()=>{
