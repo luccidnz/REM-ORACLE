@@ -9,5 +9,5 @@ export function nebulaOctaveCount(octaves:number){return Number.isFinite(octaves
 
 // Each existing realm receives a distinct macrostructure, not a colour preset.
 export function realmTopology(key:string):number{
- switch(key){case 'oracle':return 0;case 'midnight':return 1;case 'forest':return 2;case 'ocean':return 3;case 'ember':return 4;default:return (hashString('realm/'+key)>>>0)%5;}
+ switch(key){case 'oracle':return 0;case 'abyss':case 'midnight':return 1;case 'aurora':case 'forest':return 2;case 'ocean':return 3;case 'ember':return 4;default:return (hashString('realm/'+key)>>>0)%5;}
 }
