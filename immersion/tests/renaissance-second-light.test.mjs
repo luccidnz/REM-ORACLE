@@ -98,3 +98,13 @@ test('compact astral portrait matches mesh engraving and remains bounded across 
  assert.deepEqual(astralPortrait(a,32),first);
  assert.ok(astralPortrait(a,Infinity).length<=24);
 });
+
+test('structured astral searches do not eagerly inspect private dream text or unrelated analysis',async()=>{
+ const {compileDreamQuery}=await import('../.core-build/src/core/map/dreamSearch.js');
+ const id='lazy-portrait-search',a=orbAppearance(id);
+ const dream={id,get content(){throw Error('unnecessary content access');},get title(){throw Error('unnecessary title access');},analysis:{get symbols(){throw Error('unnecessary symbols');},get themes(){throw Error('unnecessary themes');}}};
+ assert.equal(compileDreamQuery('form:'+a.family)(dream),true);
+ const {orbPaletteNames}=await import('../.core-build/src/core/map/orbAppearance.js');
+ assert.equal(compileDreamQuery('form:'+a.family+' hue:'+orbPaletteNames[a.paletteIndex][0])(dream),true);
+ assert.equal(compileDreamQuery('-form:'+a.family)(dream),false);
+});
