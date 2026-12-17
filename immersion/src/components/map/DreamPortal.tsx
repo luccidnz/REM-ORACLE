@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef} from 'react';
 import {Animated,AppState,Easing,Image,Modal,Platform,Pressable,StyleSheet,Text,View,useWindowDimensions} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {LinearGradient} from 'expo-linear-gradient';
 import {MoodSeal} from '@/components/ui/MoodSeal';
 import {portalChoreography,portalCanEnter} from '@/core/map/portalChoreography';
@@ -32,7 +33,7 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
  const wakeScale=progress.interpolate({inputRange:[0,.38,1],outputRange:[.62,1.05,1.85]});
  const wakeOpacity=progress.interpolate({inputRange:[0,.25,.68,1],outputRange:[0,.65,.4,0]});
  const rotation=progress.interpolate({inputRange:[0,1],outputRange:['0deg',portal.rotate+'deg']});
- return <Modal visible transparent animationType="none" onRequestClose={cancel}><View style={styles.root} accessibilityViewIsModal>
+ return <Modal visible transparent animationType="none" onRequestClose={cancel}><SafeAreaView style={styles.root} accessibilityViewIsModal>
   <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{opacity:progress.interpolate({inputRange:[0,.25,1],outputRange:[.65,1,1]})}]}>
    <Image accessible={false} source={require('../../../assets/branding/veil.jpg')} resizeMode="cover" style={[StyleSheet.absoluteFill,{width:'100%',height:'100%',opacity:.38}]}/>
    <LinearGradient colors={['#050511E8',shape.primary+'55','#080817F5']} style={StyleSheet.absoluteFill}/>
@@ -43,12 +44,13 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
    {!reduceMotion?<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',opacity:echoOpacity,transform:[{scale:portal.echoScale},{rotate:portal.echoOffset+'deg'}]}]}><MoodSeal dreamId={id} size={size*.69}/></Animated.View>:null}
    <Animated.View style={{opacity:progress.interpolate({inputRange:[0,.45,1],outputRange:[1,.6,0]})}}><MoodSeal dreamId={id} size={size*.47}/></Animated.View>
   </Animated.View>
-  <View style={[styles.copy,compact&&styles.compactCopy]}><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
- </View></Modal>;
+  <View style={[styles.copy,compact&&styles.compactCopy]}><View pointerEvents="none" accessible={false} style={styles.thresholdRule}><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/><View style={[styles.thresholdMark,{borderColor:shape.glow}]}/><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/></View><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
+ </SafeAreaView></Modal>;
 }
 const styles=StyleSheet.create({
  root:{position:'absolute',top:0,right:0,bottom:0,left:0,zIndex:100,justifyContent:'center',alignItems:'center',backgroundColor:'#050511'},
  field:{alignItems:'center',justifyContent:'center'},
+ thresholdRule:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:6},thresholdLine:{width:30,height:1},thresholdMark:{width:8,height:8,borderWidth:1,transform:[{rotate:'45deg'}]},
  copy:{position:'absolute',bottom:'10%',left:24,right:24,alignItems:'center'},compactCopy:{position:'relative',bottom:0,left:0,right:0,paddingHorizontal:12,marginTop:8},kicker:{...typography.overline,color:colours.textMuted},
  title:{...typography.h2,color:colours.text,textAlign:'center',marginTop:8},actions:{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:10,marginTop:12},
  button:{minHeight:44,paddingHorizontal:16,justifyContent:'center',borderRadius:14,borderWidth:1,borderColor:colours.borderStrong,backgroundColor:'#161328'},label:{...typography.bodyStrong,color:colours.text}
