@@ -21,6 +21,7 @@ import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
 import { fitDreamBounds,overviewSculpturePadding,zoomDistance,resizeCameraDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
+import {batteryOrbFragment,batteryBatchOrbFragment} from './astralMaterials';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 
@@ -41,15 +42,17 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
+  let compact=0,full=0;
   scene.traverse(object=>{
    const mesh=object as Mesh;if(!mesh.isMesh)return;
    for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const candidate=item as ShaderMaterial;
     if(!candidate?.isShaderMaterial||!candidate.uniforms?.uFinish)continue;
     values.push(Number(candidate.uniforms.uFinish.value));
+    if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)]}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -295,7 +298,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
-          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId}/>
+          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
