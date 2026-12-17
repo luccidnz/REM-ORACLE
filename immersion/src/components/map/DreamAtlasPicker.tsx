@@ -21,7 +21,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   onSelect: (dream: DreamRecord) => void; onClose: () => void;onRediscover?:(pool:readonly DreamRecord[])=>void;
 }) {
   const {width,height,fontScale}=useWindowDimensions();
-  const compact=height<620||fontScale>1.35;
+  const compact=height<720||fontScale>1.35;
   const [query, setQuery] = useState(initialQuery);
   const [gallery,setGallery]=useState(initialGallery);
   const portraitSize=gallery?(width<360||fontScale>1.35?64:80):50;
