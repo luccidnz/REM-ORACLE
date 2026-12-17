@@ -7,10 +7,12 @@ export function previousTrailDream(trail:readonly string[],current:string|null,v
  for(let i=end;i>=0;i--){const id=trail[i]!;if(id!==current&&visible.has(id))return id;}
  return null;
 }
-export function unseenNeighbour<T extends {id:string}>(ordered:readonly T[],trail:readonly string[],current:string|null):T|undefined{
+export function unseenNeighbour<T extends {id:string}>(ordered:readonly T[],trail:readonly string[],current:string|null,previous:string|null=null):T|undefined{
  const visited=new Set(trail);
  const candidates=ordered.filter(d=>d.id!==current);
- return candidates.find(d=>!visited.has(d.id))??candidates[0];
+ // Once direct neighbours have been visited, prefer a different route
+ // rather than bouncing between two strongest echoes indefinitely.
+ return candidates.find(d=>!visited.has(d.id))??candidates.find(d=>d.id!==previous)??candidates[0];
 }
 
 export function rememberVisit(visited:readonly string[],id:string):string[]{
