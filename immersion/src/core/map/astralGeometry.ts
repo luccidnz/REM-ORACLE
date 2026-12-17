@@ -124,7 +124,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  return {positions,uvs,sheets,indices,seams};
 }
 // Project actual mesh features rather than using a different family silhouette.
-export function astralLines(a:OrbAppearance,max=100){
+export function astralLines(a:OrbAppearance,max=100,outlineOnly=false){
  const m=astralMesh(a,'battery'),limit=Math.max(0,Math.min(150,Math.floor(Number.isFinite(max)?max:0)));
  const yaw=.38+a.phase*.19,cy=Math.cos(yaw),sy=Math.sin(yaw),tilt=a.tilt,ct=Math.cos(tilt),st=Math.sin(tilt);
  const projected=Array.from({length:m.positions.length/3},(_,i)=>{
@@ -158,6 +158,30 @@ export function astralLines(a:OrbAppearance,max=100){
  // rendering only the early triangles of the first component.
  const lists=[...buckets.values()],segments:Segment[]=[];
  const evenly=(items:Segment[],n:number)=>Array.from({length:Math.min(items.length,n)},(_,i)=>items[Math.floor((i+.5)*items.length/Math.min(items.length,n))]!);
+ if(outlineOnly){
+   // Faceted meshes intentionally duplicate vertices for hard normals. Their
+   // identical projected edges must not consume several miniature line slots.
+   const seen=new Set<string>();
+   const outlines=lists.map(b=>b.outline.filter(l=>{
+     const angle=((l.angle%180)+180)%180;
+     const key=[l.x,l.y,l.length,angle/180].map(v=>Math.round(v*10000)).join(':');
+     if(seen.has(key))return false;seen.add(key);return true;
+   }));
+   const counts=outlines.map(()=>0);
+   let remaining=limit;
+   // Allocate one slot at a time across sheets, redistributing spare capacity
+   // from small crystal plates to the other contours. Work is bounded by 150.
+   while(remaining>0){
+     let changed=false;
+     for(let i=0;i<outlines.length&&remaining>0;i++){
+       if(counts[i]!>=outlines[i]!.length)continue;
+       counts[i]=counts[i]!+1;remaining--;changed=true;
+     }
+     if(!changed)break;
+   }
+   for(let i=0;i<outlines.length;i++)segments.push(...evenly(outlines[i]!,counts[i]!));
+   return segments;
+ }
  for(let i=0;i<lists.length;i++){
    const quota=Math.floor(limit/lists.length)+(i<limit%lists.length?1:0);
    const b=lists[i]!,out=evenly(b.outline,Math.ceil(quota*.7));
@@ -172,8 +196,8 @@ export function smoothAstralSeams(normals:Float32Array|number[],seams:readonly (
 }
 
 export function astralEngraving(a:OrbAppearance,detail=48){
- const lines=astralLines(a,detail);
- return lines.filter(l=>l.edge).map(l=>({x:.5+l.x/3.8,y:.5+l.y/3.8,length:l.length/3.8,angle:l.angle}));
+ const lines=astralLines(a,detail,true);
+ return lines.map(l=>({x:.5+l.x/3.8,y:.5+l.y/3.8,length:l.length/3.8,angle:l.angle}));
 }
 
 // Compact engraved portraits use the same mesh as the map. The bounded LRU
