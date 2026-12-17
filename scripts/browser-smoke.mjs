@@ -997,20 +997,28 @@ try{
  }
  await label('Recentre map').click();
  await text('Profile').click();await text('Settings & appearance').click();
- await text('BATTERY').click();
- await page.getByRole('radio',{checked:true}).filter({hasText:'BATTERY'}).filter({visible:true}).first().waitFor();
+ const selectQuality=async quality=>{
+  const control=page.getByTestId('map-quality-'+quality).filter({visible:true}).first();
+  await control.click();
+  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: '+quality.toUpperCase()}).filter({visible:true}).first().waitFor().catch(async error=>{
+   step('Graphics selection evidence '+JSON.stringify(await page.locator('[data-testid^="map-quality-"]').evaluateAll(nodes=>nodes.map(n=>({id:n.getAttribute('data-testid'),role:n.getAttribute('role'),checked:n.getAttribute('aria-checked'),disabled:n.getAttribute('aria-disabled'),text:n.textContent})))));
+   throw error;
+  });
+ };
+ await selectQuality('battery');
  await label('Back').click();await text('Map').click();
  await waitFinish('crystal');
  await page.waitForFunction(()=>{
-  const canvas=document.querySelector('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]');
-  const report=JSON.parse(canvas?.getAttribute('data-rem-oracle-finish-observed')||'null');
+  const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+  if(canvases.length!==1)return false;
+  const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
   return report&&report.count>0&&report.compact===report.count&&report.full===0;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
  await text('Profile').click();await text('Settings & appearance').click();
- await text('AUTO').click();
- await page.getByRole('radio',{checked:true}).filter({hasText:'AUTO'}).filter({visible:true}).first().waitFor();
+ await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BATTERY'}).filter({visible:true}).first().waitFor();
+ await selectQuality('auto');
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
