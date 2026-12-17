@@ -415,7 +415,12 @@ try{
  await text('Follow echo →').click();
  await label('Return to previous dream').click();
  await waitText('Browser smoke river');
- step('Echo trail forward and return');
+ await label('Forward to next dream in trail').click();
+ await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke ocean',{exact:true}).waitFor();
+ await label('Return to previous dream').click();
+ await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
+ await capture('twentieth-light-reversible-trail');
+ step('Echo trail forward, back and forward history preserved');
  await label('Browse this astral form').click();
  await page.getByTestId('atlas-gallery-guide').filter({visible:true}).waitFor();
  assert.match(await label('Search map dreams').inputValue(),/^form:(veil|helix|calyx|rift|drift)$/);
