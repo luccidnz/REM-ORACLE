@@ -664,6 +664,18 @@ try{
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ // Verify mounted particle geometry, not just a stored motion preference.
+ const waitPulses=async enabled=>page.waitForFunction(enabled=>{
+  const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+  if(nodes.length!==1)return false;
+  const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
+  return p&&(enabled?p.pulseBatches===1&&p.pulseCount>0&&p.pulseCount<=3:p.pulseBatches===0&&p.pulseCount===0);
+ },enabled,{timeout:30000});
+ await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
+ await page.emulateMedia({reducedMotion:'no-preference'});await waitPulses(true);
+ await capture('fifteenth-light-resonance-particles');
+ await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
+ step('Single mounted resonance particle batch and reduced-motion removal verified');
  // Unselected landscape overview must not reserve a permanent side rail.
  for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
   await page.setViewportSize(viewport);
