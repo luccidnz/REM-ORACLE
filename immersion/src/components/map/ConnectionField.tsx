@@ -5,7 +5,7 @@ import type { DreamConnection, DreamRecord } from '@/core/models';
 import { connectionColourForReasons } from '@/core/map/renderPolicy';
 
 import { threadEmphasis,overviewThreadGain } from '@/core/map/mapExploration';
-import {resonanceCurve,resonanceLight,resonancePulseProgress,resonancePulseRadius,advancePulseAge} from '@/core/map/resonancePath';
+import {resonanceCurve,resonanceLight,resonancePulseProgress,resonancePulseRadius,resonancePulseOpacity,advancePulseAge} from '@/core/map/resonancePath';
 
 const ARC_SEGMENTS = 10;
 
@@ -81,10 +81,11 @@ export function bindDreamConnections(useFrame:typeof frameHook){
   })),[connections,dreamMap,fallbackColour,sourceId]);
   const geometry=useMemo(()=>{
    const g=new BufferGeometry(),n=paths.length;
-   const xyz=new Float32Array(n*3),radii=new Float32Array(n),tints=new Float32Array(n*3);
+   const xyz=new Float32Array(n*3),radii=new Float32Array(n),opacity=new Float32Array(n),tints=new Float32Array(n*3);
    paths.forEach((p,i)=>{const point=p.curve(p.reverse?1:0);xyz.set([point.x,point.y,point.z],i*3);radii[i]=resonancePulseRadius(Boolean(sourceId),0);tints.set([p.tint.r,p.tint.g,p.tint.b],i*3);});
    g.setAttribute('position',new BufferAttribute(xyz,3).setUsage(DynamicDrawUsage));
    g.setAttribute('pulseRadius',new BufferAttribute(radii,1).setUsage(DynamicDrawUsage));
+   g.setAttribute('pulseOpacity',new BufferAttribute(opacity,1).setUsage(DynamicDrawUsage));
    g.setAttribute('pulseTint',new BufferAttribute(tints,3));
    return g;
   },[paths,sourceId]);
@@ -97,12 +98,12 @@ export function bindDreamConnections(useFrame:typeof frameHook){
    age.current=advancePulseAge(age.current,delta);
    const height=state.gl.getDrawingBufferSize(viewport).y;
    material.uniforms.uHeight!.value=Number.isFinite(height)&&height>0?height:1;
-   const positions=geometry.getAttribute('position') as BufferAttribute,radii=geometry.getAttribute('pulseRadius') as BufferAttribute;
+   const positions=geometry.getAttribute('position') as BufferAttribute,radii=geometry.getAttribute('pulseRadius') as BufferAttribute,opacity=geometry.getAttribute('pulseOpacity') as BufferAttribute;
    paths.forEach((p,i)=>{
     const t=resonancePulseProgress(p.score,p.index,Boolean(sourceId),p.reverse,age.current,state.clock.elapsedTime);
-    const point=p.curve(t);positions.setXYZ(i,point.x,point.y,point.z);radii.setX(i,resonancePulseRadius(Boolean(sourceId),t));
+    const point=p.curve(t);positions.setXYZ(i,point.x,point.y,point.z);radii.setX(i,resonancePulseRadius(Boolean(sourceId),t));opacity.setX(i,resonancePulseOpacity(t));
    });
-   positions.needsUpdate=true;radii.needsUpdate=true;
+   positions.needsUpdate=true;radii.needsUpdate=true;opacity.needsUpdate=true;
   });
   return <points geometry={geometry} material={material} frustumCulled={false} raycast={()=>null}/>;
  }
@@ -111,19 +112,22 @@ export function bindDreamConnections(useFrame:typeof frameHook){
 const pulseVertex=`
  attribute float pulseRadius;
  attribute vec3 pulseTint;
+ attribute float pulseOpacity;
  uniform float uHeight;
  varying vec3 vTint;
+ varying float vOpacity;
  void main(){
   vec4 mv=modelViewMatrix*vec4(position,1.0);
   gl_Position=projectionMatrix*mv;
   gl_PointSize=clamp(pulseRadius*projectionMatrix[1][1]*uHeight/max(.08,-mv.z),1.0,24.0);
-  vTint=pulseTint;
+  vTint=pulseTint;vOpacity=pulseOpacity;
  }`;
 const pulseFragment=`
  varying vec3 vTint;
+ varying float vOpacity;
  void main(){
   float r=length(gl_PointCoord-vec2(.5))*2.0;
-  float a=(1.0-smoothstep(.12,1.0,r))*.88;
+  float a=(1.0-smoothstep(.12,1.0,r))*.88*vOpacity;
   gl_FragColor=vec4(mix(vTint,vec3(1.0),.20*(1.0-smoothstep(0.0,.36,r))),a);
   #include <colorspace_fragment>
  }`;
