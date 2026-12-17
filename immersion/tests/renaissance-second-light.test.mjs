@@ -210,7 +210,7 @@ test('connected seam corner normals are averaged once and independent of seam or
 });
 
 test('resonance particle timing preserves direction, scale, and bounded frame gaps',async()=>{
- const {advancePulseAge,resonancePulseProgress,resonancePulseRadius,resonanceCurve}=await import('../.core-build/src/core/map/resonancePath.js');
+ const {advancePulseAge,resonancePulseProgress,resonancePulseRadius,resonancePulseOpacity,resonanceCurve}=await import('../.core-build/src/core/map/resonancePath.js');
  assert.equal(advancePulseAge(0,10),.1);
  assert.equal(advancePulseAge(1,-3),1);
  assert.equal(advancePulseAge(NaN,NaN),0);
@@ -225,7 +225,10 @@ test('resonance particle timing preserves direction, scale, and bounded frame ga
    assert.ok(Object.values(p).every(Number.isFinite));
    const radius=resonancePulseRadius(focused,t);
    assert.ok(radius>0&&radius<=.0760000001);
+   assert.ok(resonancePulseOpacity(t)>=0&&resonancePulseOpacity(t)<=1);
+   assert.ok(Math.abs(resonancePulseOpacity(t)-resonancePulseOpacity(reverse))<1e-12);
   }
  }
  assert.equal(resonancePulseProgress(NaN,Infinity,true,false,NaN,NaN),0);
+ assert.equal(resonancePulseOpacity(0),0);assert.equal(resonancePulseOpacity(1),0);assert.equal(resonancePulseOpacity(.5),1);
 });
