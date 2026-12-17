@@ -35,14 +35,14 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  function requestRemoval(){
   if(running.current)return;
   if(removePending){removalSnapshot.current=null;setRemovePending(false);return;}
-  try{const expected=PersonalCodexService.readLocal();if(expected===null){setStatus('No local codex found.');return;}removalSnapshot.current=expected;setRemovePending(true);setStatus('');}
+  try{const expected=PersonalCodexService.snapshotLocalForRemoval();if(expected===null){setStatus('No local codex found.');return;}removalSnapshot.current=expected;setRemovePending(true);setStatus('');}
   catch(e){setStatus(e instanceof Error?e.message:'Could not verify local codex.');}
  }
  async function removeLocal(){
   if(running.current||!removePending||removalSnapshot.current===null)return;
   const ticket=++epoch.current,expected=removalSnapshot.current;
   running.current=true;setBusy(true);removalSnapshot.current=null;setRemovePending(false);
-  try{await PersonalCodexService.removeLocal(expected);if(epoch.current===ticket)setStatus('Local encrypted copy removed. Downloaded copies and current session notes are unchanged.');}
+  try{await PersonalCodexService.removeLocal(expected,()=>epoch.current===ticket);if(epoch.current===ticket)setStatus('Local encrypted copy removed. Downloaded copies and current session notes are unchanged.');}
   catch(e){if(epoch.current===ticket)setStatus(e instanceof Error?e.message:'Could not remove local codex.');}
   finally{if(epoch.current===ticket){running.current=false;setBusy(false);}}
  }
