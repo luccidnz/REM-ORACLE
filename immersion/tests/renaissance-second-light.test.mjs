@@ -318,3 +318,23 @@ test('signature gallery preserves filtered scope and stable order within each vi
   }
  }
 });
+
+test('reversible dream trail preserves exact repeated visits, scoped skips and forward history',async()=>{
+ const {emptyDreamTrail,recordDreamTrail,trailDestination,pruneDreamTrail}=await import('../.core-build/src/core/map/explorationTrail.js');
+ const visible=new Set(['a','b','c','d']);
+ let t=emptyDreamTrail();
+ for(const id of ['a','b','a','c'])t=recordDreamTrail(t,id);
+ assert.deepEqual(t,{entries:['a','b','a','c'],cursor:3});
+ const back=trailDestination(t,-1,visible,'c');assert.deepEqual(back,{id:'a',cursor:2});
+ t={...t,cursor:back.cursor};
+ assert.equal(recordDreamTrail(t,'a'),t);
+ assert.deepEqual(trailDestination(t,1,visible,'a'),{id:'c',cursor:3});
+ assert.deepEqual(trailDestination(t,-1,visible,'a'),{id:'b',cursor:1});
+ assert.equal(trailDestination(t,-1,new Set(['a','c']),'a'),null);
+ assert.deepEqual(recordDreamTrail(t,'d'),{entries:['a','b','a','d'],cursor:3});
+ assert.deepEqual(pruneDreamTrail(t,new Set(['a','c'])),{entries:['a','a','c'],cursor:1});
+ assert.deepEqual(pruneDreamTrail(t,new Set(['c'])),{entries:['c'],cursor:-1});
+ assert.deepEqual(trailDestination({entries:['c'],cursor:-1},1,visible,null),{id:'c',cursor:0});
+ let bounded=emptyDreamTrail();for(let i=0;i<100;i++)bounded=recordDreamTrail(bounded,String(i));
+ assert.equal(bounded.entries.length,24);assert.equal(bounded.cursor,23);assert.equal(bounded.entries[0],'76');
+});
