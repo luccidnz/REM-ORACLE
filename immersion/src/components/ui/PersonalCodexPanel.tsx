@@ -10,11 +10,12 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
  const [mode,setMode]=useState<'save'|'store'|'open'|null>(null),[sealed,setSealed]=useState<string|null>(null);
  const [pass,setPass]=useState(''),[confirm,setConfirm]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [removePending,setRemovePending]=useState(false);
+ const removalSnapshot=useRef<string|null>(null);
  const [replaceLocal,setReplaceLocal]=useState(false);
  const [review,setReview]=useState(false),[limit,setLimit]=useState(6);
  const epoch=useRef(0),running=useRef(false),latest=useRef(notes);latest.current=notes;
  const changeRef=useRef(onChange);changeRef.current=onChange;
- const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setRemovePending(false);setReplaceLocal(false);setLimit(6);},[]);
+ const clear=useCallback(()=>{epoch.current++;running.current=false;setMode(null);setSealed(null);setPass('');setConfirm('');setBusy(false);setStatus('');setReview(false);setRemovePending(false);removalSnapshot.current=null;setReplaceLocal(false);setLimit(6);},[]);
  useFocusEffect(useCallback(()=>{
   const a=AppState.addEventListener('change',s=>{if(s==='background'||s==='inactive'){if(!PersonalCodexService.isPicking())clear();else{setPass('');setConfirm('');setReview(false);}}});
   const visibility=()=>{if(document.hidden){if(!PersonalCodexService.isPicking())clear();else{setPass('');setConfirm('');setReview(false);}}};
@@ -31,10 +32,19 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
   try{const file=PersonalCodexService.readLocal();if(file){setSealed(file);setMode('open');}else setStatus('No local codex found.');}
   catch(e){setStatus(e instanceof Error?e.message:'Could not open local codex.');}
  }
- function removeLocal(){
+ function requestRemoval(){
   if(running.current)return;
-  try{PersonalCodexService.removeLocal();setRemovePending(false);setStatus('Local encrypted copy removed. Downloaded copies and current session notes are unchanged.');}
-  catch(e){setStatus(e instanceof Error?e.message:'Could not remove local codex.');}
+  if(removePending){removalSnapshot.current=null;setRemovePending(false);return;}
+  try{const expected=PersonalCodexService.readLocal();if(expected===null){setStatus('No local codex found.');return;}removalSnapshot.current=expected;setRemovePending(true);setStatus('');}
+  catch(e){setStatus(e instanceof Error?e.message:'Could not verify local codex.');}
+ }
+ async function removeLocal(){
+  if(running.current||!removePending||removalSnapshot.current===null)return;
+  const ticket=++epoch.current,expected=removalSnapshot.current;
+  running.current=true;setBusy(true);removalSnapshot.current=null;setRemovePending(false);
+  try{await PersonalCodexService.removeLocal(expected);if(epoch.current===ticket)setStatus('Local encrypted copy removed. Downloaded copies and current session notes are unchanged.');}
+  catch(e){if(epoch.current===ticket)setStatus(e instanceof Error?e.message:'Could not remove local codex.');}
+  finally{if(epoch.current===ticket){running.current=false;setBusy(false);}}
  }
  const nonempty=notes.filter(n=>n.note.trim());
  async function choose(){
@@ -87,15 +97,15 @@ export function PersonalCodexPanel({notes,onChange}:{notes:PersonalAssociation[]
    <View style={s.row}>
     <Pressable accessibilityRole="button" disabled={busy||!nonempty.length} onPress={()=>{setStatus('');setRemovePending(false);setReplaceLocal(false);setMode('store');}} style={[s.button,(busy||!nonempty.length)&&{opacity:.45}]}><Text style={s.buttonText}>{localExists?'Update local encrypted codex':'Save local encrypted codex'}</Text></Pressable>
     {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={openLocal} style={s.button}><Text style={s.buttonText}>Open local encrypted codex</Text></Pressable>:null}
-    {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={()=>setRemovePending(v=>!v)} style={s.button}><Text style={s.buttonText}>Remove local copy…</Text></Pressable>:null}
+    {localExists?<Pressable accessibilityRole="button" disabled={busy} onPress={requestRemoval} style={s.button}><Text style={s.buttonText}>Remove local copy…</Text></Pressable>:null}
    </View>
-   {removePending?<View style={s.entry}><Text style={s.note}>Remove only the encrypted copy stored on this device? Current session notes and external files will remain.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={removeLocal} style={s.button}><Text style={s.buttonText}>Confirm remove local codex</Text></Pressable></View>:null}
+   {removePending?<View style={s.entry}><Text style={s.note}>Remove only the encrypted copy stored on this device? Current session notes and external files will remain.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={()=>void removeLocal()} style={s.button}><Text style={s.buttonText}>Confirm remove local codex</Text></Pressable></View>:null}
   </View>:null}
   {busy?<Text accessibilityLiveRegion="polite" style={s.note}>Processing locally…</Text>:null}
   {status?<Text accessibilityLiveRegion="polite" style={s.note}>{status}</Text>:null}
-  {nonempty.length>0?<Pressable accessibilityRole="button" accessibilityState={{expanded:review}} onPress={()=>setReview(v=>!v)} style={s.button}><Text style={s.buttonText}>{review?'Hide':'Review'} all {nonempty.length} codex associations</Text></Pressable>:null}
-  {review?nonempty.slice(0,limit).map(n=><View key={n.motifId} style={s.entry}><Text style={s.title}>{n.motifId.replace(/-/g,' ')}</Text><TextInput accessibilityLabel={'Edit codex '+n.motifId} multiline autoCorrect={false} autoComplete="off" maxLength={PERSONAL_NOTE_LIMIT} value={n.note} onChangeText={note=>onChange(latest.current.map(a=>a.motifId===n.motifId?{...a,note}:a))} style={s.input}/><Pressable accessibilityRole="button" onPress={()=>onChange(latest.current.filter(a=>a.motifId!==n.motifId))} style={s.button}><Text style={s.buttonText}>Remove {n.motifId} from this session</Text></Pressable></View>):null}
-  {review&&nonempty.length>limit?<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+6)} style={s.button}><Text style={s.buttonText}>Reveal more notes</Text></Pressable>:null}
+  {notes.length>0?<Pressable accessibilityRole="button" accessibilityState={{expanded:review}} onPress={()=>setReview(v=>!v)} style={s.button}><Text style={s.buttonText}>{review?'Hide':'Review'} all {notes.length} codex associations</Text></Pressable>:null}
+  {review?notes.slice(0,limit).map(n=><View key={n.motifId} style={s.entry}><Text style={s.title}>{n.motifId.replace(/-/g,' ')}</Text><TextInput accessibilityLabel={'Edit codex '+n.motifId} multiline autoCorrect={false} autoComplete="off" maxLength={PERSONAL_NOTE_LIMIT} editable={!busy} value={n.note} onChangeText={note=>onChange(latest.current.map(a=>a.motifId===n.motifId?{...a,note}:a))} style={s.input}/><Pressable accessibilityRole="button" disabled={busy} onPress={()=>onChange(latest.current.filter(a=>a.motifId!==n.motifId))} style={s.button}><Text style={s.buttonText}>Remove {n.motifId} from this session</Text></Pressable></View>):null}
+  {review&&notes.length>limit?<Pressable accessibilityRole="button" onPress={()=>setLimit(n=>n+6)} style={s.button}><Text style={s.buttonText}>Reveal more notes</Text></Pressable>:null}
   {review?<Text style={s.note}>Editing or removing a note here does not change previous copies. Updates preserve unseen saved symbols; to persist removals, unlock all saved notes, edit them, then explicitly replace the local copy. Export an independent copy first.</Text>:null}
  </View>;
 }
