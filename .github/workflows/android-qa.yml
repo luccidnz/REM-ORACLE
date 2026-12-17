@@ -53,6 +53,8 @@ jobs:
           cd "$RUNNER_TEMP/rem-oracle-qa"
           npx expo prebuild --platform android --no-install
           grep -E "applicationId[[:space:]]+['\"]com\.tohungatech\.remoracle\.qa['\"]" android/app/build.gradle
+      - name: Provision and verify Android NDK before Gradle
+        run: bash scripts/ensure-android-ndk.sh 27.1.12297006
       - name: Assemble standalone ARM64 QA APK
         run: |
           cd "$RUNNER_TEMP/rem-oracle-qa/android"
