@@ -299,3 +299,22 @@ test('celestial background is shared, ignores translation, and cannot intercept 
  assert.match(shared,/raycast=\{\(\)=>null\}/);
  assert.equal((shared.match(/<points\b/g)||[]).length,1);
 });
+
+test('signature gallery preserves filtered scope and stable order within each visual identity group',async()=>{
+ const {atlasSignatureOrder}=await import('../.core-build/src/core/map/atlasDiscovery.js');
+ const {orbFamilies}=await import('../.core-build/src/core/map/orbAppearance.js');
+ for(let n=1;n<=100;n++){
+  const input=Array.from({length:n},(_,i)=>({id:'gallery-'+(n*31+i),rank:i}));
+  const result=atlasSignatureOrder(input);
+  assert.equal(result.length,input.length);
+  assert.deepEqual(new Set(result.map(d=>d.id)),new Set(input.map(d=>d.id)));
+  assert.deepEqual(atlasSignatureOrder(input),result);
+  assert.equal(atlasSignatureOrder([...input,input[0]]).length,input.length);
+  for(let i=1;i<result.length;i++){
+   const a=orbAppearance(result[i-1].id),b=orbAppearance(result[i].id);
+   const order=orbFamilies.indexOf(a.family)-orbFamilies.indexOf(b.family)||a.paletteIndex-b.paletteIndex;
+   assert.ok(order<=0);
+   if(order===0)assert.ok(result[i-1].rank<result[i].rank);
+  }
+ }
+});
