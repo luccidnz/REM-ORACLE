@@ -5,7 +5,7 @@ import type { DreamRecord, DreamConnection } from '@/core/models';
 import {DreamSearchShortcuts} from '@/components/ui/DreamSearchShortcuts';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
-import { unvisitedPool,journeyProgress } from '@/core/map/explorationTrail';
+import { journeyProgress } from '@/core/map/explorationTrail';
 import { compareDreams } from '@/core/map/livingUniverse';
 import { orbAppearance,orbFamilyLabels,orbColourName } from '@/core/map/orbAppearance';
 import { colours, typography } from '@/theme/tokens';
@@ -16,9 +16,9 @@ const lenses: { key: Lens; label: string }[] = [
   { key: 'lucid', label: 'Lucid' }, { key: 'linked', label: 'Connected' }, {key:'visited',label:'This journey'}, {key:'unvisited',label:'Unexplored'},
 ];
 
-export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose,initialLens='all',visitedIds=[],onRestartJourney }: {
+export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, onClose,initialLens='all',visitedIds=[],onRestartJourney,onRediscover }: {
   dreams: DreamRecord[]; connections: DreamConnection[]; selectedId: string | null; initialLens?:Lens;visitedIds?:readonly string[];onRestartJourney?:()=>void;
-  onSelect: (dream: DreamRecord) => void; onClose: () => void;
+  onSelect: (dream: DreamRecord) => void; onClose: () => void;onRediscover?:(pool:readonly DreamRecord[])=>void;
 }) {
   const {height,fontScale}=useWindowDimensions();
   const compact=height<550||fontScale>1.35;
@@ -29,7 +29,7 @@ export function DreamAtlasPicker({ dreams, connections, selectedId, onSelect, on
   const visited=useMemo(()=>new Set(visitedIds),[visitedIds]);
   const progress=useMemo(()=>journeyProgress(dreams,visitedIds),[dreams,visitedIds]);
   const results = useMemo(() => filterAtlasDreams(dreams, query, lens, linked,visited), [dreams, query, lens, linked,visited]);
-  const surprise = () => { const dream = rediscoverDream(lens==='all'||lens==='unvisited'?unvisitedPool(results,visitedIds):results, selectedId); if (dream) onSelect(dream); };
+  const surprise = () => { if(onRediscover){onRediscover(results);return;} const dream = rediscoverDream(results, selectedId); if (dream) onSelect(dream); };
   const searchControls=<>
           <TextInput accessibilityLabel="Search map dreams" value={query} onChangeText={setQuery} placeholder="Title, symbol, date, memory…" placeholderTextColor={colours.textMuted} style={styles.search} />
           <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:6}}><Text style={[styles.sub,{flex:1}]}>Try symbol:river, form:rift, feeling:calm or waking:relieved.</Text>{query?<Pressable accessibilityRole="button" accessibilityLabel="Clear Atlas search" onPress={()=>setQuery('')} style={styles.close}><WebSafeIcon name="close-circle" size={22} color={colours.textMuted}/></Pressable>:null}</View>
