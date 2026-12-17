@@ -9,22 +9,24 @@ import {colours,typography} from '@/theme/tokens';
 export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;title:string;reduceMotion:boolean;onEnter:()=>void;onCancel:()=>void}){
  const progress=useRef(new Animated.Value(0)).current;
  const finished=useRef(false);
+ const generation=useRef(0);
  const actions=useRef({onEnter,onCancel});actions.current={onEnter,onCancel};
  const portal=useMemo(()=>portalChoreography(id),[id]);
  const canEnter=(state=AppState.currentState)=>portalCanEnter(state,Platform.OS==='web'&&typeof document!=='undefined'&&document.hidden);
  const shape=portal.appearance;
  const {width,height,fontScale}=useWindowDimensions();
- const compact=height<480||fontScale>1.4;
+ const compact=height<540||fontScale>1.25;
  const size=Math.min(width*.78,height*(compact?.28:.45),340),unit=size/3.8;
  useEffect(()=>{
+  const ticket=++generation.current;
   finished.current=false;progress.setValue(0);
   const animation=Animated.timing(progress,{toValue:1,duration:reduceMotion?120:portal.duration,easing:Easing.inOut(Easing.cubic),useNativeDriver:Platform.OS!=='web'});
-  const abort=()=>{if(!finished.current){finished.current=true;animation.stop();actions.current.onCancel();}};
+  const abort=()=>{if(generation.current===ticket&&!finished.current){finished.current=true;animation.stop();actions.current.onCancel();}};
   const app=AppState.addEventListener('change',state=>{if(!canEnter(state))abort();});
   const visibility=()=>{if(!canEnter())abort();};
   if(Platform.OS==='web'&&typeof document!=='undefined')document.addEventListener('visibilitychange',visibility);
-  if(canEnter())animation.start(({finished:done})=>{if(done&&!finished.current){finished.current=true;if(canEnter())actions.current.onEnter();else actions.current.onCancel();}});else abort();
-  return()=>{finished.current=true;animation.stop();app.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);};
+  if(canEnter())animation.start(({finished:done})=>{if(done&&generation.current===ticket&&!finished.current){finished.current=true;if(canEnter())actions.current.onEnter();else actions.current.onCancel();}});else abort();
+  return()=>{if(generation.current===ticket){generation.current++;finished.current=true;}animation.stop();app.remove();if(Platform.OS==='web'&&typeof document!=='undefined')document.removeEventListener('visibilitychange',visibility);};
  },[id,progress,reduceMotion,portal.duration]);
  const skip=()=>{if(!finished.current){finished.current=true;progress.stopAnimation();if(canEnter())actions.current.onEnter();else actions.current.onCancel();}};
  const cancel=()=>{if(!finished.current){finished.current=true;progress.stopAnimation();actions.current.onCancel();}};
@@ -44,7 +46,7 @@ export function DreamPortal({id,title,reduceMotion,onEnter,onCancel}:{id:string;
    {!reduceMotion?<Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center',opacity:echoOpacity,transform:[{scale:portal.echoScale},{rotate:portal.echoOffset+'deg'}]}]}><MoodSeal dreamId={id} size={size*.69} bare/></Animated.View>:null}
    <Animated.View style={{opacity:progress.interpolate({inputRange:[0,.45,1],outputRange:[1,.6,0]})}}><MoodSeal dreamId={id} size={size*.47} bare/></Animated.View>
   </Animated.View>
-  <View style={[styles.copy,compact&&styles.compactCopy]}><View pointerEvents="none" accessible={false} style={styles.thresholdRule}><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/><View style={[styles.thresholdMark,{borderColor:shape.glow}]}/><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/></View><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
+  <View testID="portal-actions" style={[styles.copy,compact&&styles.compactCopy]}><View pointerEvents="none" accessible={false} style={styles.thresholdRule}><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/><View style={[styles.thresholdMark,{borderColor:shape.glow}]}/><View style={[styles.thresholdLine,{backgroundColor:shape.glow+'70'}]}/></View><Text style={[styles.kicker,{color:shape.glow}]}>{portal.label.toUpperCase()}</Text><Text numberOfLines={2} style={styles.title}>{title}</Text><View style={styles.actions}><Pressable accessibilityRole="button" onPress={cancel} style={styles.button}><Text style={styles.label}>Cancel</Text></Pressable><Pressable accessibilityRole="button" onPress={skip} style={[styles.button,{borderColor:shape.glow}]}><Text style={styles.label}>Enter now</Text></Pressable></View></View>
  </SafeAreaView></Modal>;
 }
 const styles=StyleSheet.create({
