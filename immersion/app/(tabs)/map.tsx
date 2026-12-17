@@ -213,7 +213,7 @@ export default function DreamMapScreen() {
     if(!destination)return;
     setTrail({...trail,cursor:destination.cursor});setQuiet(false);setSelectedDream(destination.id);
   };
-  const nextEcho=unseenNeighbour(selectedNeighbours,visited,selectedDreamId);
+  const nextEcho=unseenNeighbour(selectedNeighbours,visited,selectedDreamId,previousDream?.id??null);
   useEffect(()=>{if(selectedDreamId&&visibleIds.has(selectedDreamId)){setTrail(old=>recordDreamTrail(old,selectedDreamId));setVisited(old=>rememberVisit(old,selectedDreamId));}},[selectedDreamId,visibleIds]);
   useEffect(()=>{setTrail(old=>pruneDreamTrail(old,new Set(dreamLookup.keys())));setVisited(old=>old.filter(id=>dreamLookup.has(id)));rediscoveryHistory.current=rediscoveryHistory.current.filter(id=>dreamLookup.has(id));},[dreamLookup]);
   const selectedConnectionCount = useMemo(() => selectedDream
