@@ -407,10 +407,15 @@ try{
  await label('Focus Browser smoke river').waitFor();
  await label('Focus Browser smoke river').getByText(/ · 2 dreams$/).first().waitFor();
  await capture('tenth-light-recurring-atlas');
+ await label('Filter recurring symbol:water').click();
+ await label('Focus Browser smoke ocean').waitFor();
+ await label('Focus Browser smoke river').waitFor();
+ await capture('eleventh-light-motif-drilldown');
  await label('Search map dreams').fill('title:ocean');
  await label('Focus Browser smoke ocean').waitFor();
  assert.equal(await label('Focus Browser smoke river').count(),0);
  await label('Clear Atlas search').click();
+ await label('All recurring motifs').click();
  await text('This journey').click();
  await label('Focus Browser smoke ocean').waitFor();
  await label('Focus Browser smoke river').waitFor();
