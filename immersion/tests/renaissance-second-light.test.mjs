@@ -338,3 +338,12 @@ test('reversible dream trail preserves exact repeated visits, scoped skips and f
  let bounded=emptyDreamTrail();for(let i=0;i<100;i++)bounded=recordDreamTrail(bounded,String(i));
  assert.equal(bounded.entries.length,24);assert.equal(bounded.cursor,23);assert.equal(bounded.entries[0],'76');
 });
+
+test('echo exploration prioritises unvisited neighbours and avoids immediate reversal when possible',async()=>{
+ const {unseenNeighbour}=await import('../.core-build/src/core/map/explorationTrail.js');
+ const a={id:'a'},b={id:'b'},c={id:'c'};
+ assert.equal(unseenNeighbour([a,b,c],['a','b'],'b','a'),c);
+ assert.equal(unseenNeighbour([a,b,c],['a','b','c'],'b','a'),c);
+ assert.equal(unseenNeighbour([a,b],['a','b'],'b','a'),a);
+ assert.equal(unseenNeighbour([b],['b'],'b','a'),undefined);
+});
