@@ -17,6 +17,8 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
  // centre while making siblings less like repeated copies of one sculpture.
  const signature=Math.sin(a.phase*3.17+a.tilt*7.1);
  const flare=.5+.5*Math.cos(a.phase*5.13+a.spread*2.9);
+ const fracture=.5+.5*Math.sin(a.phase*4.73+a.stretch*8.2);
+ const asymFlow=Math.sin(a.phase*2.19+a.spread*5.7);
  const steps=quality==='high'?32:quality==='balanced'?22:14;
  const sides=quality==='high'?10:quality==='balanced'?8:6;
  // Fixed family scale preserves the silhouette at every LOD. These two
@@ -33,7 +35,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // at a threshold. This avoids suddenly twisted ring seams.
    let previous:P|null=null;
    const frames=Array.from({length:steps+1},(_,i)=>{
-     const u=i/steps,p=path(u),lo=path(Math.max(0,u-.001)),hi=path(Math.min(1,u+.001));
+     const u=i/steps,p=path(i===steps?0:u),lo=path((u-.001+1)%1),hi=path((u+.001)%1);
      const tangent=unit(hi.map((v,j)=>v-lo[j]!) as P);
      const up:P=Math.abs(tangent[1])>.85?[1,0,0]:[0,1,0];
      const projected=previous?previous.map((v,j)=>v-dot(previous!,tangent)*tangent[j]!) as P:cross(tangent,up);
@@ -41,13 +43,17 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
      const b=unit(cross(tangent,n));previous=n;
      return {p,n,b,r:radius(u)};
    });
+   // Close the transported braid frame by distributing residual roll.
+   const first=frames[0]!,last=frames[steps]!;
+   const correction=Math.atan2(dot(first.n,last.b),dot(first.n,last.n));
    const base=positions.length/3;
    grid(sheet,steps,sides,(u,v)=>{
-     const {p,n,b,r}=frames[Math.round(u*steps)]!,angle=tau*v;
+     const {p,n,b,r}=frames[Math.round(u*steps)]!,angle=tau*v+correction*u;
      return p.map((x,k)=>x+r*(n[k]!*Math.cos(angle)+b[k]!*Math.sin(angle))) as P;
    });
    // UVs stay split, but the geometric normals at the closed seam must agree.
    for(let i=0;i<=steps;i++)seams.push([base+i*(sides+1),base+i*(sides+1)+sides]);
+   for(let j=0;j<=sides;j++)seams.push([base+j,base+steps*(sides+1)+j]);
  };
  const crystal=(sheet:number,centre:P,rx:number,ry:number,rz:number,angle:number,n:number)=>{
    // Closed faceted bipyramid; duplicate face vertices deliberately for hard normals.
@@ -69,8 +75,8 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
   });
   grid(sheet,steps,sides,(u,v)=>{
    const {p,n,b}=frames[Math.round(u*steps)]!;
-   const angle=roll+u*2.7+a.phase*.3;
-   const w=(v-.5)*2*width(u),fold=.16*Math.sin(v*Math.PI*2)*Math.sin(u*Math.PI);
+   const angle=roll+u*2.7+a.phase*.3+.28*asymFlow*Math.sin(u*tau+sheet);
+   const w=(v-.5)*2*width(u)*(1+.16*signature*Math.sin(u*tau+sheet)*(2*v-1)),fold=(.10+.06*fracture)*Math.sin(v*Math.PI*2)*Math.sin(u*Math.PI);
    return p.map((x,j)=>x+w*(n[j]!*Math.cos(angle)+b[j]!*Math.sin(angle))+fold*b[j]!) as P;
   });
  };
@@ -79,9 +85,9 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // Two opposing saddle membranes curl around an open aperture.
    for(let s=0;s<2;s++)grid(s,steps,sides,(u,v)=>{
     const t=(u-.5)*2.6,side=s===0?1:-1,w=(v-.5)*2;
-    const aperture=.29+.25*Math.cos(t*1.2),width=(.24+.63*Math.sin(Math.PI*u))*(1+.14*Math.sin(t*5+a.phase));
+    const aperture=.31+.24*Math.cos(t*1.2)+.085*asymFlow*side*Math.sin(Math.PI*u),width=(.23+.60*Math.sin(Math.PI*u))*(1+.17*Math.sin(t*5+a.phase+side*.9));
     const curl=w*(1.05+.42*flare)+side*t*(.52+.22*signature)+a.phase*.23;
-    return [side*aperture+w*width*Math.cos(curl)+bend*t,t+.19*Math.sin(w*2.2+t*2.3)*Math.sin(Math.PI*u),side*w*width*Math.sin(curl)+.25*Math.sin(t*2.5+a.phase)];
+    return [side*aperture+w*width*Math.cos(curl)+bend*t,t+.19*Math.sin(w*2.2+t*2.3)*Math.sin(Math.PI*u),side*w*width*Math.sin(curl)+.21*Math.sin(t*2.5+a.phase)+.07*fracture*Math.sin(w*3+t*4)];
    });
    blade(2,u=>[.18*Math.sin(u*6+a.phase),(u-.5)*2.45,.30*Math.cos(u*5+a.phase)],u=>.06+.14*Math.sin(Math.PI*u),.7);
    break;
@@ -89,9 +95,9 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // Noncircular interwoven trajectories, offset in three spatial axes.
    for(let s=0;s<3;s++)tube(s,u=>{
     const t=u*tau,offset=s*tau/3,angle=t+offset+a.phase;
-    const x=(.78+.17*Math.cos(3*t+offset))*Math.sin(angle),y=1.05*Math.sin(2*t+offset*.6)+.10*signature*Math.sin(3*t+offset),z=(.52+.14*asymmetry)*Math.cos(3*t+offset);
+    const x=(.73+.20*Math.cos(3*t+offset))*Math.sin(angle),y=.99*Math.sin(2*t+offset*.6)+.13*signature*Math.sin(3*t+offset),z=(.49+.15*asymmetry)*Math.cos(3*t+offset)+.09*asymFlow*Math.sin(t+offset);
     return [x+bend*y*.4,y+.11*Math.cos(angle),z+twist*x*.3];
-   },u=>.065+.045*Math.pow(.5+.5*Math.sin(u*tau*3+s+a.phase),2));
+   },u=>.055+.053*Math.pow(.5+.5*Math.sin(u*tau*3+s+a.phase),2));
    break;
   case 'calyx':
    // A mineral seed nested in asymmetric curved plates, not a crystal bouquet.
@@ -99,8 +105,8 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // Five folded plates, each ten triangles: retain the exact 62-triangle mineral budget.
    for(let s=0;s<5;s++)grid(s+1,5,1,(u,v)=>{
     const angle=s*tau/5+a.phase+(u-.5)*(1.35+.9*flare)+twist+.12*signature*Math.sin(u*tau+s);
-    const r=.36+.64*Math.sin(Math.PI*u),w=(v-.5)*2;
-    const shell=.16+.34*Math.sin(Math.PI*u);
+    const r=.36+(.58+.06*Math.sin(s*2.4+a.phase))*Math.sin(Math.PI*u),w=(v-.5)*2;
+    const shell=.15+(.29+.07*fracture*Math.cos(s*1.8+a.phase))*Math.sin(Math.PI*u);
     return [Math.cos(angle)*r+Math.sin(angle)*w*shell,-1.05+u*2.10+.14*Math.cos(w*2.3+angle),Math.sin(angle)*r-Math.cos(angle)*w*shell+.10*Math.sin(w*3)*Math.sin(Math.PI*u)];
    });
    break;
@@ -108,7 +114,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    // A fault system with suspended plates and a torn central gap.
    for(let s=0;s<5;s++){
     const side=s%2===0?1:-1,y=(s-2)*.40+.07*signature*Math.sin(s*2.4),angle=a.phase+s*(1.65+.45*flare);
-    crystal(s,[side*(.44+.13*Math.sin(angle)),y,.30*Math.cos(angle)],.24+.11*character,.43+.12*Math.cos(angle),.30,angle,4);
+    crystal(s,[side*(.42+.16*Math.sin(angle)),y,.32*Math.cos(angle)],.21+.12*character+.035*fracture*Math.sin(s*2.7),.40+.14*Math.cos(angle),.25+.07*Math.sin(angle+a.phase),angle,4);
    }
    // One torn ribbon uses precisely the original rift tube's triangle budget.
    blade(5,u=>[(.28+.38*Math.sin(u*Math.PI))*Math.cos(u*4.2+a.phase),(u-.5)*2.45,.30*Math.sin(u*6+a.phase)],u=>.07+.25*Math.sin(Math.PI*u),.8);
@@ -116,7 +122,7 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
   case 'drift':
    // Broad ink ribbons stretch away from a shared origin, with open voids.
    for(let s=0;s<5;s++)blade(s,u=>{
-    const t=a.phase+s*tau/5+u*(1.1+.9*character)+.19*signature*Math.sin(u*tau+s),r=.12+u*(.84+.18*flare);
+    const t=a.phase+s*tau/5+u*(1.1+.9*character)+.24*signature*Math.sin(u*tau+s),r=.12+u*(.79+.15*flare+.07*asymFlow*Math.sin(s*2.1));
     return [r*Math.cos(t)+bend*u,(u-.5)*1.75+.30*Math.sin(t*1.8),r*Math.sin(t)+twist*u*u];
    },u=>(.04+.30*Math.pow(Math.sin(Math.PI*u),.8))*(1-.35*u),s*.8);
    break;
@@ -192,7 +198,18 @@ export function astralLines(a:OrbAppearance,max=100,outlineOnly=false){
 
 // Merge only explicitly paired seam normals; preserve crystal facet edges and UVs.
 export function smoothAstralSeams(normals:Float32Array|number[],seams:readonly (readonly [number,number])[]){
- for(const [a,b] of seams){const i=a*3,j=b*3,x=normals[i]!+normals[j]!,y=normals[i+1]!+normals[j+1]!,z=normals[i+2]!+normals[j+2]!,d=Math.hypot(x,y,z);if(!Number.isFinite(d)||d<1e-8)continue;normals[i]=normals[j]=x/d;normals[i+1]=normals[j+1]=y/d;normals[i+2]=normals[j+2]=z/d;}return normals;
+ // Average each connected seam group once, including shared corners.
+ const parent=new Map<number,number>();
+ const find=(id:number):number=>{let root=id;while(parent.has(root)&&parent.get(root)!==root)root=parent.get(root)!;let cur=id;while(parent.has(cur)&&parent.get(cur)!==root){const next=parent.get(cur)!;parent.set(cur,root);cur=next;}return root;};
+ for(const [a,b] of seams){if(!parent.has(a))parent.set(a,a);if(!parent.has(b))parent.set(b,b);parent.set(find(b),find(a));}
+ const groups=new Map<number,number[]>();
+ for(const id of parent.keys()){const root=find(id),members=groups.get(root)??[];members.push(id);groups.set(root,members);}
+ for(const members of groups.values()){
+  let x=0,y=0,z=0;for(const id of members){x+=normals[id*3]!;y+=normals[id*3+1]!;z+=normals[id*3+2]!;}
+  const d=Math.hypot(x,y,z);if(!Number.isFinite(d)||d<1e-8)continue;
+  for(const id of members){normals[id*3]=x/d;normals[id*3+1]=y/d;normals[id*3+2]=z/d;}
+ }
+ return normals;
 }
 
 export function astralEngraving(a:OrbAppearance,detail=48){
