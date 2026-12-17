@@ -1,4 +1,5 @@
 import { compileDreamQuery, type DreamSearchable } from './dreamSearch.js';
+import {orbAppearance,orbFamilies} from './orbAppearance.js';
 import {dateValue} from './riverOfTime.js';
 export type AtlasLens = 'all' | 'kept' | 'lucid' | 'linked' | 'visited' | 'unvisited' | 'recurring';
 
@@ -110,4 +111,14 @@ export function rediscoverJourney<T extends {id:string}>(dreams:readonly T[],vis
  // Include the current dream in the cycle's scope, so its history is
  // recycled alongside the other candidates, not permanently excluded.
  return rediscoverCycle(unique,prior,current,random);
+}
+
+// Visual arrangement only: preserve the supplied filter scope, retain each
+// record once, and keep existing Atlas rank within the same form/colour.
+export function atlasSignatureOrder<T extends {id:string}>(dreams:readonly T[]):T[]{
+ const unique=[...new Map(dreams.map(d=>[d.id,d])).values()];
+ return unique.map((dream,index)=>{
+  const a=orbAppearance(dream.id);
+  return {dream,index,form:orbFamilies.indexOf(a.family),hue:a.paletteIndex};
+ }).sort((a,b)=>a.form-b.form||a.hue-b.hue||a.index-b.index).map(x=>x.dream);
 }
