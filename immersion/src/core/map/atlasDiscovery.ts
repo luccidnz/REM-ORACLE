@@ -68,13 +68,13 @@ export function rediscoverJourney<T extends {id:string}>(dreams:readonly T[],vis
  const alternatives=unique.filter(d=>d.id!==current);
  const eligible=alternatives.length?alternatives:unique;
  const seen=new Set(visited);
+ const prior=current&&unique.some(d=>d.id===current)?[...new Set([...history,current])]:history;
  const unseen=eligible.filter(d=>!seen.has(d.id));
  if(unseen.length){
   const dream=rediscoverDream(unseen,current,random);
-  return {dream,history:dream?[...new Set([...history,dream.id])]:[...history]};
+  return {dream,history:dream?[...new Set([...prior,dream.id])]:[...prior]};
  }
  // Include the current dream in the cycle's scope, so its history is
  // recycled alongside the other candidates, not permanently excluded.
- const prior= current&&unique.some(d=>d.id===current)?[...new Set([...history,current])]:history;
  return rediscoverCycle(unique,prior,current,random);
 }
