@@ -174,3 +174,37 @@ test('recurring motif drilldown composes with search and distinguishes symbol fr
  assert.deepEqual(filterAtlasDreams(scene,'title:c','recurring',new Map(),new Set(),index,'theme:water').map(d=>d.id),['c']);
  assert.deepEqual(filterAtlasDreams(scene,'title:c','recurring',new Map(),new Set(),index,'symbol:water'),[]);
 });
+
+test('organic sculpture meshes preserve triangle budgets, finite bounds and closed braid rings at every LOD',()=>{
+ const expected={veil:[504,1056,1920],helix:[504,1056,1920],calyx:[62,62,62],rift:[208,392,680],drift:[840,1760,3200]};
+ const families=new Set();
+ for(let i=0;i<240;i++){
+  const a=orbAppearance('closed-braid-qa-'+i);families.add(a.family);
+  for(const [q,quality] of ['battery','balanced','high'].entries()){
+   const m=astralMesh(a,quality);
+   assert.equal(m.indices.length/3,expected[a.family][q]);
+   assert.ok(m.positions.every(Number.isFinite));
+   for(let j=0;j<m.positions.length;j+=3)assert.ok(Math.hypot(...m.positions.slice(j,j+3))<=2.1);
+   for(const [u,v] of m.seams)assert.ok(Math.hypot(...[0,1,2].map(k=>m.positions[u*3+k]-m.positions[v*3+k]))<1e-7);
+   if(a.family==='helix')assert.ok(m.seams.length>=3*(15+7));
+   for(let j=0;j<m.indices.length;j+=3){
+    const [p,r,s]=m.indices.slice(j,j+3).map(n=>m.positions.slice(n*3,n*3+3));
+    const u=r.map((v,k)=>v-p[k]),v=s.map((x,k)=>x-p[k]);
+    assert.ok(Math.hypot(u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0])>1e-12);
+   }
+  }
+ }
+ assert.equal(families.size,5);
+});
+test('connected seam corner normals are averaged once and independent of seam order',async()=>{
+ const {smoothAstralSeams}=await import('../.core-build/src/core/map/astralGeometry.js');
+ const a=[1,0,0,0,1,0,0,0,1,1,0,0,0,-1,0];
+ const pairs=[[0,1],[2,3],[0,2],[1,3]];
+ const left=smoothAstralSeams(a.slice(),pairs),right=smoothAstralSeams(a.slice(),pairs.slice().reverse());
+ for(let i=0;i<4;i++){
+  assert.ok(Math.hypot(...left.slice(i*3,i*3+3))>0.99999);
+  for(let k=0;k<3;k++)assert.ok(Math.abs(left[i*3+k]-left[k])<1e-10);
+ }
+ for(let i=0;i<a.length;i++)assert.ok(Math.abs(left[i]-right[i])<1e-10);
+ assert.deepEqual(left.slice(12),a.slice(12));
+});
