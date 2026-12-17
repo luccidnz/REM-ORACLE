@@ -251,6 +251,13 @@ try{
  await label('Locate dream on map').click();
  await waitText('Dream Map');
  await page.emulateMedia({reducedMotion:'no-preference'});
+ await page.setViewportSize({width:480,height:300});
+ await label('Enter dream portal').click();
+ await page.getByTestId('portal-actions').filter({visible:true}).first().getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByTestId('portal-actions').filter({visible:true}).first().waitFor({state:'hidden'});
+ await page.waitForTimeout(1300);
+ await page.getByTestId('dream-focus').filter({visible:true}).first().waitFor();
+ await page.setViewportSize({width:412,height:840});
  await label('Enter dream portal').click();
  await text('Enter now').waitFor({state:'visible'});
  await page.getByTestId('portal-astral-field').filter({visible:true}).first().waitFor();
