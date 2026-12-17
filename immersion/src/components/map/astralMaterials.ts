@@ -247,16 +247,35 @@ export const orbFragment = `
         colour+=uAccent*fresnel*.18;
       }
     }
-    // Distinct material signatures inside the natural finish: broad low-frequency
-    // fields, not another shared polished rim. Reuse existing field calculations.
+    // Eighth Light: five optical identities with distinct spatial frequency,
+    // dark/light distribution and pigment response. No new texture samples,
+    // geometry, draw calls or time-dependent high-frequency flashing.
     if(uFinish<.5){
       float signatureField=.5+.5*sin(t*(4.0+2.0*sin(uPhase*3.17))+w*3.1+vSheet*.72+uPhase);
-      float quiet= smoothstep(.18,.75,signatureField);
-      if(uFamily<.5) colour=mix(colour*.68,colour+uAccent*.095,quiet);
-      else if(uFamily<1.5) colour+=uRim*pow(signatureField,9.0)*(.10+.12*face);
-      else if(uFamily<2.5) colour=mix(colour*.58,colour+uBody*.12,quiet);
-      else if(uFamily<3.5) colour*=.58+.42*quiet;
-      else colour=mix(colour*.48,colour+uAccent*.07,quiet*quiet);
+      float quiet=smoothstep(.18,.75,signatureField);
+      if(uFamily<.5){
+        // Iridescent translucent membranes, soft torn edges.
+        colour=mix(colour*.55,colour+mix(uAccent,uRim,spectral)*.19,quiet);
+        alpha*=.74+.26*quiet;
+      }else if(uFamily<1.5){
+        // Conductive braid: discontinuous counter-flowing channels.
+        float counter=pow(.5+.5*cos(t*14.0+w*7.0+uPhase-vSheet*1.8),6.0);
+        colour=colour*(.66+.34*volumeLight)+mix(uBody,uRim,.42)*counter*(.12+.25*quiet);
+      }else if(uFamily<2.5){
+        // Pounamu-like cloudy mineral depth, not a polished metallic shell.
+        colour=mix(colour*.72,uBody*(.20+.50*volumeLight),quiet*.64);
+        colour+=mix(uAccent,uRim,.28)*inclusion*.13+uBody*softSpec*.18;
+      }else if(uFamily<3.5){
+        // Dark fracture plates, isolated luminous seams.
+        colour*=.45+.55*quiet;
+        colour+=mix(uBody,uAccent,.38)*glint*quiet*.21;
+      }else{
+        // Ink suspended in a dark fluid: broad pools, sparse pigment islands.
+        colour=mix(colour*.42,colour+uBody*.12,quiet*quiet);
+        colour+=uAccent*inclusion*(1.0-fresnel)*.13;
+      }
+      // A restrained common identity floor prevents dark colours vanishing.
+      colour+=uBody*.045;
     }
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
