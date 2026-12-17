@@ -285,6 +285,74 @@ export const orbFragment = `
   }
 `;
 
+
+// Dedicated low-cost fragment path. Same family IDs, palette, four finishes,
+// selection and translucency; fewer procedural fields than the full shader.
+// No texture fetches, new geometry, additional pass or high-frequency motion.
+export const batteryOrbFragment = `
+  varying vec2 vUv;
+  varying float vSheet;
+  varying vec3 vN;
+  varying vec3 vView;
+  uniform vec3 uBody;
+  uniform vec3 uRim;
+  uniform vec3 uAccent;
+  uniform float uTime;
+  uniform float uPhase;
+  uniform float uLucid;
+  uniform float uFocus;
+  uniform float uFamily;
+  uniform float uKept;
+  uniform float uResonance;
+  uniform float uFinish;
+  void main(){
+    float t=vUv.x,w=2.0*vUv.y-1.0;
+    vec3 n=normalize(vN+vec3(0.0,0.0,.001));
+    if(!gl_FrontFacing)n=-n;
+    vec3 v=normalize(vView+vec3(0.0,0.0,.0001));
+    float face=clamp(dot(n,vec3(-.49,.40,.77)),0.0,1.0);
+    float rim=1.0-clamp(abs(dot(n,v)),0.0,1.0);
+    rim*=rim;
+    float edge=smoothstep(.72,1.0,abs(w));
+    float field=sin(t*12.0+w*5.0+uPhase+vSheet);
+    float soft=.5+.5*field;
+    float trace=1.0-smoothstep(.035,.32,abs(field));
+    vec3 pigment=mix(uBody,uAccent,.24);
+    vec3 colour;
+    float alpha=1.0;
+    if(uFamily<.5){
+      colour=mix(uBody*.07,mix(uAccent,uRim,soft)*.48,smoothstep(.12,.85,soft))+uRim*rim*.20;
+      alpha=.28+.42*soft+.18*rim+.10*uFocus;
+    }else if(uFamily<1.5){
+      float braid=.5+.5*cos(t*15.0-w*8.0+uPhase+vSheet);
+      colour=uBody*(.075+.14*face)+mix(uAccent,uRim,.4)*braid*braid*braid*.55;
+    }else if(uFamily<2.5){
+      colour=mix(uBody*.10,pigment*.58,soft)*(.55+.45*face)+uAccent*trace*.08;
+    }else if(uFamily<3.5){
+      colour=uBody*(.065+.20*face)+uAccent*trace*.42;
+    }else{
+      colour=mix(uBody*.045,pigment*.44,soft*soft)+uRim*trace*soft*.11;
+    }
+    if(uFinish>.5&&uFinish<1.5){
+      float facet=floor(min(.999,face)*5.0)*.25;
+      colour=uBody*(.06+.39*facet)+mix(uRim,vec3(.84,.94,1.0),.55)*rim*.80+uAccent*trace*.24;
+      alpha=mix(alpha,1.0,.5);
+    }else if(uFinish>1.5&&uFinish<2.5){
+      colour=uBody*(.04+.13*soft)+mix(uAccent,uRim,.72)*(.13+.54*rim+.20*soft*soft);
+      if(uFamily<.5)alpha=.24+.44*soft+.18*rim;
+    }else if(uFinish>2.5){
+      colour=uBody*(.04+.13*face)+uRim*rim*.36+mix(vec3(.85,.12,.018),vec3(1.0,.64,.12),soft)*trace*.83;
+      alpha=mix(alpha,1.0,.4);
+    }
+    float pulse=.75+.25*cos(t*5.0-uTime*.25+uPhase);
+    colour+=uBody*.055+uRim*(.10*rim+.08*edge*pulse+.15*uFocus+.18*uResonance);
+    colour+=vec3(1.0,.72,.32)*uKept*edge*trace*.38;
+    colour+=vec3(1.0,.85,.55)*uLucid*trace*.045;
+    gl_FragColor=vec4(colour,clamp(alpha,0.0,1.0));
+    #include <colorspace_fragment>
+  }
+`;
+
 // The same shallow arc is used for the line vertices and their travelling pulses.
 export function threadLift(length: number, progress: number) {
   return 4 * progress * (1 - progress) * Math.min(length * 0.075, 0.42);
@@ -293,4 +361,7 @@ export function threadLift(length: number, progress: number) {
 // Static overview batches retain the exact family shader and per-ID palette.
 const batchVaryings=`varying vec3 vBody; varying vec3 vRim; varying vec3 vAccent; varying vec4 vMeta;`;
 export const batchOrbVertex=orbVertex.replace('attribute float sheet;',`attribute float sheet; attribute vec3 aBody; attribute vec3 aRim; attribute vec3 aAccent; attribute vec4 aMeta; ${batchVaryings}`).replace('vUv = uv;','vBody=aBody; vRim=aRim; vAccent=aAccent; vMeta=aMeta; vUv = uv;');
-export const batchOrbFragment=orbFragment.replace('uniform vec3 uBody;',batchVaryings+'\n#define uBody vBody').replace('uniform vec3 uRim;','#define uRim vRim').replace('uniform vec3 uAccent;','#define uAccent vAccent').replace('uniform float uPhase;','#define uPhase vMeta.x').replace('uniform float uLucid;','#define uLucid vMeta.y').replace('uniform float uFamily;','#define uFamily vMeta.z').replace('uniform float uKept;','#define uKept vMeta.w');
+const toBatchFragment=(source:string)=>source.replace('uniform vec3 uBody;',batchVaryings+'\n#define uBody vBody').replace('uniform vec3 uRim;','#define uRim vRim').replace('uniform vec3 uAccent;','#define uAccent vAccent').replace('uniform float uPhase;','#define uPhase vMeta.x').replace('uniform float uLucid;','#define uLucid vMeta.y').replace('uniform float uFamily;','#define uFamily vMeta.z').replace('uniform float uKept;','#define uKept vMeta.w');
+
+export const batchOrbFragment=toBatchFragment(orbFragment);
+export const batteryBatchOrbFragment=toBatchFragment(batteryOrbFragment);
