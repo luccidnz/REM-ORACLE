@@ -124,3 +124,27 @@ test('journey rediscovery prefers unseen records, cycles without immediate repea
  assert.equal(rediscoverJourney([],visited,history,'a',()=>0).dream,undefined);
  assert.equal(rediscoverJourney([all[0],all[1]],['b'],[],'a',()=>0).dream.id,'b');
 });
+
+test('Atlas recurring motif lens counts distinct dreams within the supplied scene, not mentions',async()=>{
+ const {atlasRecurringIndex,filterAtlasDreams}=await import('../.core-build/src/core/map/atlasDiscovery.js');
+ const d=(id,labels,themes=[])=>({id,title:id,content:'',dreamDate:'2026-01-01',isPinned:false,isFavourite:false,isLucid:false,analysis:{summary:'',symbols:labels.map(label=>({label,canonical:label.toLowerCase()})),themes:themes.map(label=>({label}))}});
+ const a=d('a',['Water','Water'],['Return']),b=d('b',['water'],['Return']),c=d('c',['Door','Door']),outside=d('outside',['Door']);
+ const scene=[a,b,c,a];
+ const index=atlasRecurringIndex(scene);
+ assert.equal(index.has('c'),false);
+ assert.deepEqual(index.get('a').map(m=>[m.key,m.count]),[['symbol:water',2],['theme:return',2]]);
+ assert.deepEqual(filterAtlasDreams([a,b,c],'','recurring',new Map(),new Set(),index).map(d=>d.id),['a','b']);
+ assert.deepEqual(filterAtlasDreams([a,b,c],'title:b','recurring',new Map()).map(d=>d.id),['b']);
+ assert.ok(atlasRecurringIndex([...scene,outside]).has('c'));
+ assert.equal(atlasRecurringIndex([a,a]).size,0);
+});
+test('threshold shares parsed narrative and separates explicit phase evidence from unplaced feelings',async()=>{
+ const {dreamNarrative}=await import('../.core-build/src/core/analysis/dreamNarrative.js');
+ const text='I felt lonely. In the dream, I felt afraid. I woke feeling calm and relieved.';
+ const parsed=dreamNarrative(text);
+ const lens=narrativeLens(text,parsed);
+ assert.deepEqual(lens.phaseEvidence,{dream:['afraid'],waking:['calm','relieved'],unspecified:['lonely']});
+ assert.equal(lens.beats,parsed.beats);
+ assert.ok(lens.phaseQuestion.includes('afraid'));
+ assert.equal(narrativeLens('I felt sad. I woke feeling calm.').phaseQuestion,null);
+});
