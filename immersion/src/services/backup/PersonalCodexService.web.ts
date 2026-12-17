@@ -3,6 +3,12 @@ import {decodePersonalCodex,prepareLocalCodexUpdate} from '@/core/analysis/perso
 
 const LOCAL_CODEX_KEY='rem-oracle.personal-codex.encrypted.v1';
 let picking=false;
+// Serialize cooperating tabs at the actual write boundary. Crypto runs outside
+// the lock; a stale snapshot must be rejected after acquiring it.
+async function withLocalWrite<T>(fn:()=>T):Promise<T>{
+ const locks=typeof navigator!=='undefined'?navigator.locks:undefined;
+ return locks?locks.request(LOCAL_CODEX_KEY,{mode:'exclusive'},fn):fn();
+}
 function localAvailable(){try{return encryptedBackupAvailable()&&typeof localStorage!=='undefined'&&typeof localStorage.getItem(LOCAL_CODEX_KEY)!=='undefined';}catch{return false;}}
 async function sealVerified(raw:string,passphrase:string){
  decodePersonalCodex(raw);
@@ -21,14 +27,14 @@ export const PersonalCodexService={
   if(!maySave())throw Error('Codex save cancelled.');
   const sealed=await sealVerified(update.raw,passphrase);
   if(!maySave())throw Error('Codex save cancelled.');
-  if(localStorage.getItem(LOCAL_CODEX_KEY)!==previous)throw Error('Local codex changed during encryption. Reopen it before replacing.');
-  try{
+  await withLocalWrite(()=>{
+   if(!maySave())throw Error('Codex save cancelled.');
+   if(localStorage.getItem(LOCAL_CODEX_KEY)!==previous)throw Error('Local codex changed during encryption. Reopen it before replacing.');
+   // setItem is atomic on failure. Never restore an older snapshot after a
+   // readback mismatch: another tab may already own the newer ciphertext.
    localStorage.setItem(LOCAL_CODEX_KEY,sealed);
-   if(localStorage.getItem(LOCAL_CODEX_KEY)!==sealed)throw Error('Local codex readback failed.');
-  }catch(error){
-   try{if(previous===null)localStorage.removeItem(LOCAL_CODEX_KEY);else localStorage.setItem(LOCAL_CODEX_KEY,previous);}catch{/* external copy remains the recovery path */}
-   throw error;
-  }
+   if(localStorage.getItem(LOCAL_CODEX_KEY)!==sealed)throw Error('Local codex changed during save. Reopen it to verify the current copy.');
+  });
   return update.retained;
  },
  readLocal():string|null{
@@ -37,10 +43,13 @@ export const PersonalCodexService={
   if(sealed!==null){if(sealed.length>2_500_000)throw Error('Personal codex is too large.');validateEncryptedEnvelope(sealed);}
   return sealed;
  },
- removeLocal(){
+ async removeLocal(expected:string|null){
   if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
-  localStorage.removeItem(LOCAL_CODEX_KEY);
-  if(localStorage.getItem(LOCAL_CODEX_KEY)!==null)throw Error('Could not remove local codex.');
+  await withLocalWrite(()=>{
+   if(localStorage.getItem(LOCAL_CODEX_KEY)!==expected)throw Error('Local codex changed. Reopen before removing.');
+   localStorage.removeItem(LOCAL_CODEX_KEY);
+   if(localStorage.getItem(LOCAL_CODEX_KEY)!==null)throw Error('Local codex changed during removal. Reopen to verify.');
+  });
  },
  available:encryptedBackupAvailable,
  async save(raw:string,passphrase:string,maySave:()=>boolean=()=>true){
