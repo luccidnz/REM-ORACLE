@@ -402,6 +402,15 @@ try{
  await waitText('Browser smoke river');
  step('Echo trail forward and return');
  await text('Dream Atlas').click();
+ await text('Recurring motifs').click();
+ await label('Focus Browser smoke ocean').waitFor();
+ await label('Focus Browser smoke river').waitFor();
+ await label('Focus Browser smoke river').getByText(/ · 2 dreams$/).first().waitFor();
+ await capture('tenth-light-recurring-atlas');
+ await label('Search map dreams').fill('title:ocean');
+ await label('Focus Browser smoke ocean').waitFor();
+ assert.equal(await label('Focus Browser smoke river').count(),0);
+ await label('Clear Atlas search').click();
  await text('This journey').click();
  await label('Focus Browser smoke ocean').waitFor();
  await label('Focus Browser smoke river').waitFor();
