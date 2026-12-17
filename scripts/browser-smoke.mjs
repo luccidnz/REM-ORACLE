@@ -469,6 +469,8 @@ try{
  await page.setViewportSize({width:480,height:300});
  await text('Dream Atlas').click();
  await label('Search map dreams').fill('smoke river');
+ await text('Signature gallery').scrollIntoViewIfNeeded();
+ await text('Signature gallery').click();
  await label('Focus Browser smoke river').scrollIntoViewIfNeeded();
  await label('Focus Browser smoke river').click();
  await label('Universe Studio').click();
