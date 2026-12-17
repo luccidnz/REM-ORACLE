@@ -232,3 +232,21 @@ test('resonance particle timing preserves direction, scale, and bounded frame ga
  assert.equal(resonancePulseProgress(NaN,Infinity,true,false,NaN,NaN),0);
  assert.equal(resonancePulseOpacity(0),0);assert.equal(resonancePulseOpacity(1),0);assert.equal(resonancePulseOpacity(.5),1);
 });
+
+test('native and web mount the shared connection renderer without duplicating meshes',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const read=name=>readFileSync(new URL('../src/components/map/'+name,import.meta.url),'utf8');
+ for(const [file,host] of [['DreamConnections.tsx','@react-three/fiber/native'],['DreamConnections.web.tsx','@react-three/fiber']]){
+  const wrapper=read(file);
+  assert.ok(wrapper.includes("from '"+host+"'"));
+  assert.match(wrapper,/bindDreamConnections\(useFrame\)/);
+  assert.doesNotMatch(wrapper,/<mesh|<lineSegments|<points/);
+ }
+ const shared=read('ConnectionField.tsx');
+ assert.match(shared,/vertexColors:\s*true/);
+ assert.equal((shared.match(/<lineSegments\b/g)||[]).length,1);
+ assert.equal((shared.match(/<points\b/g)||[]).length,1);
+ assert.doesNotMatch(shared,/<sphereGeometry|<mesh\b/);
+ assert.match(shared,/waves&&!reduceMotion/);
+ assert.match(shared,/pulseOpacity/);
+});
