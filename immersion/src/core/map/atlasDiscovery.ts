@@ -7,7 +7,7 @@ type AtlasDream = DreamSearchable & {
   isPinned: boolean; isFavourite: boolean; isLucid: boolean;
   analysis: { summary: string; symbols: readonly {label: string}[]; themes: readonly {label: string}[] };
 };
-type AtlasMotif={key:string;label:string;count:number};
+export type AtlasMotif={key:string;label:string;count:number};
 // Read-only recurring imagery index. Counts distinct IDs, never raw mentions,
 // and is limited to the already permitted map scene supplied by the caller.
 export function atlasRecurringIndex(dreams:readonly Pick<DreamSearchable,'id'|'analysis'>[]){
@@ -32,6 +32,12 @@ export function atlasRecurringIndex(dreams:readonly Pick<DreamSearchable,'id'|'a
  return byId;
 }
 
+export function atlasRecurringChoices(index:ReadonlyMap<string,readonly AtlasMotif[]>){
+ const unique=new Map<string,AtlasMotif>();
+ for(const motifs of index.values())for(const motif of motifs)unique.set(motif.key,motif);
+ return [...unique.values()].sort((a,b)=>b.count-a.count||a.key.localeCompare(b.key));
+}
+
 type AtlasEdge = { fromDreamId: string; toDreamId: string; score: number };
 
 export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId: string | null) {
@@ -44,7 +50,7 @@ export function atlasLinkedScores(connections: readonly AtlasEdge[], selectedId:
   return result;
 }
 
-export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>,visited:ReadonlySet<string>=new Set(),recurring?:ReadonlyMap<string,readonly AtlasMotif[]>): T[] {
+export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], query: string, lens: AtlasLens, linked: ReadonlyMap<string, number>,visited:ReadonlySet<string>=new Set(),recurring?:ReadonlyMap<string,readonly AtlasMotif[]>,recurringKey:string|null=null): T[] {
   const matches=compileDreamQuery(query);
   const echoes=lens==='recurring'?(recurring??atlasRecurringIndex(dreams)):undefined;
   return dreams.filter(d=>{
@@ -53,7 +59,7 @@ export function filterAtlasDreams<T extends AtlasDream>(dreams: readonly T[], qu
     if (lens === 'linked' && !linked.has(d.id)) return false;
     if(lens==='visited'&&!visited.has(d.id))return false;
     if(lens==='unvisited'&&visited.has(d.id))return false;
-    if(lens==='recurring'&&!echoes?.has(d.id))return false;
+    if(lens==='recurring'&&(!echoes?.has(d.id)||(recurringKey!==null&&!echoes.get(d.id)?.some(m=>m.key===recurringKey))))return false;
     return matches(d);
   }).sort((a,b) => (lens === 'linked' ? (linked.get(b.id) ?? 0)-(linked.get(a.id) ?? 0) : 0)
     || Number(b.isPinned)-Number(a.isPinned) || Number(b.isFavourite)-Number(a.isFavourite)
