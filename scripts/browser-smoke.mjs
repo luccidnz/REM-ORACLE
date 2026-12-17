@@ -408,6 +408,17 @@ try{
  await text('Unexplored').click();
  await text('No dreams match this lens. Try another search or map view.').waitFor();
  await text('All').click();
+ await label('Search map dreams').fill('smoke ocean');
+ await text('Rediscover a dream').click();
+ const rediscoveredFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
+ await rediscoveredFocus.getByText('Browser smoke ocean',{exact:true}).waitFor();
+ await text('Dream Atlas').click();
+ await label('Search map dreams').fill('smoke river');
+ await text('Rediscover a dream').click();
+ await rediscoveredFocus.getByText('Browser smoke river',{exact:true}).waitFor();
+ await capture('ninth-light-rediscovery-signature');
+ step('Atlas rediscovery respects active search scope and map focus identity');
+ await text('Dream Atlas').click();
  await label('Search map dreams').fill('smoke river mood:calm');
  await label('Focus Browser smoke river').click();
  // Short phone viewport: Atlas filters must not squeeze results out of view.
