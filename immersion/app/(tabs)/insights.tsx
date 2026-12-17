@@ -13,6 +13,9 @@ import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
 import { buildInsights } from '@/core/insights/insightEngine';
+import { observatoryIndex } from '@/core/insights/renaissanceIndex';
+import { FeelingObservatory } from '@/components/ui/FeelingObservatory';
+import { NarrativePathways } from '@/components/ui/NarrativePathways';
 import { observatoryEvidence,elapsedPosition,chronologicalEvidence,intensityValue,relationshipLabel,emotionalWindow,emotionalChartDates,motifRecurrence } from '@/core/map/observatoryEvidence';
 import { filterDreamsByWindow } from '@/core/map/views';
 import { useDreamStore } from '@/stores/useDreamStore';
@@ -30,10 +33,12 @@ export default function InsightsScreen() {
   const entitlements = useEntitlements();
   const historyDays = entitlements.limits['insights.historyDays'];
   const deepUnlocked = entitlements.limits['insights.deepPatterns'] === true;
-  const visibleDreams = useMemo(
+  const scopedDreams = useMemo(
     () => filterDreamsByWindow(dreams, typeof historyDays === 'number' && Number.isFinite(historyDays) ? historyDays : null),
     [dreams, historyDays],
   );
+  const index = useMemo(()=>observatoryIndex(scopedDreams),[scopedDreams]);
+  const visibleDreams=index.dreams;
   const visibleIds = useMemo(() => new Set(visibleDreams.map((dream) => dream.id)), [visibleDreams]);
   const visibleConnections = useMemo(
     () => scopedConnections(connections,visibleIds),
@@ -81,6 +86,7 @@ export default function InsightsScreen() {
     <Screen>
       <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
       <View testID="observatory-navigation" style={[styles.sectionNav,styles.primaryNav,wideNavigation&&{flexWrap:'nowrap'}]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,{flexBasis:wideNavigation?0:largeText?'46%':'30%'},section===tab.key&&styles.navActive]}><Text style={[styles.navText,styles.primaryText,wideNavigation&&{fontSize:11}]}>{tab.label}</Text></Pressable>)}</View>
+      {index.refreshed+index.deferred+index.failed>0?<View style={styles.historyNotice}><WebSafeIcon name="information-circle-outline" size={20} color={colours.cyan}/><View style={{flex:1}}><Text style={styles.historyTitle}>Read-only Oracle lens</Text><Text style={styles.historyBody}>{index.refreshed} older {index.refreshed===1?'reading refreshed':'readings refreshed'} for Insights. {index.deferred+index.failed>0?`${index.deferred} deferred, ${index.failed} unavailable; those entries still use their saved analysis. `:''}Saved readings, journal tags and map links remain unchanged.</Text></View></View>:null}
       {section==='overview'?<>
       <View style={[styles.stats,(width<350||largeText)&&{flexDirection:'column'}]}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
@@ -114,6 +120,7 @@ export default function InsightsScreen() {
       </GlassCard>
 
 
+      <NarrativePathways dreams={scopedDreams}/>
       <ArchaeologyPanel dreams={visibleDreams} section="discoveries"/>
       </>:null}
       {section==='symbols'?<>
@@ -132,6 +139,7 @@ export default function InsightsScreen() {
       </>:null}
       {section==='archive'?<ArchaeologyPanel dreams={visibleDreams} section="archive"/>:null}
       {section==='emotion'?<>
+      <FeelingObservatory dreams={scopedDreams}/>
       <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
       <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a chart point or a dream below to inspect it. Missing intensity values are not plotted. Unknown dates are excluded from elapsed-time placement.</Text>
       <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>

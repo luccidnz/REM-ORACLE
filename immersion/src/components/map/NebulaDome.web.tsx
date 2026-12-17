@@ -1,6 +1,6 @@
-import { useEffect,useMemo } from 'react';
+import { useEffect,useMemo,useRef } from 'react';
 import { BackSide, Color,ShaderMaterial,Vector4 } from 'three';
-import {nebulaProfile} from '@/core/map/nebulaProfile';
+import {nebulaProfile,realmTopology,advanceSkyTime} from '@/core/map/nebulaProfile';
 import { useFrame } from '@react-three/fiber';
 import type { MapThemeDefinition } from './theme';
 
@@ -18,6 +18,7 @@ export function NebulaDome({ reduceMotion = false, theme, nebulaOctaves, widthSe
   const fragmentShader = useMemo(() => createFragmentShader(nebulaOctaves), [nebulaOctaves]);
   const uniforms = useMemo(() => {const profile=nebulaProfile(theme.key);return ({
     uTime: { value: 0 },
+    uRealm: { value: realmTopology(theme.key) },
     uVoid: { value: new Color(theme.voidColour) },
     uPrimary: { value: new Color(theme.primaryNebula) },
     uSecondary: { value: new Color(theme.secondaryNebula) },
@@ -25,8 +26,10 @@ export function NebulaDome({ reduceMotion = false, theme, nebulaOctaves, widthSe
   });}, [theme]);
   const material=useMemo(()=>new ShaderMaterial({vertexShader,fragmentShader,uniforms,side:BackSide,depthWrite:false,depthTest:false}),[fragmentShader,uniforms]);
   useEffect(()=>()=>material.dispose(),[material]);
-  useFrame((state) => {
-    material.uniforms.uTime!.value = reduceMotion ? 0 : state.clock.elapsedTime;
+  const age=useRef(0);
+  useFrame((_state,delta) => {
+    age.current=advanceSkyTime(age.current,delta,reduceMotion);
+    material.uniforms.uTime!.value=age.current;
   });
   return (
     <mesh frustumCulled={false} renderOrder={-100}>

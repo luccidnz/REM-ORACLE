@@ -220,10 +220,135 @@ export const orbFragment = `
       else if(uFamily<3.5)colour+=uAccent*inclusion*glint*.23;
       else colour=mix(colour*.55,colour+uAccent*.15,inclusion);
     }
+    // Renaissance natural finish: light behaves differently in each form.
+    // Existing explicit crystal, ethereal and ember preferences stay intact.
+    if(uFinish<.5){
+      float field=sin(t*13.0+w*4.0+2.4*sin(t*7.0-w*5.0+uPhase)+vSheet);
+      float tide=.5+.5*sin(t*6.0-w*3.0-uTime*.27+uPhase);
+      if(uFamily<.5){
+        float membrane=smoothstep(.22,.8,eddy);
+        float spectralBand=.5+.5*cos(7.0*fresnel+field*2.0+vSheet);
+        colour=mix(uBody*.075,mix(uAccent,uRim,spectralBand)*(.19+.42*membrane),.68);
+        colour+=uRim*(.12*fresnel+.18*filamentTrace);
+        alpha=.24+.46*membrane+.18*fresnel+.10*uFocus;
+      }else if(uFamily<1.5){
+        float current=pow(.5+.5*cos(t*18.0-uTime*.65+vSheet*2.0+field),5.0);
+        colour=identity*(.045+.15*volumeLight)+mix(uAccent,uRim,.45)*(current*.60+fresnel*.24);
+      }else if(uFamily<2.5){
+        float stratum=smoothstep(.22,.80,.5+.5*field);
+        colour=mix(uBody*.09,mix(uBody,uAccent,.32)*.65,stratum)*(.48+.52*volumeLight);
+        colour+=mix(uAccent,uRim,.4)*(.18*inclusion+.16*fresnel);
+      }else if(uFamily<3.5){
+        float fissure=1.0-smoothstep(.025,.23,abs(field));
+        colour=identity*(.065+.20*volumeLight)+uAccent*fissure*(.18+.28*tide)+uRim*fresnel*.19;
+      }else{
+        float ink=smoothstep(.32,.78,eddy);
+        colour=mix(uBody*.045,mix(uBody,uAccent,.25)*.50,ink)+uRim*inclusion*(.11+.22*tide);
+        colour+=uAccent*fresnel*.18;
+      }
+    }
+    // Eighth Light: five optical identities with distinct spatial frequency,
+    // dark/light distribution and pigment response. No new texture samples,
+    // geometry, draw calls or time-dependent high-frequency flashing.
+    if(uFinish<.5){
+      float signatureField=.5+.5*sin(t*(4.0+2.0*sin(uPhase*3.17))+w*3.1+vSheet*.72+uPhase);
+      float quiet=smoothstep(.18,.75,signatureField);
+      if(uFamily<.5){
+        // Iridescent translucent membranes, soft torn edges.
+        colour=mix(colour*.55,colour+mix(uAccent,uRim,spectral)*.19,quiet);
+        alpha*=.74+.26*quiet;
+      }else if(uFamily<1.5){
+        // Conductive braid: discontinuous counter-flowing channels.
+        float counter=pow(.5+.5*cos(t*14.0+w*7.0+uPhase-vSheet*1.8),6.0);
+        colour=colour*(.66+.34*volumeLight)+mix(uBody,uRim,.42)*counter*(.12+.25*quiet);
+      }else if(uFamily<2.5){
+        // Pounamu-like cloudy mineral depth, not a polished metallic shell.
+        colour=mix(colour*.72,uBody*(.20+.50*volumeLight),quiet*.64);
+        colour+=mix(uAccent,uRim,.28)*inclusion*.13+uBody*softSpec*.18;
+      }else if(uFamily<3.5){
+        // Dark fracture plates, isolated luminous seams.
+        colour*=.45+.55*quiet;
+        colour+=mix(uBody,uAccent,.38)*glint*quiet*.21;
+      }else{
+        // Ink suspended in a dark fluid: broad pools, sparse pigment islands.
+        colour=mix(colour*.42,colour+uBody*.12,quiet*quiet);
+        colour+=uAccent*inclusion*(1.0-fresnel)*.13;
+      }
+      // A restrained common identity floor prevents dark colours vanishing.
+      colour+=uBody*.045;
+    }
     // Selection, kept marks and resonance remain readable after finish shading.
     colour += uRim*(uResonance*.13+uFocus*.10)*(.35+.65*fresnel);
     colour += vec3(1.0,.72,.32)*uKept*keptMarks*edge*.18;
     gl_FragColor = vec4(colour,clamp(alpha,0.0,1.0));
+    #include <colorspace_fragment>
+  }
+`;
+
+
+// Dedicated low-cost fragment path. Same family IDs, palette, four finishes,
+// selection and translucency; fewer procedural fields than the full shader.
+// No texture fetches, new geometry, additional pass or high-frequency motion.
+export const batteryOrbFragment = `
+  varying vec2 vUv;
+  varying float vSheet;
+  varying vec3 vN;
+  varying vec3 vView;
+  uniform vec3 uBody;
+  uniform vec3 uRim;
+  uniform vec3 uAccent;
+  uniform float uTime;
+  uniform float uPhase;
+  uniform float uLucid;
+  uniform float uFocus;
+  uniform float uFamily;
+  uniform float uKept;
+  uniform float uResonance;
+  uniform float uFinish;
+  void main(){
+    float t=vUv.x,w=2.0*vUv.y-1.0;
+    vec3 n=normalize(vN+vec3(0.0,0.0,.001));
+    if(!gl_FrontFacing)n=-n;
+    vec3 v=normalize(vView+vec3(0.0,0.0,.0001));
+    float face=clamp(dot(n,vec3(-.49,.40,.77)),0.0,1.0);
+    float rim=1.0-clamp(abs(dot(n,v)),0.0,1.0);
+    rim*=rim;
+    float edge=smoothstep(.72,1.0,abs(w));
+    float field=sin(t*12.0+w*5.0+uPhase+vSheet);
+    float soft=.5+.5*field;
+    float trace=1.0-smoothstep(.035,.32,abs(field));
+    vec3 pigment=mix(uBody,uAccent,.24);
+    vec3 colour;
+    float alpha=1.0;
+    if(uFamily<.5){
+      colour=mix(uBody*.07,mix(uAccent,uRim,soft)*.48,smoothstep(.12,.85,soft))+uRim*rim*.20;
+      alpha=.28+.42*soft+.18*rim+.10*uFocus;
+    }else if(uFamily<1.5){
+      float braid=.5+.5*cos(t*15.0-w*8.0+uPhase+vSheet);
+      colour=uBody*(.075+.14*face)+mix(uAccent,uRim,.4)*braid*braid*braid*.55;
+    }else if(uFamily<2.5){
+      colour=mix(uBody*.10,pigment*.58,soft)*(.55+.45*face)+uAccent*trace*.08;
+    }else if(uFamily<3.5){
+      colour=uBody*(.065+.20*face)+uAccent*trace*.42;
+    }else{
+      colour=mix(uBody*.045,pigment*.44,soft*soft)+uRim*trace*soft*.11;
+    }
+    if(uFinish>.5&&uFinish<1.5){
+      float facet=floor(min(.999,face)*5.0)*.25;
+      colour=uBody*(.06+.39*facet)+mix(uRim,vec3(.84,.94,1.0),.55)*rim*.80+uAccent*trace*.24;
+      alpha=mix(alpha,1.0,.5);
+    }else if(uFinish>1.5&&uFinish<2.5){
+      colour=uBody*(.04+.13*soft)+mix(uAccent,uRim,.72)*(.13+.54*rim+.20*soft*soft);
+      if(uFamily<.5)alpha=.24+.44*soft+.18*rim;
+    }else if(uFinish>2.5){
+      colour=uBody*(.04+.13*face)+uRim*rim*.36+mix(vec3(.85,.12,.018),vec3(1.0,.64,.12),soft)*trace*.83;
+      alpha=mix(alpha,1.0,.4);
+    }
+    float pulse=.75+.25*cos(t*5.0-uTime*.25+uPhase);
+    colour+=uBody*.055+uRim*(.10*rim+.08*edge*pulse+.15*uFocus+.18*uResonance);
+    colour+=vec3(1.0,.72,.32)*uKept*edge*trace*.38;
+    colour+=vec3(1.0,.85,.55)*uLucid*trace*.045;
+    gl_FragColor=vec4(colour,clamp(alpha,0.0,1.0));
     #include <colorspace_fragment>
   }
 `;
@@ -236,4 +361,7 @@ export function threadLift(length: number, progress: number) {
 // Static overview batches retain the exact family shader and per-ID palette.
 const batchVaryings=`varying vec3 vBody; varying vec3 vRim; varying vec3 vAccent; varying vec4 vMeta;`;
 export const batchOrbVertex=orbVertex.replace('attribute float sheet;',`attribute float sheet; attribute vec3 aBody; attribute vec3 aRim; attribute vec3 aAccent; attribute vec4 aMeta; ${batchVaryings}`).replace('vUv = uv;','vBody=aBody; vRim=aRim; vAccent=aAccent; vMeta=aMeta; vUv = uv;');
-export const batchOrbFragment=orbFragment.replace('uniform vec3 uBody;',batchVaryings+'\n#define uBody vBody').replace('uniform vec3 uRim;','#define uRim vRim').replace('uniform vec3 uAccent;','#define uAccent vAccent').replace('uniform float uPhase;','#define uPhase vMeta.x').replace('uniform float uLucid;','#define uLucid vMeta.y').replace('uniform float uFamily;','#define uFamily vMeta.z').replace('uniform float uKept;','#define uKept vMeta.w');
+const toBatchFragment=(source:string)=>source.replace('uniform vec3 uBody;',batchVaryings+'\n#define uBody vBody').replace('uniform vec3 uRim;','#define uRim vRim').replace('uniform vec3 uAccent;','#define uAccent vAccent').replace('uniform float uPhase;','#define uPhase vMeta.x').replace('uniform float uLucid;','#define uLucid vMeta.y').replace('uniform float uFamily;','#define uFamily vMeta.z').replace('uniform float uKept;','#define uKept vMeta.w');
+
+export const batchOrbFragment=toBatchFragment(orbFragment);
+export const batteryBatchOrbFragment=toBatchFragment(batteryOrbFragment);

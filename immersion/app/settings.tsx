@@ -26,6 +26,8 @@ const qualities = ['auto', 'high', 'balanced', 'battery'] as const;
 export default function SettingsScreen() {
   const settings = useSettingsStore();
   const [vaultBusy,setVaultBusy]=useState(false);
+  const [qualityPending,setQualityPending]=useState(false);
+  const qualityLock=useRef(false);
   const [sealedMode,setSealedMode]=useState<'export'|'recover'|null>(null);
   const [passphrase,setPassphrase]=useState('');
   const [confirmPhrase,setConfirmPhrase]=useState('');
@@ -68,6 +70,13 @@ export default function SettingsScreen() {
   const update = useSettingsStore((state) => state.update);
   const entitlements = useEntitlements();
   const premiumThemesUnlocked = entitlements.limits['themes.premium'] === true;
+  const chooseQuality=async(value:typeof qualities[number])=>{
+    if(qualityLock.current)return;
+    qualityLock.current=true;setQualityPending(true);
+    try{await update('mapQuality',value);if(useSettingsStore.getState().mapQuality!==value)throw Error('Graphics quality was not saved.');}
+    catch(error){OracleAlert.alert('Setting not saved',error instanceof Error?error.message:'Graphics quality could not be saved.');}
+    finally{qualityLock.current=false;setQualityPending(false);}
+  };
 
   const safeUpdate = async <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
     try {
@@ -295,11 +304,12 @@ export default function SettingsScreen() {
 
       <SectionLabel style={styles.section}>Dream Map Quality</SectionLabel>
       <GlassCard>
+        <Text testID="map-quality-current" accessibilityLiveRegion="polite" style={[styles.rowBody,{paddingHorizontal:14,paddingTop:12}]}>{qualityPending?'Saving graphics quality…':'Current quality: '+settings.mapQuality.toUpperCase()}</Text>
         <View style={styles.qualityWrap}>
           {qualities.map((quality) => (
-            <Pressable accessibilityRole="radio" accessibilityState={{ checked: settings.mapQuality === quality }} key={quality} onPress={() => { void safeUpdate('mapQuality', quality); }} style={[styles.quality, settings.mapQuality === quality && styles.qualityActive]}>
+            <Pressable accessible testID={'map-quality-'+quality} accessibilityLabel={'Graphics quality '+quality} accessibilityRole="radio" accessibilityState={{checked:settings.mapQuality===quality,disabled:qualityPending}} disabled={qualityPending} key={quality} onPress={()=>void chooseQuality(quality)} style={[styles.quality, settings.mapQuality === quality && styles.qualityActive]}>
               <Text style={[styles.qualityTitle, settings.mapQuality === quality && styles.qualityTitleActive]}>{quality.toUpperCase()}</Text>
-              <Text style={styles.qualityBody}>{quality === 'auto' ? 'Device-aware' : quality === 'high' ? 'Maximum glow' : quality === 'balanced' ? 'Smooth detail' : 'Lowest power'}</Text>
+              <Text style={styles.qualityBody}>{quality === 'auto' ? 'Device-aware' : quality === 'high' ? 'Maximum glow' : quality === 'balanced' ? 'Smooth detail' : 'Lighter sculpture shading'}</Text>
             </Pressable>
           ))}
         </View>
@@ -319,7 +329,7 @@ export default function SettingsScreen() {
               onPress={() => { if (locked) router.push('/paywall'); else void safeUpdate('mapTheme', theme.key); }}
               style={[styles.themeCard, active && { borderColor: theme.keyLight }, { backgroundColor: theme.background }]}
             >
-              <LinearGradient colors={[theme.secondaryNebula, theme.background]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />
+              <LinearGradient pointerEvents="none" colors={[theme.secondaryNebula, theme.background]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0.4 }} style={StyleSheet.absoluteFill} />
               <View accessible={false} style={[styles.themeOrbit, { borderColor: theme.connections + '99' }]}>
                 <LinearGradient colors={[theme.keyLight, theme.primaryNebula, theme.voidColour]} start={{ x: 0.1, y: 0 }} end={{ x: 0.85, y: 0.85 }} style={styles.themeOrb} />
                 <View style={[styles.orbitStar, { backgroundColor: theme.stars }]} />

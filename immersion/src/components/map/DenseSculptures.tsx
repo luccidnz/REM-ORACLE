@@ -8,7 +8,7 @@ import {sculptureScale,sculptureDetail} from '@/core/map/mapExploration';
 import type {EffectiveMapQuality} from '@/core/map/renderPolicy';
 import {MATERIALS,type UniverseMaterial} from '@/core/map/universePreferences';
 import {createOrbGeometry} from './orbGeometry';
-import {batchOrbVertex,batchOrbFragment} from './astralMaterials';
+import {batchOrbVertex,batchOrbFragment,batteryBatchOrbFragment} from './astralMaterials';
 type Props={dreams:DreamRecord[];quality:EffectiveMapQuality;sceneCount:number;material:UniverseMaterial;reduceMotion:boolean;onPress:(dream:DreamRecord)=>void};
 function buildBatch(dreams:DreamRecord[],quality:EffectiveMapQuality,sceneCount:number){
  const arrays={position:[] as number[],normal:[] as number[],uv:[] as number[],sheet:[] as number[],aBody:[] as number[],aRim:[] as number[],aAccent:[] as number[],aMeta:[] as number[]};
@@ -39,7 +39,8 @@ export function bindDenseSculptures(useFrame:typeof frameHook){
   const hit=useMemo(()=>new SphereGeometry(1.8,12,8),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>hit.dispose(),[hit]);
   const byId=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
-  const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)}},vertexShader:batchOrbVertex,fragmentShader:batchOrbFragment,side:DoubleSide}),[material]);
+  const detail=sculptureDetail(quality,sceneCount,false);
+  const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uFocus:{value:0},uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)}},vertexShader:batchOrbVertex,fragmentShader:detail==='battery'?batteryBatchOrbFragment:batchOrbFragment,side:DoubleSide}),[material,detail]);
   useEffect(()=>()=>opticalMaterial.dispose(),[opticalMaterial]);
   useFrame(({clock})=>{opticalMaterial.uniforms.uTime!.value=reduceMotion?0:clock.elapsedTime;});
   const select=(e:ThreeEvent<MouseEvent>)=>{const id=batchFaceOwner(ranges,e.faceIndex),d=id&&byId.get(id);if(d){e.stopPropagation();onPress(d);}};

@@ -14,12 +14,13 @@ import { ImmersiveMapContext } from '@/components/map/ImmersiveMapContext';
 import { UniverseStudio } from '@/components/map/UniverseStudio';
 import { ambienceGain,ambienceEnvelope,MATERIALS,type UniverseMaterial,type Soundscape } from '@/core/map/universePreferences';
 import { useUniversePreferences } from '@/components/map/useUniversePreferences';
-import { appendTrail, previousTrailDream, unseenNeighbour, rememberVisit, unvisitedPool } from '@/core/map/explorationTrail';
+import { emptyDreamTrail, recordDreamTrail, trailDestination, pruneDreamTrail, unseenNeighbour, rememberVisit } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
 import {formationColour} from '@/core/map/formationLabels';
 import { directResonance,livingConstellations,formationMembers,focusFormationLayout } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
-import { rediscoverDream } from '@/core/map/atlasDiscovery';
+import { rediscoverJourney } from '@/core/map/atlasDiscovery';
+import {orbAppearance,orbFamilyLabels,orbColourName} from '@/core/map/orbAppearance';
 import { MoodSeal } from '@/components/ui/MoodSeal';
 import {VaultProtectionCard} from '@/components/ui/VaultProtectionCard';
 import { formatDreamDate } from '@/utils/date';
@@ -78,13 +79,15 @@ export default function DreamMapScreen() {
   const [frameSnapshot,setFrameSnapshot]=useState<FrameMetrics|null>(null);
   const [atlasOpen, setAtlasOpen] = useState(false);
   const [atlasConnected,setAtlasConnected]=useState(false);
+  const [atlasSignatureQuery,setAtlasSignatureQuery]=useState('');
   const [controlsExpanded,setControlsExpanded]=useState(false);
   const [quiet,setQuiet]=useState(false);
   const [immersive,setImmersive]=useState(false);
   const setMapImmersive=useContext(ImmersiveMapContext);
   useFocusEffect(useCallback(()=>()=>{setImmersive(false);setMapImmersive(false);},[setMapImmersive]));
-  const [trail,setTrail]=useState<string[]>([]);
+  const [trail,setTrail]=useState(emptyDreamTrail);
   const [visited,setVisited]=useState<string[]>([]);
+  const rediscoveryHistory=useRef<string[]>([]);
   const [cameraCommand,setCameraCommand]=useState<CameraCommand|null>(null);
   const command=(kind:CameraCommand['kind'])=>setCameraCommand(previous=>({kind,sequence:(previous?.sequence??0)+1}));
   const {height,width,fontScale}=useWindowDimensions();
@@ -200,12 +203,19 @@ export default function DreamMapScreen() {
 
   const selectedDream = useMemo(() => sceneDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, sceneDreams]);
   useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);
+  const selectedAppearance=useMemo(()=>selectedDream?orbAppearance(selectedDream.id):null,[selectedDream?.id]);
   const selectedNeighbours=useMemo(()=>{const scores=directResonance(visibleConnections,selectedDreamId);return sceneDreams.filter(d=>scores.has(d.id)).sort((a,b)=>(scores.get(b.id)??0)-(scores.get(a.id)??0)||a.id.localeCompare(b.id));},[visibleConnections,selectedDreamId,sceneDreams]);
   const dreamLookup=useMemo(()=>new Map(dreams.map(d=>[d.id,d])),[dreams]);
-  const previousDream=previousTrailDream(trail,selectedDreamId,visibleIds);
-  const nextEcho=unseenNeighbour(selectedNeighbours,visited,selectedDreamId);
-  useEffect(()=>{if(selectedDreamId&&visibleIds.has(selectedDreamId)){setTrail(old=>appendTrail(old,selectedDreamId));setVisited(old=>rememberVisit(old,selectedDreamId));}},[selectedDreamId,visibleIds]);
-  useEffect(()=>{setTrail(old=>old.filter(id=>dreamLookup.has(id)));setVisited(old=>old.filter(id=>dreamLookup.has(id)));},[dreamLookup]);
+  const previousDream=trailDestination(trail,-1,visibleIds,selectedDreamId);
+  const forwardDream=trailDestination(trail,1,visibleIds,selectedDreamId);
+  const navigateTrail=(direction:-1|1)=>{
+    const destination=trailDestination(trail,direction,visibleIds,selectedDreamId);
+    if(!destination)return;
+    setTrail({...trail,cursor:destination.cursor});setQuiet(false);setSelectedDream(destination.id);
+  };
+  const nextEcho=unseenNeighbour(selectedNeighbours,visited,selectedDreamId,previousDream?.id??null);
+  useEffect(()=>{if(selectedDreamId&&visibleIds.has(selectedDreamId)){setTrail(old=>recordDreamTrail(old,selectedDreamId));setVisited(old=>rememberVisit(old,selectedDreamId));}},[selectedDreamId,visibleIds]);
+  useEffect(()=>{setTrail(old=>pruneDreamTrail(old,new Set(dreamLookup.keys())));setVisited(old=>old.filter(id=>dreamLookup.has(id)));rediscoveryHistory.current=rediscoveryHistory.current.filter(id=>dreamLookup.has(id));},[dreamLookup]);
   const selectedConnectionCount = useMemo(() => selectedDream
     ? visibleConnections.filter((connection) => connection.fromDreamId === selectedDream.id || connection.toDreamId === selectedDream.id).length
     : 0, [selectedDream, visibleConnections]);
@@ -235,9 +245,9 @@ export default function DreamMapScreen() {
 
   useEffect(() => {
     player.loop = true;
-    if(fadeTimer.current===null)player.volume = soundEnabled?ambienceGain(universe.value.volume):0;
+    if(fadeTimer.current===null)player.volume = soundEnabled&&sceneActive&&!portalId&&!vaultError&&playingOwner.current===player?ambienceGain(universe.value.volume):0;
     void setAudioModeAsync({ playsInSilentMode: true }).catch(()=>undefined);
-  }, [player,universe.value.volume,soundEnabled]);
+  }, [player,universe.value.volume,soundEnabled,sceneActive,portalId,vaultError]);
 
   useFocusEffect(useCallback(() => {
     try {if (universe.ready && soundEnabled && sceneActive && !portalId && !vaultError) startAmbience();}catch{/* autoplay can be restricted by the browser */}
@@ -250,6 +260,12 @@ export default function DreamMapScreen() {
     if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
   };
 
+  const rediscoverWithin=(pool:readonly (typeof dreams)[number][])=>{
+    const result=rediscoverJourney(pool,visited,rediscoveryHistory.current,selectedDreamId);
+    rediscoveryHistory.current=result.history;
+    if(result.dream)selectDream(result.dream);
+  };
+
   const selectMode = (next: MapViewMode) => {
     if (next === 'timeline' && !timelineUnlocked) {
       router.push('/paywall');
@@ -259,12 +275,12 @@ export default function DreamMapScreen() {
     setSelectedDream(null);
     setFocusedConstellation(null);
     setSecondaryMembers(false);
-    setTrail([]);
+    setTrail(emptyDreamTrail());
     setMode(next);
     if (hapticsEnabled) void Haptics.selectionAsync().catch(()=>undefined);
   };
 
-  const retrySound=()=>{if(soundEnabled&&sceneActive&&!portalId&&!vaultError&&universe.ready){try{startAmbience();}catch{OracleAlert.alert('Sound playback unavailable','Try again or choose a different soundscape.');}}};
+  const retrySound=()=>{if(soundEnabled&&sceneActive&&!portalId&&!vaultError&&universe.ready){try{startAmbience();}catch{OracleAlert.alert('Sound playback unavailable','Try playback again, or keep ambience muted.');}}};
   const toggleSound = async () => {
     if(soundBusyRef.current||!universe.ready)return;
     soundBusyRef.current=true;setSoundBusy(true);
@@ -291,7 +307,7 @@ export default function DreamMapScreen() {
         {selectedDream?<ScrollView nestedScrollEnabled style={compactLandscape?{maxHeight:Math.max(100,height*.45),flexGrow:0,minWidth:0}:{maxHeight:Math.max(100,Math.min(210,height*.32))}} keyboardShouldPersistTaps="handled">
         {!quiet&&selectedDream ? (
           <View testID="dream-focus" style={styles.focusCard}>
-            <MoodSeal dreamId={selectedDream.id} size={36} />
+            <MoodSeal dreamId={selectedDream.id} size={44} />
             <View style={styles.focusMain}>
             <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={() => setPortalId(selectedDream.id)}>
               <View style={styles.focusMetaRow}>
@@ -299,14 +315,16 @@ export default function DreamMapScreen() {
                 <Text style={styles.focusMeta}>{selectedConnectionCount} {selectedConnectionCount === 1 ? 'visible link' : 'visible links'}{selectedDream.isLucid ? ' · LUCID' : ''}</Text>
               </View>
               <Text style={styles.focusTitle}>{selectedDream.title}</Text>
+              {selectedAppearance?<Text style={[styles.focusMeta,{color:selectedAppearance.glow}]}>{orbFamilyLabels[selectedAppearance.family]} · {orbColourName(selectedAppearance.paletteIndex)}</Text>:null}
               <Text numberOfLines={2} style={styles.focusSummary}>{mode === 'timeline'
                 ? formatDreamDate(selectedDream.dreamDate)
                 : mode === 'constellations' && selectedDream.analysis.symbols.length
                   ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
                   : selectedDream.analysis.summary}</Text>
             </Pressable>
-            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
-            {previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>{setTrail(old=>{const index=old.lastIndexOf(previousDream);return index<0?[previousDream]:old.slice(0,index+1);});setSelectedDream(previousDream);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream)?.title??'Previous dream'}</Text></Pressable>:null}
+            {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasSignatureQuery('');setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {selectedAppearance?<Pressable accessibilityRole="button" accessibilityLabel="Browse this astral form" onPress={()=>{setAtlasConnected(false);setAtlasSignatureQuery('form:'+selectedAppearance.family);setAtlasOpen(true);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text style={styles.linkText}>Browse this form</Text></Pressable>:null}
+            {previousDream||forwardDream?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>{previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>navigateTrail(-1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream.id)?.title??'Previous dream'}</Text></Pressable>:null}{forwardDream?<Pressable accessibilityRole="button" accessibilityLabel="Forward to next dream in trail" onPress={()=>navigateTrail(1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>{dreamLookup.get(forwardDream.id)?.title??'Next dream'} ›</Text></Pressable>:null}</View>:null}
             </View>
             <View style={styles.focusActions}>
               <Pressable accessibilityRole="button" style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
@@ -315,7 +333,7 @@ export default function DreamMapScreen() {
           </View> ) : null}
         </ScrollView>:null}
         <View style={[styles.dock,compactDock&&styles.compactDock,sidePanel&&styles.landscapeDock,inlineLandscape&&styles.inlineDock]}>
-          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{const dream=rediscoverDream(unvisitedPool(sceneDreams,visited),selectedDreamId);if(dream)selectDream(dream);}} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
+          {visibleDreams.length>0?<><Pressable accessibilityRole="button" onPress={()=>{setAtlasSignatureQuery('');setAtlasConnected(false);setAtlasOpen(true);}} style={styles.dockButton}><WebSafeIcon name="search-outline" size={17} color={colours.cyan}/><Text style={styles.dockText}>Dream Atlas</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>rediscoverWithin(sceneDreams)} style={styles.dockButton}><WebSafeIcon name="sparkles" size={17} color={colours.amber}/><Text style={styles.dockText}>Rediscover</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>setQuiet(true)} style={styles.dockButton}><WebSafeIcon name="eye-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>Quiet view</Text></Pressable></>:null}
           <Pressable accessibilityRole="button" accessibilityLabel="Universe Studio" onPress={()=>setStudioOpen(true)} style={styles.dockButton}><WebSafeIcon name="settings-outline" size={17} color={colours.violetBright}/><Text style={styles.dockText}>{compactDock?'Studio':'Universe Studio'}</Text></Pressable>
         </View>
       </View>:null}
@@ -412,7 +430,7 @@ export default function DreamMapScreen() {
       </Modal>
       {studioOpen?<UniverseStudio soundEnabled={soundEnabled} soundPlaying={playbackStatus.playing} onRetrySound={retrySound} soundBusy={soundBusy} onToggleSound={()=>void toggleSound()} previewDreamId={selectedDream?.id??visibleDreams[0]?.id??null} value={universe.value} ready={universe.ready} error={universe.error} theme={mapTheme} allowPremium={premiumThemesUnlocked} onTheme={key=>{void updateSetting('mapTheme',key).catch((error:unknown)=>OracleAlert.alert('Atmosphere not saved',error instanceof Error?error.message:'Unable to save theme.'));}} onUpdate={universe.update} onCompareMaterials={mode!=='timeline'&&sceneDreams.length>0&&rendererStatus==='ready'?()=>{setMaterialPreview(universe.value.material);setStudioOpen(false);}:undefined} onClose={()=>setStudioOpen(false)}/>:null}
       {portalId&&sceneActive&&selectedDream?.id===portalId?<DreamPortal id={portalId} title={selectedDream.title} reduceMotion={reduceMotion} onCancel={()=>setPortalId(null)} onEnter={()=>{setPortalId(null);router.push(`/dream/${portalId}`);}}/>:null}
-      {atlasOpen ? <DreamAtlasPicker onRestartJourney={()=>{setTrail([]);setVisited([]);setSelectedDream(null);}} visitedIds={visited} initialLens={atlasConnected?'linked':'all'} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
+      {atlasOpen ? <DreamAtlasPicker onRestartJourney={()=>{setTrail(emptyDreamTrail());setVisited([]);rediscoveryHistory.current=[];setSelectedDream(null);}} onRediscover={pool=>{rediscoverWithin(pool);setAtlasOpen(false);}} visitedIds={visited} initialLens={atlasConnected?'linked':'all'} initialQuery={atlasSignatureQuery} initialGallery={Boolean(atlasSignatureQuery)} dreams={sceneDreams} connections={visibleConnections} selectedId={selectedDream?.id ?? null} onClose={() => setAtlasOpen(false)} onSelect={dream => { selectDream(dream); setAtlasOpen(false); }} /> : null}
     </SafeAreaView>
   );
 }

@@ -1,0 +1,80 @@
+name: REM ORACLE isolated Android QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-qa-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  android-qa:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'renaissance/')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_PUBLIC_REM_ORACLE_BUILD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Assemble separate QA application
+        run: |
+          bash scripts/prepare-source.sh "$RUNNER_TEMP/rem-oracle-qa"
+          node scripts/prepare-native-qa.mjs "$RUNNER_TEMP/rem-oracle-qa"
+          git rev-parse HEAD
+      - name: Install source dependencies
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa"
+          npm install --no-audit --no-fund
+      - name: Type-check assembled QA application including native diagnostics
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa"
+          npm run typecheck
+      - name: Validate actual Android Metro bundle
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa"
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/rem-oracle-native-export"
+          test -s "$RUNNER_TEMP/rem-oracle-native-export/metadata.json"
+      - name: Generate Android project and check isolated identity
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa"
+          npx expo prebuild --platform android --no-install
+          grep -E "applicationId[[:space:]]+['\"]com\.tohungatech\.remoracle\.qa['\"]" android/app/build.gradle
+      - name: Provision and verify Android NDK before Gradle
+        run: bash scripts/ensure-android-ndk.sh 27.1.12297006
+      - name: Assemble standalone ARM64 QA APK
+        run: |
+          cd "$RUNNER_TEMP/rem-oracle-qa/android"
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+      - name: Check APK identity, signature and fingerprint
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/rem-oracle-qa/android/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -E "^package: name='com\.tohungatech\.remoracle\.qa'"
+          mkdir -p "$RUNNER_TEMP/rem-oracle-qa-artifact"
+          cp "$APK" "$RUNNER_TEMP/rem-oracle-qa-artifact/REM-ORACLE-QA-arm64.apk"
+          cd "$RUNNER_TEMP/rem-oracle-qa-artifact"
+          sha256sum REM-ORACLE-QA-arm64.apk > SHA256SUMS
+          echo "${{ github.event.pull_request.head.sha || github.sha }}" > SOURCE_REVISION
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rem-oracle-android-qa-arm64
+          path: ${{ runner.temp }}/rem-oracle-qa-artifact/
+          if-no-files-found: error
+          retention-days: 7

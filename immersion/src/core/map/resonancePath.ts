@@ -23,3 +23,24 @@ export function resonanceLight(t:number){
  const envelope=Math.sin(Math.PI*Math.max(0,Math.min(1,t)));
  return .34+.66*Math.pow(Math.max(0,envelope),.72);
 }
+
+const safeUnit=(value:number)=>Math.max(0,Math.min(1,Number.isFinite(value)?value:0));
+export function advancePulseAge(age:number,delta:number){
+ return Math.max(0,Number.isFinite(age)?age:0)+Math.max(0,Math.min(.1,Number.isFinite(delta)?delta:0));
+}
+export function resonancePulseProgress(score:number,index:number,focused:boolean,reverse:boolean,age:number,time:number){
+ const strength=safeUnit(score),safeAge=Math.max(0,Number.isFinite(age)?age:0),safeTime=Math.max(0,Number.isFinite(time)?time:0);
+ const phase=focused?safeAge*(.68+strength*.18):safeTime*(.08+strength*.14)+Math.max(0,Number.isFinite(index)?index:0)*.127;
+ const progress=Number.isFinite(phase)?phase%1:0;
+ return reverse?1-progress:progress;
+}
+export function resonancePulseRadius(focused:boolean,t:number){
+ return (focused?.052:.028)+Math.sin(safeUnit(t)*Math.PI)*.024;
+}
+
+// Fade into and out of the sculpture, instead of visibly teleporting from
+// one end of a connection to the other when a travelling pulse repeats.
+export function resonancePulseOpacity(t:number){
+ const x=safeUnit(t),edge=Math.min(1,Math.min(x,1-x)*12);
+ return edge*edge*(3-2*edge);
+}
