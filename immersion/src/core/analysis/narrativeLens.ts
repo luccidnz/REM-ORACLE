@@ -32,8 +32,8 @@ export function agencyCues(content:string):AgencyCue[]{
  }
  return cues;
 }
-export function narrativeLens(content:string){
- const narrative=dreamNarrative(content), agency=agencyCues(content);
+export function narrativeLens(content:string,narrative=dreamNarrative(content)){
+ const agency=agencyCues(content);
  const feelings=narrative.cues.map(c=>({feeling:c.feeling,phase:c.phase,index:c.index}));
  const first=agency[0], last=agency.at(-1);
  let reflection:string|null=null;
@@ -43,7 +43,7 @@ export function narrativeLens(content:string){
   reflection=first.kind==='constraint'?'The account includes a limit you describe in your own words. Consider what was unavailable and whether the scene changed around that limit.':first.kind==='choice'?'Your account describes a choice. Explore what made that option meaningful within the scene.':first.kind==='attempt'?'Your wording describes an attempt. Consider what you were trying to do and whether the outcome was clear.':'Your wording describes managing an action. Consider what changed around that moment.';
  }
  const phaseQuestion=narrative.inDream.length&&narrative.waking.length?'How did the experience of '+narrative.inDream.join(' / ')+' within the dream relate, if at all, to '+narrative.waking.join(' / ')+' on waking?':null;
- return {agency,feelings,beats:narrative.beats,reflection,phaseQuestion};
+ return {agency,feelings,beats:narrative.beats,reflection,phaseQuestion,phaseEvidence:{dream:narrative.inDream,waking:narrative.waking,unspecified:[...new Set(feelings.filter(c=>c.phase==='unspecified').map(c=>c.feeling))]}};
 }
 type Entry={id:string;title:string;dreamDate:string;createdAt:string;content:string};
 export function agencyObservatory(entries:readonly Entry[],page=0){
