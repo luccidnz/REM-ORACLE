@@ -208,3 +208,24 @@ test('connected seam corner normals are averaged once and independent of seam or
  for(let i=0;i<a.length;i++)assert.ok(Math.abs(left[i]-right[i])<1e-10);
  assert.deepEqual(left.slice(12),a.slice(12));
 });
+
+test('resonance particle timing preserves direction, scale, and bounded frame gaps',async()=>{
+ const {advancePulseAge,resonancePulseProgress,resonancePulseRadius,resonanceCurve}=await import('../.core-build/src/core/map/resonancePath.js');
+ assert.equal(advancePulseAge(0,10),.1);
+ assert.equal(advancePulseAge(1,-3),1);
+ assert.equal(advancePulseAge(NaN,NaN),0);
+ for(let i=0;i<1000;i++){
+  const score=i/999,age=i*.013;
+  for(const focused of [true,false]){
+   const t=resonancePulseProgress(score,i%14,focused,false,age,age);
+   const reverse=resonancePulseProgress(score,i%14,focused,true,age,age);
+   assert.ok(t>=0&&t<=1);
+   assert.ok(Math.abs(t+reverse-1)<1e-12);
+   const p=resonanceCurve({x:0,y:0,z:0},{x:1,y:2,z:3},'fixture')(t);
+   assert.ok(Object.values(p).every(Number.isFinite));
+   const radius=resonancePulseRadius(focused,t);
+   assert.ok(radius>0&&radius<=.0760000001);
+  }
+ }
+ assert.equal(resonancePulseProgress(NaN,Infinity,true,false,NaN,NaN),0);
+});
