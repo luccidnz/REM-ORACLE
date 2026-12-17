@@ -239,6 +239,7 @@ try{
  await page.emulateMedia({reducedMotion:'no-preference'});
  await label('Enter dream portal').click();
  await text('Enter now').waitFor({state:'visible'});
+ await page.getByTestId('portal-astral-field').filter({visible:true}).first().waitFor();
  await capture('portal');
  await waitText('Browser smoke ocean');
  await page.emulateMedia({reducedMotion:'reduce'});
