@@ -700,6 +700,15 @@ try{
  await page.getByTestId('formation-controls-sheet').waitFor({state:'hidden'});
  await text('Constellations').click();
  const mapLabels=page.getByTestId('formation-map-label').filter({visible:true});await mapLabels.first().waitFor({timeout:20000});
+ const formationReport=await page.waitForFunction(()=>{
+  const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+  if(nodes.length!==1)return false;
+  const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
+  return p&&p.formationBatches===1&&p.formationCount>0?p:false;
+ },null,{timeout:30000});
+ const fields=await formationReport.jsonValue();await formationReport.dispose();
+ assert.equal(fields.formationBatches,1);
+ step('Mounted constellation atmosphere batch: '+fields.formationCount+' fields in one mesh');
  await page.waitForTimeout(500);await capture('demo-formations');
  const formationLabel=await mapLabels.first().getAttribute('aria-label');await mapLabels.first().click();
  assert.ok(formationLabel?.startsWith('Focus '));await label('Recentre map').click();
