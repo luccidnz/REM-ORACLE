@@ -42,8 +42,10 @@ export const PersonalCodexService={
   });
   return update.retained;
  },
- removeLocal(expected:string|null){
+ snapshotLocalForRemoval(){return read();},
+ removeLocal(expected:string|null,mayRemove:()=>boolean=()=>true){
   const database=storage();database.withTransactionSync(()=>{
+   if(!mayRemove())throw Error('Codex removal cancelled.');
    if(read(database)!==expected)throw Error('Local codex changed. Reopen before removing.');
    database.runSync('DELETE FROM sealed_codex WHERE id=1');
    if(read(database)!==null)throw Error('Could not remove local codex.');
