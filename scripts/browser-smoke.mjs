@@ -549,6 +549,8 @@ try{
  await text('Search quick filters').click();
  await text('Water imagery').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
+ for(const family of ['Interference veil','Braided helix','Mineral calyx','Fractured rift','Ink drift'])await label('Filter astral form '+family).waitFor();
+ await capture('eighth-light-astral-form-filters');
  await label('Filter astral form Fractured rift').click();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift');
  await text('Filter signature colour').click();
