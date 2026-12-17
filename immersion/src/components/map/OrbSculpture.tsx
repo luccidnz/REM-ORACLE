@@ -8,7 +8,7 @@ import { orbAppearance, orbFamilies,astralMotion } from '@/core/map/orbAppearanc
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
-import { orbVertex, orbFragment } from './astralMaterials';
+import { orbVertex, orbFragment,batteryOrbFragment } from './astralMaterials';
 
 interface Props {
   dream: DreamRecord;
@@ -42,7 +42,7 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     }), [shape,material]);
     // Own the actual Three material rather than asking Fiber to merge uniforms.
     // The geometry and mesh remain mounted; only the optical material changes.
-    const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms,vertexShader:orbVertex,fragmentShader:orbFragment,side:DoubleSide,transparent:shape.family==='veil',depthWrite:shape.family!=='veil'}),[uniforms,shape.family]);
+    const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms,vertexShader:orbVertex,fragmentShader:detail==='battery'?batteryOrbFragment:orbFragment,side:DoubleSide,transparent:shape.family==='veil',depthWrite:shape.family!=='veil'}),[uniforms,shape.family,detail]);
     useEffect(()=>()=>opticalMaterial.dispose(),[opticalMaterial]);
     const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
