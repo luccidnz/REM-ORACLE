@@ -10,9 +10,11 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
  return dream=>{
  const a=dream.analysis;
  let feelingCues:FeelingCue[]|undefined;
- const symbolWords=a.symbols.flatMap(s=>[s.label,s.canonical??'',...(s.evidence??[])]);
- const themeWords=a.themes.flatMap(t=>[t.label,t.key??'']);
- const fields=[dream.title,dream.content,dream.dreamDate,a.summary,...symbolWords,...themeWords,...(a.emotions??[]).map(e=>e.key),a.dominantMood??''].map(normalize);
+ let appearance:ReturnType<typeof orbAppearance>|undefined;
+ let symbolWords:string[]|undefined,themeWords:string[]|undefined,fields:string[]|undefined;
+ const symbols=()=>symbolWords??=(a.symbols.flatMap(s=>[s.label,s.canonical??'',...(s.evidence??[])]));
+ const themes=()=>themeWords??=(a.themes.flatMap(t=>[t.label,t.key??'']));
+ const allFields=()=>fields??=[dream.title,dream.content,dream.dreamDate,a.summary,...symbols(),...themes(),...(a.emotions??[]).map(e=>e.key),a.dominantMood??''].map(normalize);
  const match=(word:string)=>{
   const colon=word.indexOf(':');
   if(colon>0){
@@ -26,17 +28,17 @@ export function compileDreamQuery(query:string):(dream:DreamSearchable)=>boolean
     feelingCues??=explicitFeelingCues(dream.content);
     return feelingCues.some(c=>normalize(c.feeling)===value&&(key==='feeling'||c.phase===(key==='waking'?'waking':'dream')));
    }
-   if(key==='form')return orbAppearance(dream.id).family===value;
-   if(key==='hue')return orbPaletteNames[orbAppearance(dream.id).paletteIndex]?.[0]===value;
+   if(key==='form')return (appearance??=orbAppearance(dream.id)).family===value;
+   if(key==='hue')return orbPaletteNames[(appearance??=orbAppearance(dream.id)).paletteIndex]?.[0]===value;
    if(key==='symbolid')return a.symbols.some(s=>normalize(s.canonical??'')===value);
    if(key==='themeid')return a.themes.some(t=>normalize(t.key??'')===value);
-   if(key==='symbol')return symbolWords.some(s=>normalize(s).includes(value));
-   if(key==='theme')return themeWords.some(t=>normalize(t).includes(value));
+   if(key==='symbol')return symbols().some(s=>normalize(s).includes(value));
+   if(key==='theme')return themes().some(t=>normalize(t).includes(value));
    if(key==='before')return validDate(value)&&validDate(dream.dreamDate)&&dream.dreamDate<value;
    if(key==='after')return validDate(value)&&validDate(dream.dreamDate)&&dream.dreamDate>value;
    if(key==='date')return validDate(dream.dreamDate)&&/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)&&dream.dreamDate.startsWith(value);
   }
-  return fields.some(field=>field.includes(word));
+  return allFields().some(field=>field.includes(word));
  };
  return words.every(raw=>{
   const excluded=raw.startsWith('-')&&raw.length>1;
