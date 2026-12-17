@@ -250,3 +250,25 @@ test('native and web mount the shared connection renderer without duplicating me
  assert.match(shared,/waves&&!reduceMotion/);
  assert.match(shared,/pulseOpacity/);
 });
+
+test('constellation render plan scopes deduplicated members, preserves spanning trees and battery policy',async()=>{
+ const {formationRenderPlan}=await import('../.core-build/src/core/map/formationEnvelope.js');
+ for(let i=0;i<250;i++){
+  const dreams=Array.from({length:12},(_,j)=>({id:'d'+j,position:{x:Math.sin(i+j)*7,y:Math.cos(i*j+1)*4,z:(j-5)*.3}}));
+  const groups=[{key:'a',ids:['d0','d1','d2','d2','missing']},{key:'b',ids:['d4','d5','d6','d7']},{key:'c',ids:['d8']},{key:'a',ids:['d9','d10']}];
+  for(const quality of ['high','balanced','battery']){
+   const p=formationRenderPlan(dreams,groups,'b',quality);
+   assert.equal(p.branches.length,5);assert.equal(p.fields.length,quality==='battery'?1:2);
+   assert.deepEqual(p,formationRenderPlan(dreams,groups,'b',quality));
+   assert.deepEqual(p.branches.map(b=>b.key),['a','a','b','b','b']);
+   for(const f of p.fields){
+    assert.ok(f.scale.every(s=>Number.isFinite(s)&&s>0));
+    for(const id of groups.find(g=>g.key===f.key).ids){
+     const d=dreams.find(d=>d.id===id);
+     if(d)assert.ok(Math.hypot((d.position.x-f.centre.x)/f.scale[0],(d.position.y-f.centre.y)/f.scale[1],(d.position.z-f.centre.z)/f.scale[2])<=1);
+    }
+   }
+  }
+  assert.equal(formationRenderPlan(dreams,groups,null,'battery').fields.length,0);
+ }
+});
