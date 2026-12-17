@@ -108,3 +108,19 @@ test('structured astral searches do not eagerly inspect private dream text or un
  assert.equal(compileDreamQuery('form:'+a.family+' hue:'+orbPaletteNames[a.paletteIndex][0])(dream),true);
  assert.equal(compileDreamQuery('-form:'+a.family)(dream),false);
 });
+
+test('journey rediscovery prefers unseen records, cycles without immediate repeats and respects filtered scope',async()=>{
+ const {rediscoverJourney}=await import('../.core-build/src/core/map/atlasDiscovery.js');
+ const all=['a','b','c'].map(id=>({id}));
+ let history=[],visited=['a'],current='a';
+ let r=rediscoverJourney(all,visited,history,current,()=>0);
+ assert.equal(r.dream.id,'b');history=r.history;visited.push('b');current='b';
+ r=rediscoverJourney(all,visited,history,current,()=>0);
+ assert.equal(r.dream.id,'c');history=r.history;visited.push('c');current='c';
+ const cycle=[];
+ for(let i=0;i<3;i++){r=rediscoverJourney(all,visited,history,current,()=>0);assert.notEqual(r.dream.id,current);current=r.dream.id;history=r.history;cycle.push(current);}
+ assert.equal(new Set(cycle).size,3);
+ assert.equal(rediscoverJourney([all[1]],visited,history,'a',()=>0).dream.id,'b');
+ assert.equal(rediscoverJourney([],visited,history,'a',()=>0).dream,undefined);
+ assert.equal(rediscoverJourney([all[0],all[1]],['b'],[],'a',()=>0).dream.id,'b');
+});
