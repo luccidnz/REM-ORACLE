@@ -997,7 +997,7 @@ try{
  await label('Recentre map').click();
  await text('Profile').click();await text('Settings & appearance').click();
  await text('BATTERY').click();
- await page.getByRole('radio').filter({hasText:'BATTERY'}).filter({visible:true}).first().waitFor();
+ await page.getByRole('radio',{checked:true}).filter({hasText:'BATTERY'}).filter({visible:true}).first().waitFor();
  await label('Back').click();await text('Map').click();
  await waitFinish('crystal');
  await page.waitForFunction(()=>{
@@ -1009,6 +1009,7 @@ try{
  step('Mounted battery shaders verified for individual and dense sculptures');
  await text('Profile').click();await text('Settings & appearance').click();
  await text('AUTO').click();
+ await page.getByRole('radio',{checked:true}).filter({hasText:'AUTO'}).filter({visible:true}).first().waitFor();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
