@@ -8,7 +8,7 @@ export function VeilHeader({ title, body, children,compact=false }: PropsWithChi
   const tight=width<360||fontScale>1.3;
   return (
     <ImageBackground source={require('../../../assets/branding/veil.jpg')} resizeMode="cover" style={styles.panel}>
-      <LinearGradient colors={['rgba(7,12,22,0.96)', 'rgba(12,19,31,0.78)', 'rgba(10,13,34,0.16)']}
+      <LinearGradient pointerEvents="none" colors={['rgba(7,12,22,0.96)', 'rgba(12,19,31,0.78)', 'rgba(10,13,34,0.16)']}
         start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
       <View pointerEvents="none" accessible={false} style={[styles.engraving,tight&&{opacity:.38}]}><View style={styles.engravingInner}/><View style={styles.engravingCore}/>{[0,1,2,3].map(i=><View key={i} style={[styles.starNotch,{transform:[{rotate:(i*90)+45+'deg'}]}]}/>)}</View>
       <View style={[styles.content,compact&&{padding:12,gap:3}]}>
