@@ -148,3 +148,29 @@ test('threshold shares parsed narrative and separates explicit phase evidence fr
  assert.ok(lens.phaseQuestion.includes('afraid'));
  assert.equal(narrativeLens('I felt sad. I woke feeling calm.').phaseQuestion,null);
 });
+
+test('portrait outline budget is deduplicated, deterministic and distributed without exceeding limits',async()=>{
+ const {astralLines}=await import('../.core-build/src/core/map/astralGeometry.js');
+ const families=new Set();
+ for(let i=0;i<100;i++){
+  const a=orbAppearance('outline-qa-'+i);families.add(a.family);
+  const lines=astralLines(a,56,true);
+  const keys=lines.map(l=>[l.x,l.y,l.length,((l.angle%180)+180)%180/180].map(v=>Math.round(v*10000)).join(':'));
+  assert.ok(lines.length>0&&lines.length<=56);
+  assert.ok(lines.every(l=>l.edge&&Object.values(l).filter(v=>typeof v==='number').every(Number.isFinite)));
+  assert.equal(new Set(keys).size,keys.length);
+  assert.deepEqual(lines,astralLines(a,56,true));
+  assert.ok(astralLines(a,0,true).length===0);
+ }
+ assert.equal(families.size,5);
+});
+test('recurring motif drilldown composes with search and distinguishes symbol from theme',async()=>{
+ const {atlasRecurringIndex,atlasRecurringChoices,filterAtlasDreams}=await import('../.core-build/src/core/map/atlasDiscovery.js');
+ const d=(id,symbols,themes)=>({id,title:id,content:'',dreamDate:'2026-01-01',isPinned:false,isFavourite:false,isLucid:false,analysis:{summary:'',symbols:symbols.map(label=>({canonical:label.toLowerCase(),label})),themes:themes.map(label=>({label}))}});
+ const scene=[d('a',['Water'],[]),d('b',['Water'],['Water']),d('c',[],['Water'])];
+ const index=atlasRecurringIndex(scene);
+ assert.deepEqual(atlasRecurringChoices(index).map(m=>m.key),['symbol:water','theme:water']);
+ assert.deepEqual(filterAtlasDreams(scene,'','recurring',new Map(),new Set(),index,'symbol:water').map(d=>d.id),['a','b']);
+ assert.deepEqual(filterAtlasDreams(scene,'title:c','recurring',new Map(),new Set(),index,'theme:water').map(d=>d.id),['c']);
+ assert.deepEqual(filterAtlasDreams(scene,'title:c','recurring',new Map(),new Set(),index,'symbol:water'),[]);
+});
