@@ -11,6 +11,7 @@ import { interpretDreamMeanings,type MeaningEntry } from '@/core/analysis/dreamM
 import { archetypalReadings,recordedMotifEchoes,type MotifRecord } from '@/core/analysis/dreamPatterns';
 import {personalReflections,PERSONAL_NOTE_LIMIT,type PersonalAssociation} from '@/core/analysis/personalSymbolism';
 import { focusedThemes,prioritizeMeanings } from '@/core/analysis/dreamFocus';
+import {narrativeLens} from '@/core/analysis/narrativeLens';
 import { dreamNarrative } from '@/core/analysis/dreamNarrative';
 import { contextualReflections } from '@/core/analysis/contextualCues';
 import { formatDreamDate } from '@/utils/date';
@@ -25,6 +26,7 @@ export function MeaningCard({entry,evidence,spiritual=false}:{entry:MeaningEntry
 export function DreamMeaningsReading({content,current,records}:{content:string;current?:MotifRecord;records?:readonly MotifRecord[]}){
  const reading=useMemo(()=>interpretDreamMeanings(content),[content]);
  const narrative=useMemo(()=>dreamNarrative(content),[content]);
+ const threshold=useMemo(()=>narrativeLens(content,narrative),[content,narrative]);
  const signature=useMemo(()=>current?orbAppearance(current.id):null,[current?.id]);
  const context=useMemo(()=>contextualReflections(content),[content]);
  const [anchorsOpen,setAnchorsOpen]=useState(false);
@@ -58,7 +60,7 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  return <View testID="dream-meanings-reading" style={styles.root}>
  <View style={styles.folioHeading}><Text style={styles.folioKicker}>THE ORACLE · A PRIVATE READING</Text><Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text><View style={styles.folioRule}/>{current&&signature?<View style={[styles.folioSignature,{borderColor:signature.glow+'65'}]}><MoodSeal dreamId={current.id} size={56}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={[styles.folioKicker,{color:signature.glow}]}>ASTRAL SIGNATURE</Text><Text style={styles.title}>{orbFamilyLabels[signature.family]}</Text><Text style={styles.note}>{orbColourName(signature.paletteIndex)} · assigned visual identity, not a symbolic interpretation.</Text></View></View>:null}</View>
  <Text style={styles.note}>Explore the images in your dream through symbolic and spiritual lenses. These are possible interpretations, not fixed truths or predictions.</Text>
- <NarrativeThreshold content={content}/>
+ <NarrativeThreshold lens={threshold}/>
  {!reading.limited?<View style={styles.switcher}>{[false,true].map(value=><Pressable key={String(value)} accessibilityRole="button" accessibilityState={{selected:spiritual===value}} onPress={()=>{setSpiritual(value);setWholeExpanded(false);}} style={[styles.button,spiritual===value&&styles.selected]}><Text style={styles.buttonText}>{value?'Spiritual lens':'Symbolic lens'}</Text></Pressable>)}</View>:null}
  {whole.length?<GlassCard strong gradient={spiritual?['#1C3940','#172636','#101925']:['#39294C','#222039','#14242D']} style={[styles.card,styles.wholeCard,spiritual&&styles.spiritualCard]}><Text style={[styles.kicker,spiritual&&styles.spiritualKicker]}>{spiritual?'THE DREAM AS A WHOLE · SPIRITUAL':'THE DREAM AS A WHOLE · SYMBOLIC'}</Text>{visibleWhole.map(p=><Text selectable key={p} style={styles.body}>{p}</Text>)}{whole.length>2?<Pressable accessibilityRole="button" accessibilityState={{expanded:wholeExpanded}} onPress={()=>setWholeExpanded(v=>!v)} style={styles.storyToggle}><Text style={styles.question}>{wholeExpanded?'Show less':'Explore more connections ('+(whole.length-2)+')'}</Text><Text style={styles.buttonText}>{wholeExpanded?'−':'+'}</Text></Pressable>:null}</GlassCard>:null}
  {context.anchors.length?<GlassCard style={styles.card}><Pressable accessibilityRole="button" accessibilityState={{expanded:anchorsOpen}} onPress={()=>setAnchorsOpen(v=>!v)} style={styles.storyToggle}><View style={{flex:1,gap:4}}><Text style={styles.title}>Why this reading?</Text><Text style={styles.note}>Explore the wording behind the contextual insights.</Text></View><Text style={styles.buttonText}>{anchorsOpen?'−':'+'}</Text></Pressable>{anchorsOpen?<View testID="oracle-context-anchors" style={{gap:12}}>{context.anchors.map(a=><View key={a.id} style={styles.innerCard}><Text style={styles.kicker}>{a.title}</Text>{a.wording.map(w=><Text key={w} selectable style={styles.body}>“{w}”</Text>)}</View>)}{context.questions.length?<View style={styles.innerCard}><Text style={styles.kicker}>QUESTIONS ARISING FROM THESE DETAILS</Text>{context.questions.map(q=><Text key={q} style={styles.question}>{q}</Text>)}</View>:null}<Text style={styles.note}>These are wording cues, not proof that events share a cause or a fixed meaning.</Text></View>:null}</GlassCard>:null}
