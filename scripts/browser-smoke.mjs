@@ -153,6 +153,11 @@ try{
  assert.equal(await label('Your association').inputValue(),'Fictional family holiday');
  await codex.getByText('Review all 2 codex associations',{exact:true}).click();
  await label('Edit codex bridge').waitFor();
+ const bridgeNote=await label('Edit codex bridge').inputValue();
+ await label('Edit codex bridge').fill('');
+ await label('Edit codex bridge').waitFor();
+ assert.equal(await label('Edit codex bridge').inputValue(),'');
+ await label('Edit codex bridge').fill(bridgeNote);
  await capture('renaissance-personal-codex');
  step('Encrypted personal codex roundtrip with fictional notes; no plaintext in exported envelope');
  await codex.getByText('Save local encrypted codex',{exact:true}).click();
@@ -177,6 +182,15 @@ try{
  await codex.getByText('Unlock and merge',{exact:true}).click();
  await codex.getByText('2 associations imported; 0 existing associations retained.',{exact:true}).waitFor();
  assert.equal(await label('Your association').inputValue(),'Fictional updated water note');
+ const updatedCodex=await page.evaluate(()=>localStorage.getItem('rem-oracle.personal-codex.encrypted.v1'));
+ assert.ok(updatedCodex&&updatedCodex!==localCodex);
+ await codex.getByText('Remove local copy…',{exact:true}).click();
+ // Simulate a different cooperating session's replacement using an already
+ // authenticated fictional envelope. Stale confirmation must not delete it.
+ await page.evaluate(value=>localStorage.setItem('rem-oracle.personal-codex.encrypted.v1',value),localCodex);
+ await codex.getByText('Confirm remove local codex',{exact:true}).click();
+ await codex.getByText('Local codex changed. Reopen before removing.',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>localStorage.getItem('rem-oracle.personal-codex.encrypted.v1')),localCodex);
  await codex.getByText('Remove local copy…',{exact:true}).click();
  await codex.getByText('Confirm remove local codex',{exact:true}).click();
  await codex.getByText(/Local encrypted copy removed/).waitFor();
