@@ -37,3 +37,10 @@ export function resonancePulseProgress(score:number,index:number,focused:boolean
 export function resonancePulseRadius(focused:boolean,t:number){
  return (focused?.052:.028)+Math.sin(safeUnit(t)*Math.PI)*.024;
 }
+
+// Fade into and out of the sculpture, instead of visibly teleporting from
+// one end of a connection to the other when a travelling pulse repeats.
+export function resonancePulseOpacity(t:number){
+ const x=safeUnit(t),edge=Math.min(1,Math.min(x,1-x)*12);
+ return edge*edge*(3-2*edge);
+}
