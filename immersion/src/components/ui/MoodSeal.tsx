@@ -7,7 +7,7 @@ import {orbAppearance} from '@/core/map/orbAppearance';
 // that disappear at Journal/Archaeology scale. ID palette and tilt stay stable.
 export const MoodSeal=memo(function MoodSeal({dreamId,size=36}:{dreamId:string;size?:number}){
  const a=useMemo(()=>orbAppearance(dreamId),[dreamId]);
- const engraving=useMemo(()=>size>=44?astralPortrait(a,size>=96?112:size>=64?72:32):[],[a,size]);
+ const engraving=useMemo(()=>size>=44?astralPortrait(a,size>=96?96:size>=64?56:24):[],[a,size]);
  const shapes=useMemo(()=>{
  const curve=.5+.5*Math.sin(a.phase*2.37+a.tilt*4.1);
  const asym=.5+.5*Math.cos(a.phase*1.71+a.spread*3.2);
@@ -21,5 +21,5 @@ export const MoodSeal=memo(function MoodSeal({dreamId,size=36}:{dreamId:string;s
  case 'drift':for(let i=0;i<5;i++){const t=i*1.256+a.phase;add(.5+(.15+.07*asym)*Math.cos(t),.5+.19*Math.sin(t),.19+.06*curve,.48+.12*asym,.12,t*180/Math.PI+58+24*curve,.75);}break;
  }return shapes;
  },[a]);
- return <View accessible={false} pointerEvents="none" style={{width:size,height:size,flexShrink:0,overflow:'hidden',borderRadius:size*.22,backgroundColor:a.primary+'18'}}>{size>=64?<LinearGradient colors={[a.primary+'36','#080B19',a.accent+'15']} style={{position:'absolute',top:0,right:0,bottom:0,left:0}}/>:null}<View style={{width:size,height:size,transform:[{rotate:a.tilt*45+'deg'}]}}>{shapes.map((s,i)=><View key={i} style={{position:'absolute',left:(s.x-s.w/2)*size,top:(s.y-s.h/2)*size,width:s.w*size,height:s.h*size,borderRadius:s.r*size,borderWidth:Math.max(.7,size*.025),borderColor:a.glow,backgroundColor:i%3===0?a.accent:a.primary,opacity:s.opacity*(size>=96?.20:size>=64?.32:size>=44?.48:1),transform:[{rotate:s.angle+'deg'}]}}/>)}</View>{engraving.map((line,i)=><View key={'engraving-'+i} style={{position:'absolute',left:(line.x-line.length/2)*size,top:line.y*size,width:line.length*size,height:Math.max(.85,size*.010),backgroundColor:i%4===0?a.accent:a.glow,opacity:size>=96?.92:size>=64?.82:.88,transform:[{rotate:line.angle+'deg'}]}}/>)}</View>;
+ return <View accessible={false} pointerEvents="none" style={{width:size,height:size,flexShrink:0,overflow:'hidden',borderRadius:size*.22,backgroundColor:a.primary+'18'}}>{size>=64?<LinearGradient pointerEvents="none" colors={[a.primary+'36','#080B19',a.accent+'15']} style={{position:'absolute',top:0,right:0,bottom:0,left:0}}/>:null}<View style={{width:size,height:size,transform:[{rotate:a.tilt*45+'deg'}]}}>{shapes.map((s,i)=><View key={i} style={{position:'absolute',left:(s.x-s.w/2)*size,top:(s.y-s.h/2)*size,width:s.w*size,height:s.h*size,borderRadius:s.r*size,borderWidth:Math.max(.7,size*.025),borderColor:a.glow,backgroundColor:i%3===0?a.accent:a.primary,opacity:s.opacity*(size>=96?.12:size>=64?.23:size>=44?.38:1),transform:[{rotate:s.angle+'deg'}]}}/>)}</View>{engraving.map((line,i)=><View key={'engraving-'+i} style={{position:'absolute',left:(line.x-line.length/2)*size,top:line.y*size,width:line.length*size,height:Math.max(.85,size*.010),backgroundColor:i%4===0?a.accent:a.glow,opacity:size>=96?.92:size>=64?.82:.88,transform:[{rotate:line.angle+'deg'}]}}/>)}</View>;
 });
