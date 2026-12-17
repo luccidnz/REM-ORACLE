@@ -272,3 +272,30 @@ test('constellation render plan scopes deduplicated members, preserves spanning 
   assert.equal(formationRenderPlan(dreams,groups,null,'battery').fields.length,0);
  }
 });
+
+test('celestial animation freezes without phase reset and bounds background frame jumps',async()=>{
+ const {advanceSkyTime}=await import('../.core-build/src/core/map/nebulaProfile.js');
+ let t=0;
+ for(let i=0;i<600;i++)t=advanceSkyTime(t,1/60,false);
+ assert.ok(Math.abs(t-10)<1e-9);
+ assert.equal(advanceSkyTime(t,200,true),t);
+ assert.equal(advanceSkyTime(t,200,false),t+.1);
+ assert.equal(advanceSkyTime(t,-1,false),t);
+ assert.equal(advanceSkyTime(t,NaN,false),t);
+ assert.equal(advanceSkyTime(NaN,NaN,true),0);
+});
+test('celestial background is shared, ignores translation, and cannot intercept dreams',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const read=name=>readFileSync(new URL('../src/components/map/'+name,import.meta.url),'utf8');
+ for(const [file,host] of [['StarField.tsx','@react-three/fiber/native'],['StarField.web.tsx','@react-three/fiber']]){
+  assert.ok(read(file).includes("from '"+host+"'"));
+  assert.match(read(file),/bindStarField\(useFrame\)/);
+ }
+ const shared=read('CelestialStarField.tsx');
+ assert.match(shared,/mat3\(viewMatrix\)\*mat3\(modelMatrix\)\*position/);
+ assert.match(shared,/gl_Position=clip\.xyww/);
+ assert.match(shared,/length\(direction\)/);
+ assert.match(shared,/depthWrite:false,depthTest:true/);
+ assert.match(shared,/raycast=\{\(\)=>null\}/);
+ assert.equal((shared.match(/<points\b/g)||[]).length,1);
+});
