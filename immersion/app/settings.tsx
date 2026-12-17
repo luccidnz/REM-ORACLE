@@ -299,7 +299,7 @@ export default function SettingsScreen() {
           {qualities.map((quality) => (
             <Pressable accessibilityRole="radio" accessibilityState={{ checked: settings.mapQuality === quality }} key={quality} onPress={() => { void safeUpdate('mapQuality', quality); }} style={[styles.quality, settings.mapQuality === quality && styles.qualityActive]}>
               <Text style={[styles.qualityTitle, settings.mapQuality === quality && styles.qualityTitleActive]}>{quality.toUpperCase()}</Text>
-              <Text style={styles.qualityBody}>{quality === 'auto' ? 'Device-aware' : quality === 'high' ? 'Maximum glow' : quality === 'balanced' ? 'Smooth detail' : 'Lowest power'}</Text>
+              <Text style={styles.qualityBody}>{quality === 'auto' ? 'Device-aware' : quality === 'high' ? 'Maximum glow' : quality === 'balanced' ? 'Smooth detail' : 'Lighter sculpture shading'}</Text>
             </Pressable>
           ))}
         </View>
