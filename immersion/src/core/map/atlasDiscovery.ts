@@ -59,3 +59,22 @@ export function rediscoverCycle<T extends {id:string}>(dreams:readonly T[],histo
  const retained=exhausted?history.filter(id=>!scope.has(id)):history;
  return {dream,history:[...new Set([...retained,dream.id])]};
 }
+
+// Keep journey progress distinct from rediscovery rotation. Prefer dreams
+// not yet visited, then cycle through the current allowed search/map scope.
+// Never repeat the focused dream when another eligible candidate exists.
+export function rediscoverJourney<T extends {id:string}>(dreams:readonly T[],visited:readonly string[],history:readonly string[],current:string|null,random=Math.random){
+ const unique=[...new Map(dreams.map(d=>[d.id,d])).values()];
+ const alternatives=unique.filter(d=>d.id!==current);
+ const eligible=alternatives.length?alternatives:unique;
+ const seen=new Set(visited);
+ const unseen=eligible.filter(d=>!seen.has(d.id));
+ if(unseen.length){
+  const dream=rediscoverDream(unseen,current,random);
+  return {dream,history:dream?[...new Set([...history,dream.id])]:[...history]};
+ }
+ // Include the current dream in the cycle's scope, so its history is
+ // recycled alongside the other candidates, not permanently excluded.
+ const prior= current&&unique.some(d=>d.id===current)?[...new Set([...history,current])]:history;
+ return rediscoverCycle(unique,prior,current,random);
+}
