@@ -43,9 +43,11 @@ export const PersonalCodexService={
   if(sealed!==null){if(sealed.length>2_500_000)throw Error('Personal codex is too large.');validateEncryptedEnvelope(sealed);}
   return sealed;
  },
- async removeLocal(expected:string|null){
+ snapshotLocalForRemoval(){if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');return localStorage.getItem(LOCAL_CODEX_KEY);},
+ async removeLocal(expected:string|null,mayRemove:()=>boolean=()=>true){
   if(!localAvailable())throw Error('Local encrypted codex storage is unavailable.');
   await withLocalWrite(()=>{
+   if(!mayRemove())throw Error('Codex removal cancelled.');
    if(localStorage.getItem(LOCAL_CODEX_KEY)!==expected)throw Error('Local codex changed. Reopen before removing.');
    localStorage.removeItem(LOCAL_CODEX_KEY);
    if(localStorage.getItem(LOCAL_CODEX_KEY)!==null)throw Error('Local codex changed during removal. Reopen to verify.');
