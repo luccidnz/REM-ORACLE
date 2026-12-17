@@ -6,7 +6,11 @@ import {orbAppearance,orbFamilies,orbFamilyLabels,orbPalette,orbPaletteNames} fr
 import {colours,typography} from '@/theme/tokens';
 
 // Synthetic, stable examples; never substitute a user's private dream.
-const sampleIds=Object.fromEntries(orbFamilies.map(f=>[f,Array.from({length:128},(_,i)=>'filter-specimen-'+i).find(id=>orbAppearance(id).family===f)]));
+const sampleIds:Partial<Record<(typeof orbFamilies)[number],string>>={};
+for(let i=0;i<128&&Object.keys(sampleIds).length<orbFamilies.length;i++){
+ const id='filter-specimen-'+i,family=orbAppearance(id).family;
+ sampleIds[family]??=id;
+}
 export function DreamSearchShortcuts({query,onChange}:{query:string;onChange:(query:string)=>void}){
  const [open,setOpen]=useState(false);
  const [huesOpen,setHuesOpen]=useState(false);
