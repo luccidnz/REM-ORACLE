@@ -1,6 +1,8 @@
 import { useCallback,useMemo,useState } from 'react';
 import { AppState,Platform,Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router,useFocusEffect } from 'expo-router';
+import {MoodSeal} from '@/components/ui/MoodSeal';
+import {orbAppearance,orbFamilyLabels,orbColourName} from '@/core/map/orbAppearance';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { NarrativeThreshold } from '@/components/ui/NarrativeThreshold';
 import { PersonalCodexPanel } from '@/components/ui/PersonalCodexPanel';
@@ -23,6 +25,7 @@ export function MeaningCard({entry,evidence,spiritual=false}:{entry:MeaningEntry
 export function DreamMeaningsReading({content,current,records}:{content:string;current?:MotifRecord;records?:readonly MotifRecord[]}){
  const reading=useMemo(()=>interpretDreamMeanings(content),[content]);
  const narrative=useMemo(()=>dreamNarrative(content),[content]);
+ const signature=useMemo(()=>current?orbAppearance(current.id):null,[current?.id]);
  const context=useMemo(()=>contextualReflections(content),[content]);
  const [anchorsOpen,setAnchorsOpen]=useState(false);
  const [storyOpen,setStoryOpen]=useState(false);
@@ -53,7 +56,7 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  const whole=spiritual?reading.spiritualTogether:reading.together;
  const visibleWhole=wholeExpanded?whole:whole.slice(0,2);
  return <View testID="dream-meanings-reading" style={styles.root}>
- <View style={styles.folioHeading}><Text style={styles.folioKicker}>THE ORACLE · A PRIVATE READING</Text><Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text><View style={styles.folioRule}/></View>
+ <View style={styles.folioHeading}><Text style={styles.folioKicker}>THE ORACLE · A PRIVATE READING</Text><Text accessibilityRole="header" style={styles.heading}>Dream Meanings</Text><View style={styles.folioRule}/>{current&&signature?<View style={[styles.folioSignature,{borderColor:signature.glow+'65'}]}><MoodSeal dreamId={current.id} size={56}/><View style={{flex:1,minWidth:0,gap:4}}><Text style={[styles.folioKicker,{color:signature.glow}]}>ASTRAL SIGNATURE</Text><Text style={styles.title}>{orbFamilyLabels[signature.family]}</Text><Text style={styles.note}>{orbColourName(signature.paletteIndex)} · assigned visual identity, not a symbolic interpretation.</Text></View></View>:null}</View>
  <Text style={styles.note}>Explore the images in your dream through symbolic and spiritual lenses. These are possible interpretations, not fixed truths or predictions.</Text>
  <NarrativeThreshold content={content}/>
  {!reading.limited?<View style={styles.switcher}>{[false,true].map(value=><Pressable key={String(value)} accessibilityRole="button" accessibilityState={{selected:spiritual===value}} onPress={()=>{setSpiritual(value);setWholeExpanded(false);}} style={[styles.button,spiritual===value&&styles.selected]}><Text style={styles.buttonText}>{value?'Spiritual lens':'Symbolic lens'}</Text></Pressable>)}</View>:null}
@@ -76,7 +79,7 @@ export function DreamMeaningsReading({content,current,records}:{content:string;c
  </View>;
 }
 const styles=StyleSheet.create({
- folioHeading:{gap:8,paddingTop:8},folioKicker:{...typography.overline,color:'#CBB893',letterSpacing:1.4},folioRule:{height:1,backgroundColor:'#74684F',width:'58%'},
+ folioSignature:{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderWidth:1,borderRadius:14,backgroundColor:'#111C2B'},folioHeading:{gap:8,paddingTop:8},folioKicker:{...typography.overline,color:'#CBB893',letterSpacing:1.4},folioRule:{height:1,backgroundColor:'#74684F',width:'58%'},
  personalInput:{...typography.body,color:colours.text,minHeight:88,textAlignVertical:'top',borderWidth:1,borderColor:colours.borderStrong,borderRadius:12,padding:12,backgroundColor:'#14162A'},
  innerCard:{gap:8,paddingTop:10,borderTopWidth:1,borderTopColor:colours.borderStrong},
  storyToggle:{minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
