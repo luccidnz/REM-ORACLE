@@ -130,6 +130,15 @@ export function createFragmentShader(octaves: number): string {
       float directionField=.5+.5*sin(p.z*2.7+p.y*1.8+cloud*4.0);
       vec3 dustTint=mix(uPrimary,uSecondary,directionField);
       colour+=dustTint*cloudEdge*depthFalloff*(.045+.09*ribbon);
+      // Sculpt a distant luminous horizon, with extinction in front of it.
+      // No extra noise evaluations; battery tier retains its prior path.
+      ${safeOctaves>1?`
+      float horizonDepth=smoothstep(-2.2,2.5,p.z+.42*p.x);
+      float backlit=cloudEdge*depthFalloff*(.25+.75*horizonDepth);
+      float extinction=smoothstep(.35,.72,cloud)*(1.0-smoothstep(.08,.65,abs(latitude-.25)));
+      colour*=1.0-.22*extinction;
+      colour+=mix(uSecondary,uPrimary,horizonDepth)*backlit*.12;
+      `:''}
       // Retain deep negative space; lift the structured luminous front only.
       colour*=.86+.37*smoothstep(.28,.72,cloud);
       gl_FragColor = vec4(colour, 1.0);
