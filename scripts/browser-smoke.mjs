@@ -663,7 +663,16 @@ try{
  await page.waitForTimeout(1000);await dismiss();
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
- await label('Recentre map').click();await page.waitForTimeout(1500);await capture('demo-universe');
+ await label('Recentre map').click();
+ const celestialReport=await page.waitForFunction(()=>{
+  const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
+  if(nodes.length!==1)return false;
+  const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
+  return p&&p.starBatches===1&&p.starCount>0?p:false;
+ },null,{timeout:30000});
+ const sky=await celestialReport.jsonValue();await celestialReport.dispose();
+ step('Mounted celestial star field: '+sky.starCount+' stars in one batch');
+ await page.waitForTimeout(1500);await capture('demo-universe');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
