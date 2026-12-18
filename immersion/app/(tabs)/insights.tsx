@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -11,7 +11,6 @@ import { GlassCard } from '@/components/ui/GlassCard';
 import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
-import { buildInsights } from '@/core/insights/insightEngine';
 import { observatoryIndex } from '@/core/insights/renaissanceIndex';
 import { FeelingObservatory } from '@/components/ui/FeelingObservatory';
 import { NarrativePathways } from '@/components/ui/NarrativePathways';
@@ -33,9 +32,9 @@ type InsightSection=typeof destinations[number]['key'];
 
 export default function InsightsScreen() {
   const {width,height,fontScale}=useWindowDimensions();
-  const compactNavigation=height<440||fontScale>1.35||width<300;
-  const wideNavigation=width>=720&&fontScale<=1.2;
-  const largeText=fontScale>1.45;
+  const shortScreen=height<440;
+  const wideNavigation=width>=660&&fontScale<=1.2;
+  const largeText=fontScale>1.35;
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
   const vaultError = useDreamStore((state) => state.error);
@@ -54,13 +53,13 @@ export default function InsightsScreen() {
     () => scopedConnections(connections,visibleIds),
     [connections, visibleIds],
   );
-  const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
-  const evidence=useMemo(()=>observatoryEvidence(visibleDreams,deepUnlocked),[visibleDreams,deepUnlocked]);
   const [section,setSection]=useState<InsightSection>('overview');
+  const needsRelationships=deepUnlocked&&section==='resonance';
+  const evidence=useMemo(()=>observatoryEvidence(visibleDreams,needsRelationships),[visibleDreams,needsRelationships]);
   const [sectionMenuOpen,setSectionMenuOpen]=useState(false);
-  useEffect(()=>{if(!compactNavigation)setSectionMenuOpen(false);},[compactNavigation]);
   const [emotionLens,setEmotionLens]=useState<'feelings'|'journey'>('feelings');
   const [archiveLens,setArchiveLens]=useState<'archive'|'discoveries'>('archive');
+  const [resonanceLens,setResonanceLens]=useState<'field'|'catalogue'>('field');
   const [motif,setMotif]=useState<string|null>(null);
   const [relation,setRelation]=useState<string|null>(null);
   const [more,setMore]=useState(8);
@@ -68,12 +67,14 @@ export default function InsightsScreen() {
   const [entryLimit,setEntryLimit]=useState(12);
   const relationships=useMemo(()=>evidence.relationships.filter(r=>includeRules||!r.ruleLinked),[evidence,includeRules]);
   const selectedRelationship=relationships.find(r=>r.key===relation);
-  const orderedRelationships=selectedRelationship?[selectedRelationship,...relationships.filter(r=>r.key!==relation)]:relationships;
+  const [relationshipQuery,setRelationshipQuery]=useState('');
+  const shownRelationships=relationships.filter(r=>!relationshipQuery.trim()||[r.a.label,r.b.label].some(label=>label.toLocaleLowerCase().includes(relationshipQuery.trim().toLocaleLowerCase())));
+  const toggleRules=()=>{setIncludeRules(v=>!v);setRelation(null);setEntryLimit(12);setMore(8);};
   const params=useLocalSearchParams<{section?:string}>();
   const selectSection=(next:InsightSection)=>{
     setSectionMenuOpen(false);
     if(next===section)return;
-    setSection(next);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);
+    setSection(next);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);setRelationshipQuery('');
     setArcSelection(null);setArcListOpen(false);
   };
   useEffect(()=>{if(params.section==='symbols'){setSection('symbols');setMore(8);setMotif(null);setEntryLimit(12);router.setParams({section:undefined});}},[params.section]);
@@ -102,41 +103,51 @@ export default function InsightsScreen() {
     <Pressable accessibilityRole="button" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}><WebSafeIcon name="albums-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Open journal to retry</Text><Text style={styles.historyBody}>Check the vault before continuing.</Text></View><WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/></Pressable>
   </Screen>;
   if(vaultLoading)return <Screen><VeilHeader title="Oracle Insights" body="Checking the local dream vault…"/></Screen>;
-  const scope=deepUnlocked?'Whole vault':'Last 30 days';
+  const scope=typeof historyDays==='number'&&Number.isFinite(historyDays)?'Last '+historyDays+' days':'Whole vault';
   const activeDestination=destinations.find(tab=>tab.key===section)!;
-  const tabs=destinations.map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{selected:section===tab.key}} onPress={()=>selectSection(tab.key)} style={[styles.destinationTab,compactNavigation?styles.destinationCompact:wideNavigation?styles.destinationWide:styles.destinationGrid,section===tab.key&&{backgroundColor:'#233241',borderColor:tab.tone}]}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone,fontWeight:'700'}]}>{tab.label}</Text>{compactNavigation&&section===tab.key?<WebSafeIcon name="checkmark-circle" color={tab.tone} size={17}/>:null}</Pressable>);
+  const tabs=destinations.map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{selected:section===tab.key}} onPress={()=>selectSection(tab.key)} style={[styles.destinationTab,section===tab.key&&{backgroundColor:'#233241',borderColor:tab.tone}]}>
+    <View style={[styles.menuIcon,{borderColor:tab.tone+'65',backgroundColor:tab.tone+'15'}]}><WebSafeIcon name={tab.icon} color={tab.tone} size={20}/></View>
+    <View style={styles.rowText}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone}]}>{tab.label}</Text><Text style={styles.rowSub}>{tab.description}{tab.key==='resonance'&&!deepUnlocked?' · Pro':''}</Text></View>
+    <WebSafeIcon name={section===tab.key?'checkmark-circle':'chevron-forward'} color={tab.tone} size={18}/>
+  </Pressable>);
   const header=<View testID="observatory-navigation" style={styles.fixedNavigation}>
-    {!compactNavigation?<><View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Oracle Insights</Text><Text style={styles.scope}>{scope}</Text></View><View style={styles.destinationGridWrap}>{tabs}</View></>:<>
-      <Pressable testID="observatory-compact-selector" accessibilityRole="button" accessibilityLabel="Choose Insights section" accessibilityState={{expanded:sectionMenuOpen}} onPress={()=>setSectionMenuOpen(true)} style={styles.compactSelector}>
-        <View style={styles.rowText}><Text style={[styles.rowTitle,{color:activeDestination.tone}]}>{activeDestination.label}</Text><Text style={styles.scope}>{scope}</Text></View><WebSafeIcon name="chevron-forward" color={activeDestination.tone} size={20}/>
+    <View style={styles.navigationBar}>
+      {section!=='overview'?<Pressable testID="observatory-home" accessibilityRole="button" accessibilityLabel="Return to Insights overview" onPress={()=>selectSection('overview')} style={styles.homeButton}><WebSafeIcon name="albums-outline" color={colours.cyan} size={21}/></Pressable>:null}
+      <Pressable testID="observatory-compact-selector" accessibilityRole="button" accessibilityLabel="Choose Insights section" accessibilityHint={'Current section: '+activeDestination.label} accessibilityState={{expanded:sectionMenuOpen}} onPress={()=>setSectionMenuOpen(true)} style={[styles.compactSelector,{borderColor:activeDestination.tone+'80'}]}>
+        <View style={styles.rowText}><Text numberOfLines={1} style={[styles.rowTitle,{color:activeDestination.tone}]}>{section==='overview'?'Oracle Insights':activeDestination.label}</Text><Text numberOfLines={1} style={styles.scope}>{scope}</Text></View><View style={styles.sectionSwitch}><WebSafeIcon name="chevron-down" color={activeDestination.tone} size={17}/></View>
       </Pressable>
-      <Modal visible={sectionMenuOpen} transparent animationType="none" onRequestClose={()=>setSectionMenuOpen(false)}>
-        <View style={styles.menuScrim}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss section chooser" onPress={()=>setSectionMenuOpen(false)} style={StyleSheet.absoluteFill}/>
-          <View accessibilityViewIsModal style={styles.menuPanel}>
-            <View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Insights sections</Text><Pressable accessibilityRole="button" accessibilityLabel="Close section chooser" onPress={()=>setSectionMenuOpen(false)} style={styles.menuClose}><WebSafeIcon name="close-circle" color={colours.text} size={23}/></Pressable></View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.menuList}>{tabs}</ScrollView>
-          </View>
+    </View>
+    <Modal visible={sectionMenuOpen} transparent animationType="none" onRequestClose={()=>setSectionMenuOpen(false)}>
+      <View style={styles.menuScrim}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss section chooser" onPress={()=>setSectionMenuOpen(false)} style={StyleSheet.absoluteFill}/>
+        <View accessibilityViewIsModal style={styles.menuPanel}>
+          <View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Insights sections</Text><Pressable accessibilityRole="button" accessibilityLabel="Close section chooser" onPress={()=>setSectionMenuOpen(false)} style={styles.menuClose}><WebSafeIcon name="close-circle" color={colours.text} size={23}/></Pressable></View>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{flexShrink:1}} contentContainerStyle={styles.menuList}>{tabs}</ScrollView>
         </View>
-      </Modal>
-    </>}
-    {section==='archive'?<View style={styles.lensNav}>{([{key:'archive',label:'Earlier memories'},{key:'discoveries',label:'Landmarks'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:archiveLens===lens.key}} onPress={()=>setArchiveLens(lens.key)} style={[styles.lensButton,archiveLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:section==='emotion'?<View style={styles.lensNav}>{([{key:'feelings',label:'Feelings in your words'},{key:'journey',label:'Mood & intensity'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:emotionLens===lens.key}} onPress={()=>{setEmotionLens(lens.key);setArcSelection(null);setArcListOpen(false);}} style={[styles.lensButton,emotionLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:null}
+      </View>
+    </Modal>
+    {section==='archive'?<View style={styles.lensNav}>{([{key:'archive',label:'Earlier memories'},{key:'discoveries',label:'Landmarks'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:archiveLens===lens.key}} onPress={()=>setArchiveLens(lens.key)} style={[styles.lensButton,archiveLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:section==='emotion'?<View style={styles.lensNav}>{([{key:'feelings',label:'Feelings in your words'},{key:'journey',label:'Mood & intensity'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:emotionLens===lens.key}} onPress={()=>{setEmotionLens(lens.key);setArcSelection(null);setArcListOpen(false);}} style={[styles.lensButton,emotionLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:section==='resonance'&&deepUnlocked?<View style={styles.lensNav}>{([{key:'field',label:'Explore field'},{key:'catalogue',label:'All relationships'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:resonanceLens===lens.key}} onPress={()=>{if(lens.key!==resonanceLens){setResonanceLens(lens.key);setRelation(null);setEntryLimit(12);setMore(8);setRelationshipQuery('');}}} style={[styles.lensButton,resonanceLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:null}
   </View>;
-  const scrollKey=section+':'+(section==='emotion'?emotionLens:section==='archive'?archiveLens:'main');
+  const scrollKey=section+':'+(section==='emotion'?emotionLens:section==='archive'?archiveLens:section==='resonance'?resonanceLens+(resonanceLens==='catalogue'?':'+(selectedRelationship?.key??'list'):''):'main');
   return (
     <Screen header={header} scrollKey={scrollKey}>
       {(section==='overview'||index.deferred+index.failed>0)&&index.refreshed+index.deferred+index.failed>0?<View style={styles.historyNotice}><WebSafeIcon name="information-circle-outline" size={20} color={colours.cyan}/><View style={{flex:1}}><Text style={styles.historyTitle}>Read-only Oracle lens</Text><Text style={styles.historyBody}>{index.refreshed} older {index.refreshed===1?'reading refreshed':'readings refreshed'} for Insights. {index.deferred+index.failed>0?`${index.deferred} deferred, ${index.failed} unavailable; those entries still use their saved analysis. `:''}Saved readings, journal tags and map links remain unchanged.</Text></View></View>:null}
       {section==='overview'?<>
       <View style={styles.overviewHero}>
-        <LinearGradient pointerEvents="none" colors={['#16363C','#171B36','#17152A']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
-        <Text accessibilityRole="header" style={styles.heroTitle}>Your dream observatory</Text>
-        <View testID="observatory-overview-metrics" style={[styles.stats,largeText&&{flexDirection:'column'}]}>
-          {[{value:insights.dreamCount,label:deepUnlocked?'Dreams':'Recent dreams'},{value:insights.recurringSymbols.length,label:'Recurring symbols'},{value:visibleConnections.length,label:'Links'}].map(stat=><View key={stat.label} style={styles.metric}><Text style={styles.metricValue}>{stat.value}</Text><Text style={styles.metricLabel}>{stat.label}</Text></View>)}
+        <View style={[styles.heroArt,{height:shortScreen?90:wideNavigation?174:width<350?126:154}]}>
+          <Image testID="observatory-art" accessible={false} source={require('../../assets/observatory/threshold.jpg')} resizeMode="cover" style={[StyleSheet.absoluteFill,{width:'100%',height:'100%'}]}/>
+          <LinearGradient pointerEvents="none" colors={['#0B122000','#0B12206A','#0D1828']} locations={[0,.48,1]} style={StyleSheet.absoluteFill}/>
+        </View>
+        <View style={styles.heroCopy}>
+          <Text accessibilityRole="header" style={styles.heroTitle}>Your dream observatory</Text>
+          <View testID="observatory-overview-metrics" style={[styles.stats,largeText&&{flexDirection:'column'}]}>
+            {[{value:evidence.total,label:'Dreams in view'},{value:evidence.motifs.filter(m=>m.kind==='symbol'&&m.ids.size>=2).length,label:'Recurring symbols'},{value:visibleConnections.length,label:'Saved dream links'}].map(stat=><View key={stat.label} style={styles.metric}><Text style={styles.metricValue}>{stat.value}</Text><Text style={styles.metricLabel}>{stat.label}</Text></View>)}
+          </View>
         </View>
       </View>
-      <View testID="observatory-explore-list" style={styles.exploreList}>
-        {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={styles.exploreRow}>
-          <View style={[styles.exploreIcon,{borderColor:tab.tone+'60',backgroundColor:tab.tone+'12'}]}><WebSafeIcon name={tab.icon} size={22} color={tab.tone}/></View>
-          <View style={styles.rowText}><Text style={styles.rowTitle}>{tab.description}</Text>{tab.key==='resonance'&&!deepUnlocked?<Text style={styles.rowSub}>Pro</Text>:null}</View><WebSafeIcon name="chevron-forward" size={19} color={tab.tone}/>
+      <View testID="observatory-explore-list" style={[styles.exploreList,wideNavigation&&styles.exploreWide]}>
+        {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={[styles.exploreRow,wideNavigation&&styles.exploreTile,{borderLeftColor:tab.tone}]}>
+          <View style={[styles.exploreIcon,{borderColor:tab.tone+'60',backgroundColor:tab.tone+'12'}]}><WebSafeIcon name={tab.icon} size={25} color={tab.tone}/></View>
+          <View style={styles.rowText}><Text style={[styles.exploreTitle,{color:tab.tone}]}>{tab.label}{tab.key==='resonance'&&!deepUnlocked?' · Pro':''}</Text><Text style={styles.rowSub}>{tab.description}</Text></View><WebSafeIcon name="chevron-forward" size={18} color={tab.tone}/>
         </Pressable>)}
       </View>
 
@@ -164,7 +175,7 @@ export default function InsightsScreen() {
         <SectionLabel style={styles.section}>Motif Timelines</SectionLabel>
         <GlassCard><View style={styles.listBlock}>
         {shownMotifs.slice(0,more).map(m=><View key={m.key}><Pressable accessibilityRole="button" accessibilityLabel={'Trace '+m.label} accessibilityState={{expanded:motif===m.key}} style={styles.row} onPress={()=>{setEntryLimit(12);setMotif(k=>k===m.key?null:m.key);}}><View style={styles.rowText}><Text style={styles.rowTitle}>{m.label}</Text><Text style={styles.rowSub}>{m.kind} · {m.ids.size} of {evidence.total} dreams</Text><View style={[styles.themeTrack,{width:'100%',height:5,marginTop:8}]}><View style={[styles.themeWeight,{height:5,width:`${100*m.ids.size/Math.max(1,evidence.total)}%`}]}/></View></View><Text style={styles.countText}>  {motif===m.key?'−':'+'}</Text></Pressable>
-        {motif===m.key?<><Text style={[styles.countText,{marginBottom:8}]}>{'TRACE · '+m.label.toUpperCase()}</Text><Text style={[styles.rowSub,{marginBottom:8}]}>{recurrence?.first?(recurrence.first===recurrence.last?recurrence.first:recurrence.first+' → '+recurrence.last):'No valid dates'} · {recurrence?.distinctDates??0} recorded dates</Text>{recurrence?<View style={{padding:10,marginBottom:8,borderRadius:10,backgroundColor:'#201A32',gap:5}}><Text style={styles.rowSub}>{recurrence.count} matching dreams · {recurrence.count-recurrence.datedCount} without a valid date</Text>{recurrence.longestGap!==null?<Text style={styles.rowSub}>Longest observed gap: {recurrence.longestGap} {recurrence.longestGap===1?'day':'days'} · latest gap: {recurrence.latestGap} days</Text>:null}<Text style={styles.explain}>Recorded recurrence only. Unrecorded nights and dreams outside this window are unknown.</Text></View>:null}{motifEntries.slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label}{m.kind==='symbol'?' · '+((d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', ')||'No retained wording evidence'):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</>:null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
+        {motif===m.key?<><Text style={[styles.countText,{marginBottom:8}]}>{'TRACE · '+m.label.toUpperCase()}</Text><Text style={[styles.rowSub,{marginBottom:8}]}>{recurrence?.first?(recurrence.first===recurrence.last?recurrence.first:recurrence.first+' → '+recurrence.last):'No valid dates'} · {recurrence?.distinctDates??0} recorded dates</Text>{recurrence?<View style={{padding:10,marginBottom:8,borderRadius:10,backgroundColor:'#201A32',gap:5}}><Text style={styles.rowSub}>{recurrence.count-recurrence.datedCount} without a valid date</Text>{recurrence.longestGap!==null?<Text style={styles.rowSub}>Longest observed gap: {recurrence.longestGap} {recurrence.longestGap===1?'day':'days'} · latest gap: {recurrence.latestGap} days</Text>:null}<Text style={styles.explain}>Recorded recurrence only. Unrecorded nights and dreams outside this window are unknown.</Text></View>:null}{motifEntries.slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label}{m.kind==='symbol'?' · '+((d.analysis.symbols.find(s=>s.canonical===m.canonical)?.evidence??[]).join(', ')||'No retained wording evidence'):''}</Text></View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}</>:null}{motif===m.key&&m.ids.size>entryLimit?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setEntryLimit(n=>n+12)}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>)}
         {shownMotifs.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more motifs</Text></Pressable>:null}
         {!shownMotifs.length?<Text style={styles.empty}>{motifQuery?'No motifs match this search.':'No recognised motifs in this window yet.'}</Text>:null}
         </View></GlassCard>
@@ -199,12 +210,24 @@ export default function InsightsScreen() {
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
-      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Direct symbol–theme and shared theme–theme rule dependencies are checked against detected symbols in each supporting dream. Turning rule links off hides any relationship with a known dependency.</Text><ResonanceGraph relationships={evidence.relationships} selected={relation} onSelect={key=>{setEntryLimit(12);setRelation(key||null);}} includeRules={includeRules} onRules={()=>{setIncludeRules(v=>!v);setRelation(null);setEntryLimit(12);}}/><GlassCard><View style={styles.deepBlock}>
-        {orderedRelationships.slice(0,more).map(pair=><View key={pair.key} testID={pair.ruleLinked?'resonance-rule-row':'resonance-observed-row'}><Pressable accessibilityRole="button" accessibilityState={{expanded:relation===pair.key}} style={styles.deepRow} onPress={()=>{setEntryLimit(12);setRelation(k=>k===pair.key?null:pair.key);}}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={colours.cyan}/></View><View style={{flex:1}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {relationshipLabel(pair)}</Text><Text style={styles.countText}>{relation===pair.key?'Hide evidence −':'Explore evidence +'}</Text></View></Pressable>
-        {relation===pair.key?<View style={{paddingBottom:12}}><Text style={styles.deepBody}>{pair.count}/{pair.a.ids.size} dreams with {pair.a.label}; {pair.count}/{pair.b.ids.size} with {pair.b.label}.</Text><Text style={styles.deepBody}>{pair.ruleLinked?pair.ruleCount+' of '+pair.count+' shared dreams contain a detected source symbol that can produce this relationship under the current Oracle rules. Other cues may also contribute; this does not establish independent evidence.':'No direct or shared symbol-rule dependency detected. Shared presence alone does not establish causation or significance.'}</Text>{visibleDreams.filter(d=>pair.ids.includes(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text>{pair.ruleEvidence.find(e=>e.id===d.id)?<Text style={styles.rowSub}>Rule sources: {pair.ruleEvidence.find(e=>e.id===d.id)!.sources.map(s=>s.label).join(' · ')}</Text>:<Text style={styles.rowSub}>No detected shared source rule</Text>}</View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}{pair.ids.length>entryLimit?<Pressable accessibilityRole="button" onPress={()=>setEntryLimit(n=>n+12)} style={styles.row}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}</View>:null}</View>)}
-        {relationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
-        {!relationships.length?<Text style={styles.empty}>A relationship needs at least two distinct dreams.</Text>:null}
-      </View></GlassCard></>:(
+      {deepUnlocked?<><Text style={styles.explain}>Observed co-occurrence, not statistical confidence. Rule-linked pairs may share an Oracle interpretation rule rather than independent evidence.</Text>
+      {resonanceLens==='field'?<ResonanceGraph relationships={evidence.relationships} selected={relation} onSelect={key=>{setEntryLimit(12);setRelation(key||null);}} includeRules={includeRules} onRules={toggleRules}/>:<>
+        <View style={styles.catalogueControls}><Pressable accessibilityRole="switch" accessibilityState={{checked:includeRules}} onPress={toggleRules} style={styles.navChip}><Text style={styles.navText}>{includeRules?'Rule links on':'Rule links off'}</Text></Pressable><Text style={styles.rowSub}>{shownRelationships.length} matching relationships</Text></View>
+        {!selectedRelationship?<View style={styles.motifSearch}><WebSafeIcon name="search-outline" size={20} color={colours.textMuted}/><TextInput accessibilityLabel="Search relationships" value={relationshipQuery} onChangeText={value=>{setRelationshipQuery(value);setRelation(null);setMore(8);setEntryLimit(12);}} placeholder="Find either motif…" placeholderTextColor={colours.textFaint} style={styles.motifInput} autoCorrect={false}/>{relationshipQuery?<Pressable accessibilityRole="button" accessibilityLabel="Clear relationship search" onPress={()=>{setRelationshipQuery('');setRelation(null);setMore(8);}} style={styles.menuClose}><WebSafeIcon name="close-circle" size={20} color={colours.textMuted}/></Pressable>:null}</View>:null}
+      </>}
+      {selectedRelationship?<GlassCard strong style={styles.relationEvidence}><View testID="resonance-evidence" style={{gap:8}}>
+        <View style={styles.catalogueControls}><Text accessibilityRole="header" style={[styles.deepTitle,{flex:1,minWidth:0}]}>{selectedRelationship.a.label} ↔ {selectedRelationship.b.label}</Text><Pressable accessibilityRole="button" accessibilityLabel="Close relationship evidence" onPress={()=>setRelation(null)} style={styles.menuClose}><WebSafeIcon name="close-circle" size={23} color={colours.textMuted}/></Pressable></View>
+        <Text style={styles.deepBody}>{selectedRelationship.count} of {selectedRelationship.total} dreams · {relationshipLabel(selectedRelationship)}</Text>
+        <Text style={styles.deepBody}>{selectedRelationship.count}/{selectedRelationship.a.ids.size} dreams with {selectedRelationship.a.label}; {selectedRelationship.count}/{selectedRelationship.b.ids.size} with {selectedRelationship.b.label}.</Text>
+        <Text style={styles.deepBody}>{selectedRelationship.ruleLinked?selectedRelationship.ruleCount+' of '+selectedRelationship.count+' shared dreams contain a detected source symbol that can produce this relationship under the current Oracle rules. Other cues may also contribute; this does not establish independent evidence.':'No direct or shared symbol-rule dependency detected. Shared presence alone does not establish causation or significance.'}</Text>
+        {visibleDreams.filter(d=>selectedRelationship.ids.includes(d.id)).slice(0,entryLimit).map(d=><Pressable key={d.id} accessibilityRole="button" style={styles.symbolDream} onPress={()=>router.push(`/dream/${d.id}`)}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate}</Text>{selectedRelationship.ruleEvidence.find(e=>e.id===d.id)?<Text style={styles.rowSub}>Rule sources: {selectedRelationship.ruleEvidence.find(e=>e.id===d.id)!.sources.map(s=>s.label).join(' · ')}</Text>:<Text style={styles.rowSub}>No detected shared source rule</Text>}</View><WebSafeIcon name="arrow-forward" size={16} color={colours.cyan}/></Pressable>)}
+        {selectedRelationship.ids.length>entryLimit?<Pressable accessibilityRole="button" onPress={()=>setEntryLimit(n=>n+12)} style={styles.row}><Text style={styles.countText}>Reveal more dreams</Text></Pressable>:null}
+      </View></GlassCard>:null}
+      {resonanceLens==='catalogue'&&!selectedRelationship?<GlassCard><View style={styles.deepBlock}>
+        {shownRelationships.slice(0,more).map(pair=><Pressable key={pair.key} testID={pair.ruleLinked?'resonance-rule-row':'resonance-observed-row'} accessibilityRole="button" accessibilityLabel={'Explore relationship '+pair.a.label+' and '+pair.b.label} style={styles.deepRow} onPress={()=>{setEntryLimit(12);setRelation(pair.key);}}><View style={styles.deepIcon}><WebSafeIcon name="git-compare-outline" size={20} color={pair.ruleLinked?colours.amber:colours.cyan}/></View><View style={{flex:1,minWidth:0}}><Text style={styles.deepTitle}>{pair.a.label} ↔ {pair.b.label}</Text><Text style={styles.deepBody}>{pair.count} of {pair.total} dreams · {relationshipLabel(pair)}</Text></View><WebSafeIcon name="chevron-forward" size={18} color={colours.textMuted}/></Pressable>)}
+        {shownRelationships.length>more?<Pressable accessibilityRole="button" style={styles.row} onPress={()=>setMore(n=>n+8)}><Text style={styles.countText}>Reveal more relationships</Text></Pressable>:null}
+        {!shownRelationships.length?<Text style={styles.empty}>{relationshipQuery?'No relationships match this search.':'A relationship needs at least two distinct dreams.'}</Text>:null}
+      </View></GlassCard>:null}</>:(
         <Pressable onPress={() => router.push('/paywall')}>
           <GlassCard strong style={styles.lockedCard}>
             <LinearGradient colors={['#34283A', '#1E192B', '#151523']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
@@ -224,21 +247,19 @@ export default function InsightsScreen() {
 
 const styles = StyleSheet.create({
   motifSearch:{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,minHeight:48,borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B',marginTop:8},motifInput:{flex:1,minWidth:0,minHeight:44,color:colours.text,...typography.body},
-  fixedNavigation:{width:'100%',maxWidth:820,alignSelf:'center',paddingHorizontal:12,paddingTop:6,paddingBottom:9,backgroundColor:'#101322',borderBottomWidth:1,borderBottomColor:'#344755',gap:8},
+  fixedNavigation:{width:'100%',maxWidth:820,alignSelf:'center',paddingHorizontal:12,paddingTop:5,paddingBottom:6,backgroundColor:'#101322',borderBottomWidth:1,borderBottomColor:'#344755',gap:5},
+  navigationBar:{flexDirection:'row',alignItems:'stretch',gap:6},homeButton:{width:46,minHeight:46,alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#344755',borderRadius:11,backgroundColor:'#152032'},sectionSwitch:{width:32,minHeight:32,alignItems:'center',justifyContent:'center',borderRadius:8,backgroundColor:'#0D1728'},
   navigationTitle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:4,flexWrap:'wrap'},
   navigationHeading:{...typography.h3,color:colours.text},scope:{...typography.caption,color:'#A9D9D6'},
-  destinationGridWrap:{flexDirection:'row',flexWrap:'wrap',gap:5},
-  destinationTab:{minHeight:44,borderWidth:1,borderColor:'#354052',borderRadius:9,backgroundColor:'#151C2B',paddingVertical:6,paddingHorizontal:5,justifyContent:'center',alignItems:'center'},
-  destinationGrid:{flexBasis:'30%',flexGrow:1,minWidth:0},destinationWide:{flexBasis:0,flexGrow:1,minWidth:0},destinationCompact:{minHeight:48,paddingHorizontal:13,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  destinationLabel:{...typography.caption,color:'#D4DFE7',textAlign:'center',flexShrink:1},
-  overviewHero:{overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:'#48696F',padding:16,marginTop:16,gap:5},
-  heroEyebrow:{flexDirection:'row',alignItems:'center',gap:8},heroDiamond:{width:9,height:9,borderWidth:1,borderColor:'#A9D9D6',transform:[{rotate:'45deg'}]},
-  heroTitle:{...typography.h1,color:colours.text},exploreList:{marginTop:16,gap:6},exploreRow:{minHeight:66,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:11,paddingVertical:10,backgroundColor:'#182132',borderColor:'#33475B',borderWidth:1,borderRadius:13},
+  destinationTab:{minHeight:58,borderWidth:1,borderColor:'#354052',borderRadius:12,backgroundColor:'#151C2B',paddingVertical:8,paddingHorizontal:10,flexDirection:'row',alignItems:'center',gap:10},
+  menuIcon:{width:34,height:34,borderRadius:10,borderWidth:1,alignItems:'center',justifyContent:'center'},destinationLabel:{...typography.bodyStrong,color:'#D4DFE7',flexShrink:1},
+  overviewHero:{overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:'#48696F',marginTop:12,backgroundColor:'#0D1828'},heroArt:{width:'100%',position:'relative',overflow:'hidden',backgroundColor:'#122C39'},heroCopy:{paddingHorizontal:14,paddingTop:0,paddingBottom:12},
+  heroTitle:{...typography.h1,fontSize:27,lineHeight:34,color:colours.text},exploreList:{marginTop:12,gap:7},exploreWide:{flexDirection:'row',flexWrap:'wrap'},exploreTile:{flexBasis:'48%',flexGrow:1},exploreRow:{minHeight:74,flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:11,paddingVertical:9,backgroundColor:'#152134',borderColor:'#33475B',borderWidth:1,borderLeftWidth:3,borderRadius:13},exploreTitle:{...typography.bodyStrong},
   exploreIcon:{width:40,height:40,borderRadius:12,borderWidth:1,alignItems:'center',justifyContent:'center'},lensNav:{flexDirection:'row',gap:7,marginTop:0,marginBottom:0},lensButton:{flex:1,minWidth:0,minHeight:44,padding:7,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
-  stats:{flexDirection:'row',gap:6,marginTop:16,borderTopWidth:1,borderTopColor:'#547276',paddingTop:12},
+  stats:{flexDirection:'row',gap:6,marginTop:8,borderTopWidth:1,borderTopColor:'#547276',paddingTop:8},
   metric:{flex:1,minWidth:0,gap:4,alignItems:'center',paddingHorizontal:3},metricValue:{...typography.h2,color:colours.lunar,fontVariant:['tabular-nums']},metricLabel:{...typography.caption,color:colours.textSoft,textAlign:'center'},
-  compactSelector:{flexDirection:'row',gap:8,alignItems:'center',minHeight:48,paddingHorizontal:12,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:'#48696F',backgroundColor:'#182638'},
+  compactSelector:{flex:1,minWidth:0,flexDirection:'row',gap:8,alignItems:'center',minHeight:48,paddingHorizontal:12,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:'#48696F',backgroundColor:'#182638'},
   menuScrim:{flex:1,justifyContent:'center',alignItems:'center',padding:12,backgroundColor:'#050814D9'},
   menuPanel:{width:'100%',maxWidth:460,maxHeight:'90%',borderRadius:16,borderWidth:1,borderColor:'#48696F',padding:12,gap:8,backgroundColor:'#101B2D'},
   menuClose:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},menuList:{gap:6},
@@ -268,8 +289,9 @@ const styles = StyleSheet.create({
   arcBar: { width: '80%', maxWidth: 18, borderTopLeftRadius: 8, borderTopRightRadius: 8 },
   axis: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   arcDate: { ...typography.caption, fontSize: 11, color: colours.textMuted },
+  catalogueControls:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8,justifyContent:'space-between'},relationEvidence:{padding:14,marginVertical:10},
   deepBlock: { paddingHorizontal: 17 },
-  deepRow: { flexDirection: 'row', gap: 13, paddingVertical: 17 },
+  deepRow: { flexDirection: 'row',alignItems:'center', gap: 10, paddingVertical: 13,borderBottomWidth:1,borderBottomColor:colours.border },
   deepIcon: { width: 40, height: 40, borderRadius: 13, backgroundColor: 'rgba(86,232,255,0.09)', alignItems: 'center', justifyContent: 'center' },
   deepTitle: { ...typography.bodyStrong, color: colours.text },
   deepBody: { ...typography.caption, color: colours.textMuted, lineHeight: 19, marginTop: 3 },

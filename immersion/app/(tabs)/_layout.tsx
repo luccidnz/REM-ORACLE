@@ -18,7 +18,7 @@ export default function TabsLayout() {
   const [immersive,setImmersive]=useState(false);
   const inset = Math.max(8, bottom);
   const {width,height,fontScale}=useWindowDimensions();
-  const compactMap=fontScale<=1.2;
+  const compactTabs=fontScale<=1.2;
   const landscape=width>height&&height<560;
   const portraitHeight=Math.max(60,Math.ceil(36+14*Math.max(1,fontScale)+8));
   return (
@@ -26,7 +26,8 @@ export default function TabsLayout() {
     <Tabs screenOptions={{
       headerShown: false,
       sceneStyle: { backgroundColor: colours.void },
-      tabBarStyle: [styles.tab, { height: portraitHeight + inset, paddingBottom: inset }],
+      tabBarStyle: [styles.tab, { height: (landscape&&compactTabs?44:portraitHeight) + inset, paddingTop:landscape&&compactTabs?0:4, paddingBottom: inset }],
+      tabBarLabelPosition:landscape&&compactTabs?'beside-icon':'below-icon',
       tabBarActiveTintColor: colours.text,
       tabBarInactiveTintColor: colours.textFaint,
       tabBarLabelStyle: styles.label,
@@ -36,9 +37,9 @@ export default function TabsLayout() {
         <Tabs.Screen key={name} name={name} options={{
           title: name[0]!.toUpperCase() + name.slice(1),
           tabBarLabel: ({color,children}) => <Text testID={'main-tab-label-'+name} style={[styles.label,{color}]}>{children}</Text>,
-          ...(name==='map'?(immersive?{tabBarStyle:{display:'none' as const}}:compactMap?{tabBarStyle:[styles.tab,{height:(landscape?44:56)+inset,paddingTop:landscape?0:3,paddingBottom:inset}],tabBarLabelPosition:landscape?'beside-icon' as const:'below-icon' as const}:{}):{}),
+          ...(name==='map'?(immersive?{tabBarStyle:{display:'none' as const}}:compactTabs?{tabBarStyle:[styles.tab,{height:(landscape?44:56)+inset,paddingTop:landscape?0:3,paddingBottom:inset}],tabBarLabelPosition:landscape?'beside-icon' as const:'below-icon' as const}:{}):{}),
           tabBarIcon: ({ focused, color, size }) => (
-            <View style={[styles.icon,name==='map'&&compactMap&&styles.compactIcon, focused && styles.selected]}>
+            <View style={[styles.icon,(name==='map'||landscape)&&compactTabs&&styles.compactIcon, focused && styles.selected]}>
               <WebSafeIcon name={focused ? pair[1] : pair[0]} color={focused ? colours.cyan : color} size={size - 1} />
             </View>
           ),
