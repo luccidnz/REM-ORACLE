@@ -783,6 +783,9 @@ try{
  assert.equal(new Set(wideRows).size,2,'six Observatory tabs in two readable rows at phone width');
  await page.setViewportSize({width:320,height:640});
  await page.waitForFunction(()=>{const els=[...document.querySelectorAll('[data-testid=observatory-tab]')].filter(e=>e.getBoundingClientRect().width>0);return els.length===6&&new Set(els.map(e=>Math.round(e.getBoundingClientRect().top))).size===2;});
+ const metrics=await page.getByTestId('observatory-overview-metrics').filter({visible:true}).first().boundingBox();
+ const exploreList=await page.getByTestId('observatory-explore-list').filter({visible:true}).first().boundingBox();
+ assert.ok(metrics&&metrics.height<130&&exploreList&&exploreList.y<520,'compact overview keeps at least the first exploration action near the fold');
  await capture('observatory-narrow');await page.setViewportSize({width:412,height:840});
  await text('Resonance').click();await waitText('Resonance field');
  const relationship=page.getByRole('button',{name:/^Explore relationship /}).filter({visible:true}).first();
@@ -793,6 +796,13 @@ try{
  await capture('demo-resonance');
  await page.setViewportSize({width:280,height:720});
  await page.getByTestId('resonance-linear').filter({visible:true}).first().waitFor();
+ const chooser=page.getByRole('button',{name:'Choose Insights section',exact:true}).filter({visible:true}).first();
+ await chooser.click();
+ const compactTabs=page.getByTestId('observatory-tab').filter({visible:true});
+ assert.equal(await compactTabs.count(),6,'small-screen selector exposes every Insights destination');
+ await page.getByRole('button',{name:'Resonance',exact:true}).filter({visible:true}).first().click();
+ await compactTabs.first().waitFor({state:'hidden'});
+ assert.equal(await compactTabs.count(),0,'compact selector closes after a choice');
  await capture('demo-resonance-narrow');
  await page.setViewportSize({width:412,height:840});
  await text('Rule links on').click();await waitText('Rule links off');
