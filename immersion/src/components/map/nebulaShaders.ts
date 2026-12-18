@@ -94,35 +94,66 @@ export function createFragmentShader(octaves: number): string {
       colour+=ion*crest*.105;
       colour+=mix(uPrimary,uSecondary,.68)*smoothstep(.57,.88,cloud)*(.065+.09*ribbon);
       `:''}
-      // Macrostructures share the existing noise sample. No extra textures,
-      // raymarch or octave loops; the silhouettes differ even in greyscale.
-      vec3 horizonTint=mix(uPrimary,uSecondary,.62);
+      // Art-directed horizon: use angular, world-space silhouettes, not a
+      // screen-space gradient. Every realm has an asymmetrical composition.
+      // Cloud fields provide occlusion and filament detail without raymarching.
+      vec3 direction=normalize(vPosition);
+      vec3 horizonTint=mix(uPrimary,uSecondary,.70);
+      float fine=cloud;
+      ${safeOctaves>1?`
+      fine=noise(p*5.2+vec3(13.3,4.7,9.1)+vec3(uTime*.005,0.0,0.0));
+      `:''}
+      float fibre=pow(max(0.0,.5+.5*sin(p.x*15.2+p.z*8.7+cloud*13.0+fine*2.1)),7.0);
+      float wisps=smoothstep(.32,.78,cloud)*(.28+.72*fine);
+      float macro=0.0;
       if(uRealm<.5){
-        // Oracle: a broken luminous aperture framed by a dark cavity.
-        float apertureR=length(vec2(p.x*.68,p.y)+vec2(.30*sin(p.z),-.2));
-        float shell=1.0-smoothstep(.08,.52,abs(apertureR-1.64-.28*cloud));
-        float cavity=1.0-smoothstep(.48,1.36,apertureR);
-        colour=colour*(1.0-.40*cavity)+horizonTint*shell*(.10+.20*veil);
+        // Oracle: an opened rift in the far celestial fabric, offset from
+        // the default viewing axis so the dream sculptures own the centre.
+        vec3 gateAxis=normalize(vec3(-.47,.27,-1.0));
+        float distanceFromGate=acos(clamp(dot(direction,gateAxis),-1.0,1.0));
+        float warp=.055*sin(p.x*2.7+p.y*3.8)+.10*(cloud-.5);
+        float gate=abs(distanceFromGate-(.65+warp));
+        float crescent=smoothstep(-.65,.55,direction.y+.43*direction.x+cloud*.32);
+        float mantle=(1.0-smoothstep(.015,.26,gate))*(.24+.76*crescent);
+        float edge=(1.0-smoothstep(.009,.075,gate))*(.22+.78*wisps);
+        float hollow=1.0-smoothstep(.39,.59,distanceFromGate);
+        colour*=1.0-.56*hollow;
+        colour+=mix(uPrimary,uSecondary,.28)*mantle*(.10+.34*wisps);
+        colour+=mix(horizonTint,vec3(.38,.68,.78),.24)*edge*(.12+.36*fibre);
+        macro=mantle;
       }else if(uRealm<1.5){
-        // Midnight: vast void with a distant oblique galactic arm.
-        float arm=1.0-smoothstep(.06,.80,abs(p.y+.52*p.x+.35*sin(p.z*2.0)));
-        colour=colour*.57+horizonTint*arm*arm*(.06+.24*cloud);
+        // Midnight: a broken galactic arc with a narrow luminous crest.
+        float arm=p.y+.54*p.x+.52*sin(p.z*1.7)+.30*(cloud-.5);
+        float band=1.0-smoothstep(.04,.94,abs(arm));
+        float crest=1.0-smoothstep(.018,.23,abs(arm+.18));
+        colour=colour*.52+horizonTint*band*(.10+.37*wisps)+mix(uSecondary,vec3(.55,.62,.82),.20)*crest*(.05+.24*fibre);
+        macro=band;
       }else if(uRealm<2.5){
-        // Forest: vertical bioluminescent curtains rising from a deep horizon.
-        float curtain=pow(.5+.5*sin(p.x*2.9+p.z*1.9+cloud*5.0),3.0);
-        float rise=smoothstep(-2.8,.9,p.y)*(1.0-smoothstep(1.3,3.5,p.y));
-        colour=colour*.62+mix(uPrimary,uSecondary,cloud)*curtain*rise*(.12+.20*veil);
+        // Aurora/forest: layered ribbed curtains, with an illuminated fold.
+        float fold=p.x*2.7+p.z*1.15+cloud*3.8;
+        float curtain=pow(.5+.5*sin(fold),5.0);
+        float drape=1.0-smoothstep(.20,2.0,abs(p.y-.28*sin(fold*.7)-.22));
+        float ridge=pow(.5+.5*sin(fold*1.9+.8*fine),12.0);
+        colour=colour*.59+mix(uPrimary,uSecondary,cloud)*drape*curtain*(.12+.42*wisps)+horizonTint*drape*ridge*.15;
+        macro=drape*curtain;
       }else if(uRealm<3.5){
-        // Ocean: wide undulating current surfaces, not vertical curtains.
-        float swell=p.y+.60*sin(p.x*1.5+p.z*.7+uTime*.012)+.30*cloud;
-        float current=pow(.5+.5*cos(swell*2.1),5.0);
-        colour=colour*.68+horizonTint*current*(.075+.16*veil);
+        // Ocean: great undulating tidal sheets, separated by dark troughs.
+        float swell=p.y+.66*sin(p.x*1.5+p.z*.7+uTime*.012)+.46*cloud;
+        float current=pow(.5+.5*cos(swell*2.4),5.0);
+        float foam=pow(.5+.5*cos(swell*2.4+.35),17.0);
+        colour=colour*.60+horizonTint*current*(.10+.32*wisps)+mix(uSecondary,vec3(.50,.68,.82),.18)*foam*fibre*.23;
+        macro=current;
       }else{
-        // Ember: asymmetric fracture front around a dark basin.
-        float fault=p.y-.7*abs(p.x+.5)+.5*sin(p.z*1.8)+.5*cloud;
-        float front=1.0-smoothstep(.045,.62,abs(fault));
-        colour=colour*.72+mix(uSecondary,uPrimary,veil)*front*(.13+.24*dust);
+        // Ember: irregular ionised fracture faces with a blackened basin.
+        float fault=p.y-.70*abs(p.x+.5)+.55*sin(p.z*1.8)+.55*cloud;
+        float front=1.0-smoothstep(.045,.73,abs(fault));
+        float edge=1.0-smoothstep(.012,.19,abs(fault-.10));
+        colour=colour*.60+mix(uSecondary,uPrimary,veil)*front*(.12+.42*wisps)+mix(uSecondary,vec3(.78,.48,.22),.16)*edge*fibre*.30;
+        macro=front;
       }
+      // Restrained high-frequency wisps live only on the structured horizon.
+      // Keep broad negative space and avoid flattening the sculptures into it.
+      colour+=mix(uPrimary,uSecondary,.42)*fibre*wisps*macro*.13;
       // Quiet astronomical contrast without additional noise samples. The
       // atmosphere remains a background, not an equally bright competing orb.
       float cloudEdge=1.0-smoothstep(.025,.23,abs(cloud-.60));
@@ -141,6 +172,7 @@ export function createFragmentShader(octaves: number): string {
       `:''}
       // Retain deep negative space; lift the structured luminous front only.
       colour*=.86+.37*smoothstep(.28,.72,cloud);
+      colour=colour/(vec3(1.0)+colour*.37);
       gl_FragColor = vec4(colour, 1.0);
       #include <colorspace_fragment>
     }

@@ -42,12 +42,18 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0;
   scene.traverse(object=>{
    const points=object as Points;
-   if(points.isPoints&&points.name==='celestial-star-field'){starBatches++;starCount+=points.geometry.getAttribute('position').count;}
+   if(points.isPoints&&points.name==='celestial-star-field'){
+    starBatches++;starCount+=points.geometry.getAttribute('position').count;
+    const layer=points.geometry.getAttribute('starLayer');
+    if(layer)for(let i=0;i<layer.count;i++)if(layer.getX(i)>.5)spatialStars++;
+    depthGain=Number((points.material as ShaderMaterial).uniforms?.uDepthGain?.value)||0;
+   }
    if(points.isPoints&&points.geometry.getAttribute('pulseRadius')){pulseBatches++;pulseCount+=points.geometry.getAttribute('pulseRadius').count;}
    const mesh=object as Mesh;if(!mesh.isMesh)return;
+   if(mesh.geometry.getAttribute('ribbonMeta')){ribbonBatches++;ribbonCount+=Number(mesh.geometry.userData.ribbonCount)||0;ribbonAnimated+=Number((mesh.material as ShaderMaterial).uniforms?.uAnimate?.value)||0;}
    if(mesh.geometry.getAttribute('fieldStrength')){formationBatches++;formationCount+=Number(mesh.geometry.userData.formationCount)||0;}
    for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const candidate=item as ShaderMaterial;
@@ -56,7 +62,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -293,8 +299,8 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           <directionalLight position={[6, 10, 8]} intensity={1.1} color={theme.keyLight} />
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
-          <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} />
-          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} />
+          <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />
+          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
           {sculpturePlan.individual.map((dream) => (

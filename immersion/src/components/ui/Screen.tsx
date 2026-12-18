@@ -6,10 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 interface ScreenProps extends PropsWithChildren {
   scroll?: boolean;
   header?: ReactNode;
+  scrollKey?: string;
   contentStyle?: ViewStyle;
 }
 
-export function Screen({ children, scroll = true, header, contentStyle }: ScreenProps) {
+export function Screen({ children, scroll = true, header, contentStyle, scrollKey }: ScreenProps) {
   // Tab navigator already reserves its bottom inset. Standalone screens do not.
   const segments=useSegments();
   const inTabs=segments.some(segment=>String(segment)==='(tabs)');
@@ -17,7 +18,7 @@ export function Screen({ children, scroll = true, header, contentStyle }: Screen
   return (
     <SafeAreaView style={styles.safe} edges={inTabs?['top','left','right']:['top','bottom','left','right']}>
       {header?<View style={styles.header}>{header}</View>:null}
-      {scroll ? <ScrollView style={styles.scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
+      {scroll ? <ScrollView key={scrollKey} style={styles.scroller} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>{content}</ScrollView> : content}
     </SafeAreaView>
   );
 }
