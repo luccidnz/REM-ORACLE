@@ -463,6 +463,43 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('twentieth-light-reversible-trail');
  step('Echo trail forward, back and forward history preserved');
+ // Horizon is opt-in; real linked dreams can be followed without leaving
+ // the quiet scene. Verify real hit targets in portrait and short landscape.
+ await label('Explore dream horizon').click();
+ await label('Enter current dream Browser smoke river').waitFor();
+ const horizonMarker=page.getByTestId('horizon-route').filter({visible:true});
+ const horizonScene=page.getByTestId('map-scene').filter({visible:true}).first();
+ await label('Travel to Browser smoke ocean').waitFor({timeout:30000});
+ assert.equal(await horizonMarker.count(),1,'two-dream graph has exactly one genuine destination');
+ const assertHorizonBounds=async()=>{
+   const bounds=await horizonScene.boundingBox();assert.ok(bounds);
+   for(const marker of await horizonMarker.all()){
+     const box=await marker.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44);
+     assert.ok(box.x>=bounds.x-1&&box.y>=bounds.y-1&&box.x+box.width<=bounds.x+bounds.width+1&&box.y+box.height<=bounds.y+bounds.height+1,'destination must stay within visible scene');
+   }
+ };
+ await assertHorizonBounds();
+ await capture('horizon-portrait');
+ await label('Travel to Browser smoke ocean').click();
+ await label('Enter current dream Browser smoke ocean').waitFor();
+ await label('Travel to Browser smoke river').waitFor();
+ await page.setViewportSize({width:700,height:260});
+ await label('Travel to Browser smoke river').click({trial:true});
+ await assertHorizonBounds();
+ await capture('horizon-landscape');
+ await label('Travel to Browser smoke river').click();
+ await label('Enter current dream Browser smoke river').waitFor();
+ await page.setViewportSize({width:412,height:840});
+ await label('Enter immersive universe').click();
+ await page.getByTestId('immersive-universe').filter({visible:true}).waitFor();
+ await label('Travel to Browser smoke ocean').click({trial:true});
+ await assertHorizonBounds();
+ await capture('horizon-immersive');
+ await label('Show map controls').click();
+ await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
+ assert.equal(await horizonMarker.count(),0,'exiting horizon restores the ordinary map');
+ step('Horizon real destination, quiet travel, rotated viewport and immersive exit verified');
+
  await label('Browse this astral form').click();
  await page.getByTestId('atlas-gallery-guide').filter({visible:true}).waitFor();
  assert.match(await label('Search map dreams').inputValue(),/^form:(veil|helix|calyx|rift|drift)$/);
@@ -1190,7 +1227,10 @@ try{
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
   return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0&&report.liminalSky===0&&report.liminalBodies===0&&report.relicBodies===report.count;
- },null,{timeout:30000});
+ },null,{timeout:30000}).catch(async error=>{
+  step('Battery mounted shader evidence '+JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({active:node.getAttribute('data-rem-oracle-active'),observed:node.getAttribute('data-rem-oracle-finish-observed')})))));
+  throw error;
+ });
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
  await text('Profile').click();await text('Settings & appearance').click();

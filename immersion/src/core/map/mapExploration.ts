@@ -102,3 +102,11 @@ export function overviewThreadGain(nodes:number,edges:number,selected:boolean){
  if(selected||!Number.isFinite(nodes)||!Number.isFinite(edges)||nodes<=0||edges<=0)return 1;
  return Math.max(.28,Math.min(1,Math.sqrt(24/Math.max(24,nodes,edges*.6))));
 }
+
+
+// CameraRig must honour the same world-space fit as the controls. Leave
+// breathing room before the far clipping plane; invalid input cannot poison it.
+export function cameraOrbitDistance(distance:number,far=260){
+ const upper=Number.isFinite(far)?Math.max(2.4,far*.8):208;
+ return Math.max(2.4,Math.min(upper,Number.isFinite(distance)?distance:12));
+}
