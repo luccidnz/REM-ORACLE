@@ -169,6 +169,30 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   return items;
 }
 
+// Historical landmarks and comparison candidates describe the same two records.
+// Present each pair once, prefer specific return-of-motif events, and do not
+// repeat the journal's first/lucid summaries.
+export function historicalEchoes<T extends DreamLike>(dreams:readonly T[]){
+  const unique=[...new Map(dreams.map(d=>[d.id,d])).values()];
+  const byId=new Map(unique.map(d=>[d.id,d]));
+  const pairs=new Map<string,{key:string;first:T;second:T;title:string;daysApart:number;comparison:ReturnType<typeof compareDreams>}>();
+  const add=(a:T|undefined,b:T|undefined,title?:string)=>{
+    if(!a||!b||a.id===b.id)return;
+    const [first,second]:[T,T]=chronology(a,b)<=0?[a,b]:[b,a];
+    const comparison=compareDreams(first,second);
+    if(!comparison.shared.length||!Number.isFinite(comparison.daysApart))return;
+    const key=JSON.stringify([first.id,second.id]);
+    if(pairs.has(key))return;
+    pairs.set(key,{key,first,second,daysApart:comparison.daysApart,comparison,title:title??(comparison.daysApart===0?'Same-day echoes':'Historical echo')});
+  };
+  for(const event of organicDiscoveries(unique)){
+    if(event.key!=='long'&&!event.key.startsWith('return:'))continue;
+    if(event.ids.length===2)add(byId.get(event.ids[0]!),byId.get(event.ids[1]!),event.title);
+  }
+  for(const pair of archaeology(unique).pairs)add(pair.first,pair.second);
+  return [...pairs.values()];
+}
+
 // Expand a formation only within the caller's already entitled scene. No duplicate
 // nodes, no reanalysis, no change to stored dream locations.
 export function formationMembers<T extends {id:string}>(dreams:readonly T[],group:{ids:readonly string[];allIds:readonly string[]}|undefined,includeSecondary:boolean){
