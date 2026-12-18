@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -8,7 +8,6 @@ import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { router,useLocalSearchParams } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { GlassCard } from '@/components/ui/GlassCard';
-import { StatCard } from '@/components/ui/StatCard';
 import { SectionLabel } from '@/components/ui/Typography';
 import { ResonanceGraph } from '@/components/ui/ResonanceGraph';
 import { scopedConnections } from '@/core/map/mapExploration';
@@ -58,6 +57,8 @@ export default function InsightsScreen() {
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
   const evidence=useMemo(()=>observatoryEvidence(visibleDreams,deepUnlocked),[visibleDreams,deepUnlocked]);
   const [section,setSection]=useState<InsightSection>('overview');
+  const [sectionMenuOpen,setSectionMenuOpen]=useState(false);
+  useEffect(()=>{if(!compactNavigation)setSectionMenuOpen(false);},[compactNavigation]);
   const [emotionLens,setEmotionLens]=useState<'feelings'|'journey'>('feelings');
   const [archiveLens,setArchiveLens]=useState<'archive'|'discoveries'>('archive');
   const [motif,setMotif]=useState<string|null>(null);
@@ -70,6 +71,7 @@ export default function InsightsScreen() {
   const orderedRelationships=selectedRelationship?[selectedRelationship,...relationships.filter(r=>r.key!==relation)]:relationships;
   const params=useLocalSearchParams<{section?:string}>();
   const selectSection=(next:InsightSection)=>{
+    setSectionMenuOpen(false);
     if(next===section)return;
     setSection(next);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);
     setArcSelection(null);setArcListOpen(false);
@@ -101,10 +103,22 @@ export default function InsightsScreen() {
   </Screen>;
   if(vaultLoading)return <Screen><VeilHeader title="Oracle Insights" body="Checking the local dream vault…"/></Screen>;
   const scope=deepUnlocked?'Whole vault':'Last 30 days';
-  const tabs=destinations.map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>selectSection(tab.key)} style={[styles.destinationTab,compactNavigation?styles.destinationCompact:wideNavigation?styles.destinationWide:styles.destinationGrid,section===tab.key&&{backgroundColor:'#233241',borderColor:tab.tone}]}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone,fontWeight:'700'}]}>{tab.label}</Text></Pressable>);
+  const activeDestination=destinations.find(tab=>tab.key===section)!;
+  const tabs=destinations.map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityLabel={tab.label} accessibilityState={{selected:section===tab.key}} onPress={()=>selectSection(tab.key)} style={[styles.destinationTab,compactNavigation?styles.destinationCompact:wideNavigation?styles.destinationWide:styles.destinationGrid,section===tab.key&&{backgroundColor:'#233241',borderColor:tab.tone}]}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone,fontWeight:'700'}]}>{tab.label}</Text>{compactNavigation&&section===tab.key?<WebSafeIcon name="checkmark-circle" color={tab.tone} size={17}/>:null}</Pressable>);
   const header=<View testID="observatory-navigation" style={styles.fixedNavigation}>
-    {!compactNavigation?<View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Oracle Insights</Text><Text style={styles.scope}>{scope}</Text></View>:<Text style={styles.scope}>{destinations.find(tab=>tab.key===section)?.label+' · '+scope}</Text>}
-    {compactNavigation?<ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalNav} keyboardShouldPersistTaps="handled">{tabs}</ScrollView>:<View style={styles.destinationGridWrap}>{tabs}</View>}
+    {!compactNavigation?<><View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Oracle Insights</Text><Text style={styles.scope}>{scope}</Text></View><View style={styles.destinationGridWrap}>{tabs}</View></>:<>
+      <Pressable testID="observatory-compact-selector" accessibilityRole="button" accessibilityLabel="Choose Insights section" accessibilityState={{expanded:sectionMenuOpen}} onPress={()=>setSectionMenuOpen(true)} style={styles.compactSelector}>
+        <View style={styles.rowText}><Text style={[styles.rowTitle,{color:activeDestination.tone}]}>{activeDestination.label}</Text><Text style={styles.scope}>{scope}</Text></View><WebSafeIcon name="chevron-forward" color={activeDestination.tone} size={20}/>
+      </Pressable>
+      <Modal visible={sectionMenuOpen} transparent animationType="none" onRequestClose={()=>setSectionMenuOpen(false)}>
+        <View style={styles.menuScrim}><Pressable accessibilityRole="button" accessibilityLabel="Dismiss section chooser" onPress={()=>setSectionMenuOpen(false)} style={StyleSheet.absoluteFill}/>
+          <View accessibilityViewIsModal style={styles.menuPanel}>
+            <View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Insights sections</Text><Pressable accessibilityRole="button" accessibilityLabel="Close section chooser" onPress={()=>setSectionMenuOpen(false)} style={styles.menuClose}><WebSafeIcon name="close-circle" color={colours.text} size={23}/></Pressable></View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.menuList}>{tabs}</ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </>}
     {section==='archive'?<View style={styles.lensNav}>{([{key:'archive',label:'Earlier memories'},{key:'discoveries',label:'Landmarks'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:archiveLens===lens.key}} onPress={()=>setArchiveLens(lens.key)} style={[styles.lensButton,archiveLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:section==='emotion'?<View style={styles.lensNav}>{([{key:'feelings',label:'Feelings in your words'},{key:'journey',label:'Mood & intensity'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:emotionLens===lens.key}} onPress={()=>{setEmotionLens(lens.key);setArcSelection(null);setArcListOpen(false);}} style={[styles.lensButton,emotionLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:null}
   </View>;
   const scrollKey=section+':'+(section==='emotion'?emotionLens:section==='archive'?archiveLens:'main');
@@ -115,13 +129,11 @@ export default function InsightsScreen() {
       <View style={styles.overviewHero}>
         <LinearGradient pointerEvents="none" colors={['#16363C','#171B36','#17152A']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
         <Text accessibilityRole="header" style={styles.heroTitle}>Your dream observatory</Text>
-        <View style={[styles.stats,(width<350||largeText)&&{flexDirection:'column'}]}>
-        <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
-        <StatCard value={insights.recurringSymbols.length} label="Recurring symbols" />
-        <StatCard value={visibleConnections.length} label="Links" />
+        <View testID="observatory-overview-metrics" style={[styles.stats,largeText&&{flexDirection:'column'}]}>
+          {[{value:insights.dreamCount,label:deepUnlocked?'Dreams':'Recent dreams'},{value:insights.recurringSymbols.length,label:'Recurring symbols'},{value:visibleConnections.length,label:'Links'}].map(stat=><View key={stat.label} style={styles.metric}><Text style={styles.metricValue}>{stat.value}</Text><Text style={styles.metricLabel}>{stat.label}</Text></View>)}
+        </View>
       </View>
-      </View>
-      <View style={styles.exploreList}>
+      <View testID="observatory-explore-list" style={styles.exploreList}>
         {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={styles.exploreRow}>
           <View style={[styles.exploreIcon,{borderColor:tab.tone+'60',backgroundColor:tab.tone+'12'}]}><WebSafeIcon name={tab.icon} size={22} color={tab.tone}/></View>
           <View style={styles.rowText}><Text style={styles.rowTitle}>{tab.description}</Text>{tab.key==='resonance'&&!deepUnlocked?<Text style={styles.rowSub}>Pro</Text>:null}</View><WebSafeIcon name="chevron-forward" size={19} color={tab.tone}/>
@@ -215,16 +227,21 @@ const styles = StyleSheet.create({
   fixedNavigation:{width:'100%',maxWidth:820,alignSelf:'center',paddingHorizontal:12,paddingTop:6,paddingBottom:9,backgroundColor:'#101322',borderBottomWidth:1,borderBottomColor:'#344755',gap:8},
   navigationTitle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:4,flexWrap:'wrap'},
   navigationHeading:{...typography.h3,color:colours.text},scope:{...typography.caption,color:'#A9D9D6'},
-  destinationGridWrap:{flexDirection:'row',flexWrap:'wrap',gap:5},horizontalNav:{flexDirection:'row',gap:6,paddingBottom:4},
+  destinationGridWrap:{flexDirection:'row',flexWrap:'wrap',gap:5},
   destinationTab:{minHeight:44,borderWidth:1,borderColor:'#354052',borderRadius:9,backgroundColor:'#151C2B',paddingVertical:6,paddingHorizontal:5,justifyContent:'center',alignItems:'center'},
-  destinationGrid:{flexBasis:'30%',flexGrow:1,minWidth:0},destinationWide:{flexBasis:0,flexGrow:1,minWidth:0},destinationCompact:{minWidth:104,paddingHorizontal:13},
+  destinationGrid:{flexBasis:'30%',flexGrow:1,minWidth:0},destinationWide:{flexBasis:0,flexGrow:1,minWidth:0},destinationCompact:{minHeight:48,paddingHorizontal:13,flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   destinationLabel:{...typography.caption,color:'#D4DFE7',textAlign:'center',flexShrink:1},
   overviewHero:{overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:'#48696F',padding:16,marginTop:16,gap:5},
   heroEyebrow:{flexDirection:'row',alignItems:'center',gap:8},heroDiamond:{width:9,height:9,borderWidth:1,borderColor:'#A9D9D6',transform:[{rotate:'45deg'}]},
   heroTitle:{...typography.h1,color:colours.text},exploreList:{marginTop:16,gap:6},exploreRow:{minHeight:66,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:11,paddingVertical:10,backgroundColor:'#182132',borderColor:'#33475B',borderWidth:1,borderRadius:13},
   exploreIcon:{width:40,height:40,borderRadius:12,borderWidth:1,alignItems:'center',justifyContent:'center'},lensNav:{flexDirection:'row',gap:7,marginTop:0,marginBottom:0},lensButton:{flex:1,minWidth:0,minHeight:44,padding:7,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
-  stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  stats:{flexDirection:'row',gap:6,marginTop:16,borderTopWidth:1,borderTopColor:'#547276',paddingTop:12},
+  metric:{flex:1,minWidth:0,gap:4,alignItems:'center',paddingHorizontal:3},metricValue:{...typography.h2,color:colours.lunar,fontVariant:['tabular-nums']},metricLabel:{...typography.caption,color:colours.textSoft,textAlign:'center'},
+  compactSelector:{flexDirection:'row',gap:8,alignItems:'center',minHeight:48,paddingHorizontal:12,paddingVertical:6,borderRadius:10,borderWidth:1,borderColor:'#48696F',backgroundColor:'#182638'},
+  menuScrim:{flex:1,justifyContent:'center',alignItems:'center',padding:12,backgroundColor:'#050814D9'},
+  menuPanel:{width:'100%',maxWidth:460,maxHeight:'90%',borderRadius:16,borderWidth:1,borderColor:'#48696F',padding:12,gap:8,backgroundColor:'#101B2D'},
+  menuClose:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},menuList:{gap:6},
   historyNotice: { marginTop: 14, minHeight: 76, padding: 15, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)', backgroundColor: 'rgba(255,200,107,0.06)', flexDirection: 'row', alignItems: 'center', gap: 12 },
   historyTitle: { ...typography.bodyStrong, color: colours.text },
   historyBody: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
