@@ -44,7 +44,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,liminalSky=0,liminalBodies=0;
   scene.traverse(object=>{
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
@@ -60,12 +60,15 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
    if(mesh.geometry.getAttribute('fieldStrength')){formationBatches++;formationCount+=Number(mesh.geometry.userData.formationCount)||0;}
    for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const candidate=item as ShaderMaterial;
-    if(!candidate?.isShaderMaterial||!candidate.uniforms?.uFinish)continue;
+    if(!candidate?.isShaderMaterial)continue;
+    if(candidate.uniforms?.uRealm?.value===0&&candidate.fragmentShader.includes('vec3 liminalVeil('))liminalSky++;
+    if(!candidate.uniforms?.uFinish)continue;
+    if(candidate.uniforms.uFinish.value===0&&candidate.fragmentShader.includes('Liminal collection:'))liminalBodies++;
     values.push(Number(candidate.uniforms.uFinish.value));
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -312,7 +315,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
-          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
+          <MaterialFrameProbe active={active} material={material} scope={theme.key+':'+renderProfile.nebulaOctaves+':'+rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>

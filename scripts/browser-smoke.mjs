@@ -552,6 +552,8 @@ try{
    await mkdir('browser-smoke',{recursive:true});
    const bounds=await sceneCanvas.boundingBox();assert.ok(bounds&&bounds.width>80&&bounds.height>80,'Visible marked WebGL canvas bounds');
    assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key,'Captured surface must be the observed finish');
+   const proof=JSON.parse(await sceneCanvas.getAttribute('data-rem-oracle-finish-observed')||'null');
+   assert.ok(proof&&proof.liminalBodies===(key==='original'?proof.full:0),'Natural finish must use the Liminal collection on all full-tier mounted sculptures');
    // Use the composited screen rather than a possibly cleared drawing buffer.
    const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
    materialFrames[saveName]=image.toString('base64');
@@ -650,24 +652,33 @@ try{
  await label('Search the dream journal').fill('title:qa-no-such-dream-293');
  await waitText('No matching dreams');
  await label('Clear search').click();await waitText('Browser smoke river');
+ const openJournalRefine=async()=>{await page.getByTestId('journal-refine-button').filter({visible:true}).first().click();await page.getByTestId('journal-refinements').filter({visible:true}).first().waitFor();};
+ const closeJournalRefine=async()=>{await page.getByTestId('journal-refinements-done').filter({visible:true}).first().click();await page.getByTestId('journal-refinements').filter({visible:true}).first().waitFor({state:'hidden'});};
+ const quickQuery=async expected=>{await page.waitForFunction(expected=>[...document.querySelectorAll('[data-testid=journal-active-query]')].some(el=>el.getBoundingClientRect().width>0&&el.textContent===expected),expected);};
+ await openJournalRefine();
  await text('Search quick filters').click();
  await text('Water imagery').click();
- assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
+ await quickQuery('symbolid:water');
  for(const family of ['Interference veil','Braided helix','Mineral calyx','Fractured rift','Ink drift'])await label('Filter astral form '+family).waitFor();
  await capture('eighth-light-astral-form-filters');
  await label('Filter astral form Fractured rift').click();
- assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift');
+ await quickQuery('symbolid:water form:rift');
  await text('Filter signature colour').click();
  await label('Filter signature colour Amethyst violet').click();
- assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water form:rift hue:violet');
+ await quickQuery('symbolid:water form:rift hue:violet');
  await label('Any signature colour').click();
  await text('Hide signature colours').click();
  await label('Any astral form').click();
+ await quickQuery('symbolid:water');
+ await closeJournalRefine();
  assert.equal(await label('Search the dream journal').inputValue(),'symbolid:water');
  await label('Search the dream journal').fill('title:"unfinished');
+ await openJournalRefine();
+ if(await text('Search quick filters').isVisible())await text('Search quick filters').click();
  await waitText('Finish the quoted phrase before applying quick filters.');
- await label('Clear search').click();
- await text('Hide quick filters').click();
+ await label('Clear search filters').click();
+ await closeJournalRefine();
+ assert.equal(await label('Search the dream journal').inputValue(),'');
  step('Field-specific journal query, quick filters and clearing verified');
  await text('Insights').click();
  await waitText('Your dream observatory');
@@ -753,11 +764,11 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
  step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
- await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
@@ -861,7 +872,7 @@ try{
  await text('Profile').click();
  await page.getByRole('button',{name:/^Open .* lucid dreams$/}).filter({visible:true}).first().click();
  await waitText('Dream Journal');
- const lucidFilter=page.getByRole('button',{name:'Lucid',exact:true}).filter({visible:true}).first();await lucidFilter.waitFor();
+ const journalScope=page.getByTestId('journal-filter-summary').filter({visible:true}).first();await journalScope.filter({hasText:'Lucid'}).waitFor();
  await page.getByLabel('3 results',{exact:true}).filter({visible:true}).first().waitFor();
  await waitText('Constellation Behind the Door');
  const lucidRows=page.getByTestId('journal-dream-row').filter({visible:true});
@@ -869,7 +880,20 @@ try{
  const lucidTitles=['Constellation Behind the Door','Bass Temple Under the Mountain','The Black Dog at the Moon Gate'];
  for(const title of lucidTitles)assert.equal(await lucidRows.getByText(title,{exact:true}).count(),1,'expected lucid entry: '+title);
  assert.equal(await lucidRows.getByText('Train Through the Sleeping City',{exact:true}).count(),0,'non-lucid dream excluded from Journal rows');
- step('Profile lucid shortcut filters actual journal entries');
+ const stickyJournal=page.getByTestId('journal-persistent-controls').filter({visible:true}).first();
+ const journalHeaderBefore=await stickyJournal.boundingBox();
+ const scrollList=page.getByTestId('journal-scroll').filter({visible:true}).first();
+ await scrollList.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="journal-scroll"]')].some(el=>el.scrollTop>=10));
+ const journalHeaderAfter=await stickyJournal.boundingBox();
+ assert.ok(journalHeaderBefore&&journalHeaderAfter&&Math.abs(journalHeaderBefore.y-journalHeaderAfter.y)<=1,'Journal controls remain visible at the same position while dreams scroll');
+ await openJournalRefine();
+ await text('Oldest').click();await closeJournalRefine();
+ await journalScope.filter({hasText:'Lucid · Oldest'}).waitFor();
+ await openJournalRefine();await text('Saved first').click();await closeJournalRefine();
+ await journalScope.filter({hasText:'Lucid · Saved first'}).waitFor();
+ await capture('journal-persistent-controls');
+ step('Profile lucid shortcut, persistent journal search and order controls verified');
  await text('Profile').click();await label('Explore symbols in your permitted Insights window').click();await waitText('Symbol Observatory');
  // Backup acceptance uses only this disposable, local CI origin.
  await text('Profile').click();await text('Settings & appearance').click();
@@ -1156,7 +1180,7 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0;
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0&&report.liminalSky===0&&report.liminalBodies===0;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
@@ -1210,3 +1234,4 @@ try{
  if(page){await page.screenshot({path:'browser-smoke/failure.png',fullPage:true}).catch(()=>{});console.error('Visible page:',(await page.locator('body').innerText().catch(()=>'' )).slice(0,3500));}
  console.error('Page exceptions:',errors);throw e;
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+

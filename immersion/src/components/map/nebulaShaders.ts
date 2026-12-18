@@ -48,7 +48,83 @@ export function createFragmentShader(octaves: number): string {
       return value;
     }
 
+    // The Liminal Veil is a continuous spherical painting, not a plane
+    // behind the UI. Its folds are anchored to the world and wrap through
+    // every longitude. Dream objects retain the darker central breathing room.
+    // Only the default Oracle realm uses this composition. Low-power rendering
+    // keeps its established single-octave shader path.
+    ${safeOctaves>1?`
+    vec3 liminalVeil(vec3 d) {
+      float longitude=atan(d.x,-d.z);
+      float elevation=asin(clamp(d.y,-1.0,1.0));
+      float age=uTime*.007;
+      // Turbulence is evaluated in Cartesian space, so there is no texture seam
+      // or distortion at the longitude boundary/poles.
+      float fog=fbm(d*8.4+vec3(4.7,11.2,2.9)+vec3(age,0.0,-age*.7));
+      fog/=1.0-pow(.5,float(${safeOctaves}));
+      float fine=noise(d*36.0+vec3(7.1,2.2,19.4));
+      float grain=noise(d*113.0+vec3(31.3,12.4,4.2));
+      float turbulence=(fog-.5)*.14+(fine-.5)*.024;
+      // A tilted, broken ribbon of luminous matter crosses the upper canopy.
+      // Two differently curving banks give it structural depth, not symmetry.
+      float crown=.105+.225*sin(longitude+.92)+.087*sin(2.0*longitude+.10)
+        +.040*sin(4.0*longitude-.50);
+      float lower=-.39+.09*sin(longitude-1.55)-.065*sin(3.0*longitude+.85);
+      float a=elevation-crown+turbulence;
+      float b=elevation-lower-turbulence*.70;
+      float arc=.38+.62*smoothstep(-.85,.70,sin(longitude+1.10));
+      float counter=.35+.65*smoothstep(-.80,.75,cos(longitude-1.3));
+      // Deep indigo, ink-blue and near-black, punctuated by pale teal ionisation.
+      // The palette is linear-light and goes through Three's colour-space transform.
+      vec3 ink=vec3(.0025,.0045,.012);
+      vec3 mineral=mix(vec3(.055,.027,.15),uPrimary,.24);
+      vec3 dusk=mix(vec3(.032,.084,.20),uSecondary,.28);
+      vec3 jade=mix(vec3(.028,.29,.32),uSecondary,.16);
+      vec3 silver=vec3(.31,.62,.64);
+      float density=smoothstep(.25,.79,fog)*(.63+.37*fine);
+      float mantle=exp(-abs(a)*9.3)*arc;
+      float under=exp(-abs(b)*11.5)*counter;
+      float dark=(1.0-smoothstep(.014,.078,abs(a+.052+(fine-.5)*.028)));
+      float crescent=exp(-abs(a-.057)*18.0)*arc;
+      float broken=smoothstep(.29,.67,fog+fine*.13);
+      // Fibres are traced along the signed fold, making the lit edge look
+      // pleated and frayed instead of uniformly radiating like a halo.
+      float fibrePhase=106.0*a+8.0*sin(4.0*longitude+fog*3.6)+fine*4.8;
+      float fibre=pow(.5+.5*sin(fibrePhase),6.0);
+      float whisker=pow(.5+.5*sin(90.0*b-13.0*sin(longitude*3.0)+fine*6.0),5.0);
+      float lip=exp(-abs(a-(.022+.023*sin(longitude*5.0+fine*3.0)))*55.0);
+      float filigree=lip*arc*broken*(.35+.65*fibre);
+      float fragments=smoothstep(.62,.82,fine)*smoothstep(.48,.78,grain);
+      vec3 col=ink+mineral*density*.065;
+      col+=mineral*mantle*(.40+1.02*density);
+      col+=dusk*crescent*(.14+.80*density);
+      col+=jade*mantle*broken*(.12+.44*fibre);
+      col*=1.0-dark*arc*.72;
+      col+=jade*filigree*.85;
+      col+=silver*lip*arc*broken*.095;
+      col+=silver*filigree*fragments*.45;
+      col+=dusk*under*(.26+.87*density);
+      col+=jade*under*whisker*broken*.27;
+      // A second, offset extinction front throws cool light into the lower
+      // curtain. The middle stays recessed to keep small sculptures readable.
+      float shelf=exp(-abs(b+.09+fine*.026)*22.0)*counter;
+      col+=mix(mineral,jade,.58)*shelf*density*(.30+.47*whisker);
+      col*=.83+.35*grain;
+      // Extremely sparse tiny bright flecks on the lit folds only; the real
+      // 3D star field still owns the astronomical points and depth parallax.
+      col+=silver*fragments*(.045*mantle+.025*under)*broken;
+      return col/(vec3(1.0)+col*.45);
+    }
+    `:''}
+
     void main() {
+      ${safeOctaves>1?`
+      if(uRealm<.5){
+        gl_FragColor=vec4(liminalVeil(normalize(vPosition)),1.0);
+        #include <colorspace_fragment>
+        return;
+      }
+      `:''}
       vec3 p = normalize(vPosition) * 3.8;
       p.xz=mat2(uField.x,uField.y,-uField.y,uField.x)*p.xz;
       float cloud = fbm(p + vec3(uTime * 0.008, -uTime * 0.004, uTime * 0.006));
@@ -192,4 +268,5 @@ export function createFragmentShader(octaves: number): string {
     }
   `;
 }
+
 
