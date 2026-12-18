@@ -233,7 +233,7 @@ test('resonance particle timing preserves direction, scale, and bounded frame ga
  assert.equal(resonancePulseOpacity(0),0);assert.equal(resonancePulseOpacity(1),0);assert.equal(resonancePulseOpacity(.5),1);
 });
 
-test('native and web mount the shared connection renderer without duplicating meshes',async()=>{
+test('native and web mount one shared line, particle and bounded ribbon batch',async()=>{
  const {readFileSync}=await import('node:fs');
  const read=name=>readFileSync(new URL('../src/components/map/'+name,import.meta.url),'utf8');
  for(const [file,host] of [['DreamConnections.tsx','@react-three/fiber/native'],['DreamConnections.web.tsx','@react-three/fiber']]){
@@ -246,7 +246,10 @@ test('native and web mount the shared connection renderer without duplicating me
  assert.match(shared,/vertexColors:\s*true/);
  assert.equal((shared.match(/<lineSegments\b/g)||[]).length,1);
  assert.equal((shared.match(/<points\b/g)||[]).length,1);
- assert.doesNotMatch(shared,/<sphereGeometry|<mesh\b/);
+ assert.doesNotMatch(shared,/<sphereGeometry/);
+ assert.equal((shared.match(/<mesh\b/g)||[]).length,1,'one shared ribbon mesh, never a mesh per edge');
+ assert.match(shared,/name="resonance-ribbon-field"/);
+ assert.match(shared,/resonanceRibbonPlan\(visible,selectedId,quality,dreams.length\)/);
  assert.match(shared,/waves&&!reduceMotion/);
  assert.match(shared,/pulseOpacity/);
 });
