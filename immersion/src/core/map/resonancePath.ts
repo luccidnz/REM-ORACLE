@@ -44,3 +44,24 @@ export function resonancePulseOpacity(t:number){
  const x=safeUnit(t),edge=Math.min(1,Math.min(x,1-x)*12);
  return edge*edge*(3-2*edge);
 }
+
+// Atmospheric ribbons enhance a bounded set of existing semantic edges.
+// The original edge field remains complete, including every unenhanced link.
+type RibbonEdge={id:string;fromDreamId:string;toDreamId:string;score:number};
+export function resonanceRibbonPlan<T extends RibbonEdge>(edges:readonly T[],selectedId:string|null,quality:'high'|'balanced'|'battery',sceneCount:number):T[]{
+ if(quality==='battery')return [];
+ const focused=Boolean(selectedId),dense=sceneCount>=50;
+ const cap=focused?(quality==='high'?12:7):dense?(quality==='high'?3:2):(quality==='high'?9:5);
+ const best=new Map<string,T>();
+ for(const edge of edges){
+  if(!Number.isFinite(edge.score)||edge.fromDreamId===edge.toDreamId)continue;
+  if(focused&&edge.fromDreamId!==selectedId&&edge.toDreamId!==selectedId)continue;
+  const key=JSON.stringify([edge.fromDreamId,edge.toDreamId].sort()),old=best.get(key);
+  if(!old||edge.score>old.score||(edge.score===old.score&&edge.id.localeCompare(old.id)<0))best.set(key,edge);
+ }
+ return [...best.values()].sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)).slice(0,cap);
+}
+export function resonanceRibbonWidth(score:number,progress:number,focused:boolean){
+ const strength=safeUnit(score),t=safeUnit(progress),envelope=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.7);
+ return .012+envelope*(focused?.17:.105)*(.55+.45*strength);
+}
