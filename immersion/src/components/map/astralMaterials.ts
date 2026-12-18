@@ -31,6 +31,19 @@ export const orbFragment = `
   uniform float uKept;
   uniform float uResonance;
   uniform float uFinish;
+  // Smooth mineral inclusions, not a repeating sine stripe. Local UVs and the
+  // stable per-dream phase preserve the finish across both renderer paths.
+  float mineralHash(vec2 p){
+    p=fract(p*vec2(.1031,.11369));
+    p+=dot(p,p.yx+19.19);
+    return fract(p.x*p.y*(p.x+p.y));
+  }
+  float mineralNoise(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.0-2.0*f);
+    return mix(mix(mineralHash(i),mineralHash(i+vec2(1.,0.)),f.x),
+               mix(mineralHash(i+vec2(0.,1.)),mineralHash(i+vec2(1.,1.)),f.x),f.y);
+  }
   void main() {
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
@@ -75,17 +88,23 @@ export const orbFragment = `
       }else if(uFamily<2.5){
         // Mineral calyx: dense opaque stone, with moss-like internal strata
         // and soft light diffusing through the fractured mineral surface.
-        float stratum=smoothstep(.19,.82,identityGrain);
-        float cloud=smoothstep(.31,.73,scope*.57+identityGrain*.43);
-        float veins=1.0-smoothstep(.04,.24,abs(sin(t*19.0+w*9.0+phase+scope*5.0)));
-        col=mix(uBody*.13,pigment*.90,stratum)*(.52+.48*light);
-        col+=uAccent*veins*cloud*.17+uBody*cloud*.10;
+        vec2 stone=vec2(t*6.3,w*3.4)+vec2(phase,vSheet*1.37);
+        float cloud=mineralNoise(stone);
+        float grain=mineralNoise(stone*3.13+vec2(3.7,9.1));
+        float stratum=smoothstep(.17,.82,.70*cloud+.30*grain);
+        float vein=1.0-smoothstep(.012,.12,abs(cloud-.55));
+        vec3 mineral=mix(uBody*.075,pigment*.88,stratum);
+        col=mineral*(.35+.65*light)+uBody*cloud*.16;
+        col+=mix(uAccent,uRim,.30)*vein*grain*.16+uRim*rim*.035;
       }else if(uFamily<3.5){
         // Obsidian rift: blackened plate faces, abrupt glowing fracture edges.
-        float fracture=1.0-smoothstep(.02,.21,abs(sin(t*17.0+w*8.0+4.0*sin(t*6.0+phase))));
-        float darkFacet=.30+.70*floor(min(.999,scope)*4.0)/3.0;
-        col=uBody*(.07+.26*light*darkFacet)+mix(uBody,uRim,.37)*fracture*.56;
-        col+=uAccent*rim*.14;
+        vec2 plate=vec2(t*5.6,w*2.8)+vec2(phase,vSheet*2.4);
+        float fault=mineralNoise(plate);
+        float fracture=1.0-smoothstep(.014,.10,abs(fault-.53));
+        float broken=smoothstep(.25,.72,mineralNoise(plate*2.7+4.1));
+        float darkFacet=.35+.65*floor(min(.999,scope)*4.0)/3.0;
+        col=uBody*(.065+.29*light*darkFacet)+mix(uBody,uRim,.43)*fracture*(.17+.56*broken);
+        col+=uAccent*rim*.18;
       }else{
         // Ink drift: saturated, liquid pigment pooling through ribbons.
         float swirl=.5+.5*sin(t*11.0-w*7.0+4.2*sin(t*5.0+w*4.0+phase));
@@ -432,4 +451,5 @@ const toBatchFragment=(source:string)=>source.replace('uniform vec3 uBody;',batc
 
 export const batchOrbFragment=toBatchFragment(orbFragment);
 export const batteryBatchOrbFragment=toBatchFragment(batteryOrbFragment);
+
 

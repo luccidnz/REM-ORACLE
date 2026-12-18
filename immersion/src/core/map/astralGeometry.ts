@@ -2,6 +2,8 @@ import type {OrbAppearance} from './orbAppearance.js';
 type P=[number,number,number];
 export type AstralMesh={positions:number[];uvs:number[];sheets:number[];indices:number[];seams:[number,number][]};
 const tau=Math.PI*2;
+// Render-only revision marker; never written into a dream or vault.
+export const ASTRAL_FORM_REVISION=2;
 export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='balanced'):AstralMesh{
  const positions:number[]=[],uvs:number[]=[],sheets:number[]=[],indices:number[]=[],seams:[number,number][]=[];
  const character=.5+.5*Math.sin(a.phase*2.37+a.tilt*4.1);
@@ -80,52 +82,97 @@ export function astralMesh(a:OrbAppearance,quality:'high'|'balanced'|'battery'='
    return p.map((x,j)=>x+w*(n[j]!*Math.cos(angle)+b[j]!*Math.sin(angle))+fold*b[j]!) as P;
   });
  };
+ // Liminal Atelier II / living relics. The five silhouettes are different
+ // spatial organisms, not variations of a ribbon. These profiles only reshape
+ // the existing geometry budget; family, palette, ID and stored centre stay put.
+ // Use appearance-derived asymmetry continuously so siblings remain recognisable.
  switch(a.family){
-  case 'veil':
-   // Two opposing saddle membranes curl around an open aperture.
+  case 'veil': {
+   // A pair of arching sail membranes, separated by a scalloped aperture.
+   // One side is longer, the counter-sail folds in the opposite spatial plane.
    for(let s=0;s<2;s++)grid(s,steps,sides,(u,v)=>{
-    const t=(u-.5)*2.6,side=s===0?1:-1,w=(v-.5)*2;
-    const aperture=.31+.24*Math.cos(t*1.2)+.085*asymFlow*side*Math.sin(Math.PI*u),width=(.23+.60*Math.sin(Math.PI*u))*(1+.17*Math.sin(t*5+a.phase+side*.9));
-    const curl=w*(1.05+.42*flare)+side*t*(.52+.22*signature)+a.phase*.23;
-    return [side*aperture+w*width*Math.cos(curl)+bend*t,t+.19*Math.sin(w*2.2+t*2.3)*Math.sin(Math.PI*u),side*w*width*Math.sin(curl)+.21*Math.sin(t*2.5+a.phase)+.07*fracture*Math.sin(w*3+t*4)];
+    const side=s===0?1:-1, w=(v-.5)*2, q=u*Math.PI;
+    const taper=Math.pow(Math.sin(q),.72);
+    const sweep=(u-.5)*(1.4+.42*signature)+.21*side*Math.sin(q);
+    const cx=side*(.30+.42*taper)+.22*asymFlow*(u-.5);
+    const cy=(u-.5)*(2.25+(s===0?.25:-.14)*flare)+.12*side*Math.sin(q);
+    const cz=side*(.16+.38*Math.sin(q+.29*signature))+.20*Math.sin(sweep*2);
+    const span=(.065+(.66+.09*flare)*taper)*(s===0?1:.85);
+    // A curved cross section opens like silk in a crosswind; no flat billboard.
+    const curl=side*(.48+.72*u+.30*w)+.24*signature;
+    const scallop=.08*Math.sin(q*5+side*1.5+a.phase)*taper;
+    return [cx+w*span*Math.cos(curl)+scallop*w,cy+.18*w*taper+.15*w*w*side*taper,cz+w*span*Math.sin(curl)+.17*(1-w*w)*taper];
    });
-   blade(2,u=>[.18*Math.sin(u*6+a.phase),(u-.5)*2.45,.30*Math.cos(u*5+a.phase)],u=>.06+.14*Math.sin(Math.PI*u),.7);
+   // The fine counter-current traces the gap without filling it.
+   blade(2,u=>[.23*Math.sin(u*5.2+a.phase),(u-.5)*2.35,.38*Math.cos(u*4.2+a.phase)],u=>.025+.095*Math.sin(Math.PI*u),.55);
    break;
-  case 'helix':
-   // Noncircular interwoven trajectories, offset in three spatial axes.
+  }
+  case 'helix': {
+   // An elongated braided orbit with a clear, asymmetric inner void. Three
+   // interwoven closed fibres share a path but sweep different 3D phases.
+   // The path and radius are periodic, retaining transported tube seams.
    for(let s=0;s<3;s++)tube(s,u=>{
-    const t=u*tau,offset=s*tau/3,angle=t+offset+a.phase;
-    const x=(.73+.20*Math.cos(3*t+offset))*Math.sin(angle),y=.99*Math.sin(2*t+offset*.6)+.13*signature*Math.sin(3*t+offset),z=(.49+.15*asymmetry)*Math.cos(3*t+offset)+.09*asymFlow*Math.sin(t+offset);
-    return [x+bend*y*.4,y+.11*Math.cos(angle),z+twist*x*.3];
-   },u=>.055+.053*Math.pow(.5+.5*Math.sin(u*tau*3+s+a.phase),2));
+    const t=u*tau,offset=s*tau/3;
+    const curl=3*t+offset+a.phase,waist=.63+.12*Math.sin(t+a.phase)+.094*signature*Math.cos(2*t);
+    const out=waist+.22*Math.cos(curl);
+    const x=out*Math.sin(t)+.18*asymFlow*Math.sin(2*t);
+    const y=(1.00+.14*flare)*Math.cos(t)+.19*Math.cos(curl)*Math.cos(t)+.12*Math.sin(t+signature);
+    const z=(.38+.13*character)*Math.sin(curl)+.24*Math.sin(t+.5*a.phase);
+    // A stable ID-relative cant gives the initial view more open negative
+    // space without ever billboarding the form towards the camera.
+    const cant=-a.phase*.24+.22*signature,c=Math.cos(cant),k=Math.sin(cant);
+    return [x*c+z*k,y,-x*k+z*c];
+   },u=>.078+.063*Math.pow(.5+.5*Math.sin(u*tau*2+s+a.phase),2));
    break;
-  case 'calyx':
-   // A mineral seed nested in asymmetric curved plates, not a crystal bouquet.
-   crystal(0,[0,-.16,0],.35+.08*character,.86+.12*asymmetry,.34,a.phase,6);
-   // Five folded plates, each ten triangles: retain the exact 62-triangle mineral budget.
+  }
+  case 'calyx': {
+   // A broad, carved mineral body revealed between asymmetrical shell facets.
+   // The solid nucleus is prominent even in the small silhouettes; the five
+   // outer plates terminate at different heights rather than enclosing an egg.
+   crystal(0,[.07*signature,-.12,0],.52+.08*character,.83+.09*asymmetry,.48+.08*flare,a.phase,6);
    for(let s=0;s<5;s++)grid(s+1,5,1,(u,v)=>{
-    const angle=s*tau/5+a.phase+(u-.5)*(1.35+.9*flare)+twist+.12*signature*Math.sin(u*tau+s);
-    const r=.36+(.58+.06*Math.sin(s*2.4+a.phase))*Math.sin(Math.PI*u),w=(v-.5)*2;
-    const shell=.15+(.29+.07*fracture*Math.cos(s*1.8+a.phase))*Math.sin(Math.PI*u);
-    return [Math.cos(angle)*r+Math.sin(angle)*w*shell,-1.05+u*2.10+.14*Math.cos(w*2.3+angle),Math.sin(angle)*r-Math.cos(angle)*w*shell+.10*Math.sin(w*3)*Math.sin(Math.PI*u)];
+    const a0=s*tau/5+a.phase, q=u*Math.PI,w=(v-.5)*2;
+    const angle=a0+(.28+.17*fracture)*Math.sin(q)+.21*signature*u;
+    const r=.49+.44*Math.sin(q*.87)+.06*Math.sin(s*2.7+a.phase);
+    const spread=.11+(.31+.07*Math.sin(s*2.2+a.phase))*Math.pow(Math.sin(q),.55);
+    const height=1.12+.50*Math.sin(s*2.4+a.phase)+.23*flare;
+    const cen=-.68+height*u+.10*signature*Math.sin(q);
+    return [Math.cos(angle)*r+Math.sin(angle)*w*spread,cen+.21*w*Math.sin(q)+.10*w*w,Math.sin(angle)*r-Math.cos(angle)*w*spread];
    });
    break;
-  case 'rift':
-   // A fault system with suspended plates and a torn central gap.
+  }
+  case 'rift': {
+   // Two weighted fragments facing across a diagonal fault, and three small
+   // satellite shards. Preserve the five closed faceted bodies and one blade.
    for(let s=0;s<5;s++){
-    const side=s%2===0?1:-1,y=(s-2)*.40+.07*signature*Math.sin(s*2.4),angle=a.phase+s*(1.65+.45*flare);
-    crystal(s,[side*(.42+.16*Math.sin(angle)),y,.32*Math.cos(angle)],.21+.12*character+.035*fracture*Math.sin(s*2.7),.40+.14*Math.cos(angle),.25+.07*Math.sin(angle+a.phase),angle,4);
+    const big=s<2,side=s===0||s===2||s===4?-1:1;
+    const y=s===0?.35:s===1?-.30:s===2?-.86:s===3?.91:.18;
+    const angle=a.phase+s*(1.37+.36*flare);
+    const x=side*(big?.48+.075*signature:.80+.10*Math.cos(angle))+.16*y*asymFlow;
+    const z=(big?.31:.49)*Math.sin(angle)+.12*side;
+    const rx=big?.41+.09*character:.16+.065*fracture;
+    const ry=big?.61+.17*flare:.23+.075*Math.sin(angle+signature);
+    const rz=big?.30+.09*asymmetry:.16+.06*fracture;
+    crystal(s,[x,y,z],rx,ry,rz,angle,4);
    }
-   // One torn ribbon uses precisely the original rift tube's triangle budget.
-   blade(5,u=>[(.28+.38*Math.sin(u*Math.PI))*Math.cos(u*4.2+a.phase),(u-.5)*2.45,.30*Math.sin(u*6+a.phase)],u=>.07+.25*Math.sin(Math.PI*u),.8);
+   // A slender torn fault hangs between the larger plates: not a halo,
+   // not a connection, and never an additional tappable dream.
+   blade(5,u=>[.17*Math.sin(u*6+a.phase)+.20*(u-.5)*signature,(u-.5)*2.52,.34*Math.cos(u*4.1+a.phase)],u=>.035+.14*Math.sin(Math.PI*u),.85);
    break;
-  case 'drift':
-   // Broad ink ribbons stretch away from a shared origin, with open voids.
+  }
+  case 'drift': {
+   // An asymmetrical ink plume, with one broad body and four curling tapered
+   // tendrils swept from a common origin. Each arm has a different length,
+   // angular spread and elevation, so the silhouette is not a radial flower.
    for(let s=0;s<5;s++)blade(s,u=>{
-    const t=a.phase+s*tau/5+u*(1.1+.9*character)+.24*signature*Math.sin(u*tau+s),r=.12+u*(.79+.15*flare+.07*asymFlow*Math.sin(s*2.1));
-    return [r*Math.cos(t)+bend*u,(u-.5)*1.75+.30*Math.sin(t*1.8),r*Math.sin(t)+twist*u*u];
-   },u=>(.04+.30*Math.pow(Math.sin(Math.PI*u),.8))*(1-.35*u),s*.8);
+    const t=a.phase+(s-2)*.72+u*(1.78+.55*character)+.17*signature*Math.sin(u*tau+s);
+    const reach=[.99,.84,.67,1.14,.94][s]!;
+    const r=.10+Math.pow(u,.86)*reach*(.84+.15*flare);
+    const y=-.78+u*(1.60+.52*Math.sin(s*1.8+a.phase))+.20*Math.sin(u*tau*.70+s*.65)*u;
+    return [r*Math.cos(t)+.16*asymFlow*u,y,r*Math.sin(t)+.16*Math.sin(s*.8+a.phase)*u*u];
+   },u=>(.032+(.22+.13*(s===2||s===1?1:0)+.045*fracture)*Math.pow(Math.sin(Math.PI*u),.59))*(1-.58*u),s*.67+.45);
    break;
+  }
  }
  return {positions,uvs,sheets,indices,seams};
 }
@@ -230,3 +277,4 @@ export function astralPortrait(a:OrbAppearance,detail:number){
  if(portraitCache.size>96){const first=portraitCache.keys().next();if(!first.done)portraitCache.delete(first.value);}
  return lines;
 }
+

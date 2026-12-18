@@ -8,6 +8,7 @@ import {sculptureScale,sculptureDetail} from '@/core/map/mapExploration';
 import type {EffectiveMapQuality} from '@/core/map/renderPolicy';
 import {MATERIALS,type UniverseMaterial} from '@/core/map/universePreferences';
 import {createOrbGeometry} from './orbGeometry';
+import {ASTRAL_FORM_REVISION} from '@/core/map/astralGeometry';
 import {batchOrbVertex,batchOrbFragment,batteryBatchOrbFragment} from './astralMaterials';
 type Props={dreams:DreamRecord[];quality:EffectiveMapQuality;sceneCount:number;material:UniverseMaterial;reduceMotion:boolean;onPress:(dream:DreamRecord)=>void};
 function buildBatch(dreams:DreamRecord[],quality:EffectiveMapQuality,sceneCount:number){
@@ -28,7 +29,7 @@ function buildBatch(dreams:DreamRecord[],quality:EffectiveMapQuality,sceneCount:
  const geometry=new BufferGeometry();
  for(const [key,values] of Object.entries(arrays))geometry.setAttribute(key,new BufferAttribute(new Float32Array(values),key==='uv'?2:key==='sheet'?1:key==='aMeta'?4:3));
  geometry.setIndex(new BufferAttribute(arrays.position.length/3>65535?new Uint32Array(indices):new Uint16Array(indices),1));
- geometry.computeBoundingSphere();return {geometry,ranges};
+ geometry.computeBoundingSphere();geometry.userData.astralFormRevision=ASTRAL_FORM_REVISION;return {geometry,ranges};
 }
 export function bindDenseSculptures(useFrame:typeof frameHook){
  return function DenseSculptures({dreams,quality,sceneCount,material,reduceMotion,onPress}:Props){
@@ -49,3 +50,4 @@ export function bindDenseSculptures(useFrame:typeof frameHook){
   </group>;
  };
 }
+

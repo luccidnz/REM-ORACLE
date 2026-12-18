@@ -1,44 +1,43 @@
 import {hashString} from '../../utils/hash.js';
 import type {OrbAppearance} from './orbAppearance.js';
-// A small nonuniform wake, never a spherical ornament or permanent particle cloud.
-// Positions are generated deterministically for a dream and only rendered on focus.
+import {astralMesh} from './astralGeometry.js';
+
+// A tiny nonuniform wake genuinely follows the dream's current sculpture.
+// Sample the inexpensive battery mesh and distribute across its sheets. No
+// separate abstract halo, no new GPU geometry or persistent dream fields.
 export function astralDust(id:string,a:OrbAppearance,quality:'high'|'balanced'|'battery'){
  const count=quality==='high'?64:quality==='balanced'?32:0;
+ if(!count)return [];
  const random=(i:number,channel:number)=>hashString(id+':dust:'+i+':'+channel)/4294967296;
+ const mesh=astralMesh(a,'battery'),groups=new Map<number,number[]>();
+ for(let i=0;i<mesh.sheets.length;i++){
+  const sheet=mesh.sheets[i]!,members=groups.get(sheet)??[];
+  members.push(i);groups.set(sheet,members);
+ }
+ const sheets=[...groups.values()];
  return Array.from({length:count},(_,i)=>{
-  const u=random(i,0),v=random(i,1),w=random(i,2),angle=u*Math.PI*2+a.phase;
-  const r=.72+1.03*Math.pow(v,.75),height=(w-.5)*2.8;
-  const bend=.23*Math.sin(height*2.4+a.phase);
-  // Five local wakes, each tied to the family silhouette instead of a
-  // common spherical halo. Preserve the particle count and camera envelope.
-  let x=Math.cos(angle)*r+bend,y=height,z=Math.sin(angle)*r*.78;
-  switch(a.family){
-   case 'veil': {
-    const fold=2*Math.PI*(i%3)/3+a.phase+.55*Math.sin(height*2.1);
-    const width=(u-.5)*2.6;
-    x=Math.cos(fold)*width+bend;z=Math.sin(fold)*width*.85;break;
-   }
-   case 'helix': {
-    const strand=height*3.5+a.phase+2*Math.PI*(i%3)/3+(u-.5)*.55;
-    const radius=.60+.55*v;
-    x=Math.cos(strand)*radius+bend;z=Math.sin(strand)*radius*.85;break;
-   }
-   case 'calyx': {
-    const facet=Math.floor(u*6)*Math.PI/3+a.phase+(v-.5)*.22;
-    const radius=.55+1.02*v;
-    x=Math.cos(facet)*radius;y=height*.85;z=Math.sin(facet)*radius*.82;break;
-   }
-   case 'rift': {
-    const fragment=Math.floor(u*5)*2*Math.PI/5+a.phase+(v-.5)*.48;
-    const radius=.80+.75*v;
-    x=Math.cos(fragment)*radius;y=height*.65+.25*Math.sin(fragment*2);z=Math.sin(fragment)*radius*.83;break;
-   }
-   case 'drift': {
-    const flow=a.phase+(i%5)*2*Math.PI/5+u*2.6;
-    const radius=.30+1.3*u;
-    x=Math.cos(flow)*radius+.16*Math.sin(height);y=height*.84+.19*Math.sin(flow*2);z=Math.sin(flow)*radius*.80;break;
-   }
-  }
+  const group=sheets[i%sheets.length]!,vertex=group[Math.floor(random(i,0)*group.length)]!*3;
+  const expansion=1.06+.18*random(i,1),jitter=.10+.10*random(i,2);
+  let x=mesh.positions[vertex]!*expansion+jitter*(random(i,5)-.5)*2;
+  let y=mesh.positions[vertex+1]!*expansion+jitter*(random(i,6)-.5)*2;
+  let z=mesh.positions[vertex+2]!*expansion+jitter*(random(i,7)-.5)*2;
+  // Preserve the previous local camera envelope, but taper the limit slightly
+  // per particle to avoid hard planes of clipped points.
+  const limit=1.35+.04*random(i,8);
+  const scale=Math.min(1,1.90/Math.max(.001,Math.hypot(x,y,z)),limit/Math.max(.001,Math.abs(y)),limit/Math.max(.001,Math.abs(z)));
+  x*=scale;y*=scale;z*=scale;
   return {x,y,z,weight:.22+.78*random(i,3),size:.52+.88*random(i,4)};
  });
+}
+
+// Same initial orientation as an individual/batched sculpture: Euler XYZ
+// body rotation (Z then Y then X on a vector), then root yaw. This is a
+// stable world-space starting pose, not a camera-facing particle billboard.
+export function astralWakePose(p:{x:number;y:number;z:number},a:OrbAppearance){
+ const rx=.11,ry=.18*Math.sin(a.phase),rz=a.tilt,yaw=a.phase*.24;
+ const cz=Math.cos(rz),sz=Math.sin(rz),cy=Math.cos(ry),sy=Math.sin(ry),cx=Math.cos(rx),sx=Math.sin(rx),c=Math.cos(yaw),s=Math.sin(yaw);
+ const x0=p.x*cz-p.y*sz,y0=p.x*sz+p.y*cz;
+ const x1=x0*cy+p.z*sy,z1=-x0*sy+p.z*cy;
+ const y2=y0*cx-z1*sx,z2=y0*sx+z1*cx;
+ return {x:x1*c+z2*s,y:y2,z:-x1*s+z2*c};
 }

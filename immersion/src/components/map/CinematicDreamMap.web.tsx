@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
 import { Canvas,useFrame,useThree } from '@react-three/fiber';
 import {bindFrameProbe} from './FrameProbe';
+import {ASTRAL_FORM_REVISION} from '@/core/map/astralGeometry';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
@@ -44,7 +45,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,liminalSky=0,liminalBodies=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,liminalSky=0,liminalBodies=0,relicBodies=0;
   scene.traverse(object=>{
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
@@ -65,10 +66,11 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(!candidate.uniforms?.uFinish)continue;
     if(candidate.uniforms.uFinish.value===0&&candidate.fragmentShader.includes('Liminal collection:'))liminalBodies++;
     values.push(Number(candidate.uniforms.uFinish.value));
+    if(mesh.geometry.userData.astralFormRevision===ASTRAL_FORM_REVISION)relicBodies++;
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -326,3 +328,4 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1, backgroundColor: '#03030A' } });
+

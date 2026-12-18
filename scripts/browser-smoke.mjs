@@ -554,6 +554,7 @@ try{
    assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key,'Captured surface must be the observed finish');
    const proof=JSON.parse(await sceneCanvas.getAttribute('data-rem-oracle-finish-observed')||'null');
    assert.ok(proof&&proof.liminalBodies===(key==='original'?proof.full:0),'Natural finish must use the Liminal collection on all full-tier mounted sculptures');
+   assert.ok(proof.relicBodies===proof.count&&proof.count>0,'All mounted dream bodies must use the evolved mesh revision');
    // Use the composited screen rather than a possibly cleared drawing buffer.
    const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
    materialFrames[saveName]=image.toString('base64');
@@ -764,11 +765,11 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
  step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
- await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');await capture('living-relics-universe');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
@@ -877,6 +878,14 @@ try{
  await waitText('Constellation Behind the Door');
  const lucidRows=page.getByTestId('journal-dream-row').filter({visible:true});
  assert.equal(await lucidRows.count(),3,'exact three lucid rows');
+ const journalMiniatures=lucidRows.getByTestId('astral-mesh-miniature');
+ assert.equal(await journalMiniatures.count(),3,'one actual sculpture miniature per lucid row');
+ await journalMiniatures.first().waitFor({state:'visible'});
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="astral-mesh-miniature"]')].some(el=>{
+   const imgs=el instanceof HTMLImageElement?[el]:[...el.querySelectorAll('img')];
+   return el.getBoundingClientRect().width>0&&imgs.some(img=>img.complete&&img.naturalWidth>0&&img.src.startsWith('data:image/png'));
+ }),null,{timeout:10000});
+
  const lucidTitles=['Constellation Behind the Door','Bass Temple Under the Mountain','The Black Dog at the Moon Gate'];
  for(const title of lucidTitles)assert.equal(await lucidRows.getByText(title,{exact:true}).count(),1,'expected lucid entry: '+title);
  assert.equal(await lucidRows.getByText('Train Through the Sleeping City',{exact:true}).count(),0,'non-lucid dream excluded from Journal rows');
@@ -1180,7 +1189,7 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0&&report.liminalSky===0&&report.liminalBodies===0;
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0&&report.liminalSky===0&&report.liminalBodies===0&&report.relicBodies===report.count;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
@@ -1234,4 +1243,5 @@ try{
  if(page){await page.screenshot({path:'browser-smoke/failure.png',fullPage:true}).catch(()=>{});console.error('Visible page:',(await page.locator('body').innerText().catch(()=>'' )).slice(0,3500));}
  console.error('Page exceptions:',errors);throw e;
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+
 

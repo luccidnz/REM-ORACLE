@@ -1,4 +1,4 @@
-import {astralDust} from './astralDust.js';
+import {astralDust,astralWakePose} from './astralDust.js';
 import {orbAppearance} from './orbAppearance.js';
 import {sculptureScale} from './mapExploration.js';
 
@@ -16,10 +16,11 @@ export function overviewDreamWakes(dreams:readonly WakeDream[],quality:'high'|'b
   const identity=orbAppearance(dream.id),dust=astralDust(dream.id,identity,quality);
   const scale=sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,dreams.length)*1.10;
   for(let i=0;i<count;i++){
-   const point=dust[Math.floor(i*dust.length/count)]!;
-   result.push({x:dream.position.x+point.x*scale,y:dream.position.y+point.y*scale,z:dream.position.z+point.z*scale,
+   const point=dust[Math.floor(i*dust.length/count)]!,pose=astralWakePose(point,identity);
+   result.push({x:dream.position.x+pose.x*scale,y:dream.position.y+pose.y*scale,z:dream.position.z+pose.z*scale,
     weight:point.weight,size:point.size,colour:i%4===0?identity.accent:identity.glow,phase:identity.phase+i*.41});
   }
  }
  return result;
 }
+
