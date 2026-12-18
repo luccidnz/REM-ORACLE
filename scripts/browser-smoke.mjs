@@ -298,7 +298,38 @@ try{
  await page.waitForTimeout(900);
  await capture('map');
  const region=async(id)=>{const b=await page.getByTestId(id).filter({visible:true}).first().boundingBox();assert.ok(b,id+' bounds');return b;};
- for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){await page.setViewportSize(viewport);const h=await region('map-header'),s=await region('map-scene'),r=await region('camera-rail'),f=await region('map-footer');assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');await capture('layout-'+viewport.width);}
+ for(const viewport of [{width:320,height:640},{width:390,height:720},{width:412,height:840}]){
+  await page.setViewportSize(viewport);
+  // React Native Web updates its window dimensions asynchronously. Sample
+  // all regions in the same frame and require a stable portrait layout.
+  await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
+  const settled=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async(row,width)=>{
+   const root=row.parentElement;
+   const snapshot=()=>Object.fromEntries(['map-header','map-scene','camera-rail','map-footer'].map(id=>{
+    const node=root.querySelector('[data-testid="'+id+'"]');
+    const b=node?.getBoundingClientRect();
+    return [id,b?{x:b.x,y:b.y,width:b.width,height:b.height}:null];
+   }));
+   let old='',stable=0,result=snapshot();
+   const started=performance.now();
+   while(performance.now()-started<5000){
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    result=snapshot();
+    const next=JSON.stringify(result);
+    const measured=Object.values(result).every(b=>b&&b.width>0&&b.height>0)&&result['map-scene'].width>=width-4&&result['map-footer'].width<=width+1;
+    stable=measured&&next===old?stable+1:0;old=next;
+    if(stable>=5&&performance.now()-started>=150)return {stable:true,result};
+   }
+   return {stable:false,result};
+  },viewport.width);
+  const bounds=settled.result;step('Settled portrait '+viewport.width+'x'+viewport.height+' bounds '+JSON.stringify(settled));
+  await capture('layout-'+viewport.width);
+  assert.ok(settled.stable,'portrait layout failed to settle');
+  const h=bounds['map-header'],s=bounds['map-scene'],r=bounds['camera-rail'],f=bounds['map-footer'];
+  assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');
+  assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');
+  assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');
+ }
  // Short mobile browser viewports must reserve the majority of available
  // content height for the renderer, even with a selected dream.
  for(const viewport of [{width:840,height:412},{width:736,height:300},{width:700,height:260}]){
@@ -708,6 +739,9 @@ try{
  if(await confirm.count()>1)await confirm.last().click();
  await dismiss();
  await page.waitForTimeout(1000);await dismiss();
+ // Pin a repeatable visual tier for the new geometry acceptance. Auto is restored below.
+ await page.getByTestId('map-quality-balanced').filter({visible:true}).first().click();
+ await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BALANCED'}).filter({visible:true}).first().waitFor();
  await label('Back').click();await text('Map').click();
  await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();
@@ -715,23 +749,27 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
- step('Mounted celestial star field: '+sky.starCount+' stars in one batch');
- await page.waitForTimeout(1500);await capture('demo-universe');
+ step('Mounted celestial depth: '+sky.spatialStars+' perspective particles within '+sky.starCount+' stars in one batch; '+sky.ribbonCount+' ribbons in one mesh');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&(enabled?p.pulseBatches===1&&p.pulseCount>0&&p.pulseCount<=3:p.pulseBatches===0&&p.pulseCount===0);
+  return p&&(enabled?p.pulseBatches===1&&p.pulseCount>0&&p.pulseCount<=3&&p.ribbonAnimated===1:p.pulseBatches===0&&p.pulseCount===0&&p.ribbonAnimated===0)&&p.ribbonBatches===1;
  },enabled,{timeout:30000});
  await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
  await page.emulateMedia({reducedMotion:'no-preference'});await waitPulses(true);
  await capture('fifteenth-light-resonance-particles');
  await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
- step('Single mounted resonance particle batch and reduced-motion removal verified');
+ step('Single ribbon batch, pulse field and static reduced-motion ribbon verified');
+ await text('Profile').click();await text('Settings & appearance').click();
+ await page.getByTestId('map-quality-auto').filter({visible:true}).first().click();
+ await page.getByTestId('map-quality-current').filter({hasText:'Current quality: AUTO'}).filter({visible:true}).first().waitFor();
+ await label('Back').click();await text('Map').click();await label('Recentre map').click();
  // Unselected landscape overview must not reserve a permanent side rail.
  for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
   await page.setViewportSize(viewport);
@@ -1114,7 +1152,7 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0;
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
