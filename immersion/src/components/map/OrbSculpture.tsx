@@ -78,8 +78,8 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       <group ref={root} position={[dream.position.x, dream.position.y, dream.position.z]} scale={baseScale}>
         <group ref={body} rotation={[.11, .18 * Math.sin(shape.phase), shape.tilt]}>
           <mesh geometry={geometry} material={opticalMaterial} onClick={select} />
+          {selected&&quality!=='battery'?<DreamPresence dreamId={dream.id} quality={quality} reduceMotion={reduceMotion}/>:null}
         </group>
-        {selected&&quality!=='battery'?<DreamPresence dreamId={dream.id} quality={quality} reduceMotion={reduceMotion}/>:null}
         {/* Negative space within each sculpture is tappable as part of the dream. */}
         <mesh visible={false} onClick={select}>
           <sphereGeometry args={[1.8, 12, 8]} />
@@ -88,3 +88,4 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     );
   };
 }
+

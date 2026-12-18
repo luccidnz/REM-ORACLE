@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
 import { Canvas,useFrame,useThree } from '@react-three/fiber';
 import {bindFrameProbe} from './FrameProbe';
+import {ASTRAL_FORM_REVISION} from '@/core/map/astralGeometry';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
+import {bindHorizonProbe,HorizonOverlay} from './HorizonOverlay';
+import type {HorizonRoute,PlacedRoute} from '@/core/map/horizonNavigation';
 import {formationColour,type PlacedLabel} from '@/core/map/formationLabels';
 import type {FrameMetrics} from '@/core/map/frameMetrics';
 import {adaptiveBatchQuality,adaptResolution,initialResolution,scaledDpr} from '@/core/map/adaptiveResolution';
@@ -16,6 +19,7 @@ import {bindDenseSculptures} from './DenseSculptures';
 import {denseUniversePlan} from '@/core/map/denseUniverse';
 import { NebulaDome } from './NebulaDome';
 import { StarField } from './StarField';
+import {bindDreamWakeField} from './DreamWakeField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
@@ -27,7 +31,9 @@ import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
+const DreamWakeField=bindDreamWakeField(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
+const HorizonProbe=bindHorizonProbe(useFrame);
 // Observe mounted shader values, not preferences. This is a local debugging
 // marker, not a GPU timing measurement or an upload of dream data.
 function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;scope:string;active:boolean}){
@@ -42,7 +48,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,liminalSky=0,liminalBodies=0,relicBodies=0;
   scene.traverse(object=>{
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
@@ -51,18 +57,23 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(layer)for(let i=0;i<layer.count;i++)if(layer.getX(i)>.5)spatialStars++;
     depthGain=Number((points.material as ShaderMaterial).uniforms?.uDepthGain?.value)||0;
    }
+   if(points.isPoints&&points.name==='dream-wake-field'){wakeBatches++;wakeCount+=points.geometry.getAttribute('position').count;}
    if(points.isPoints&&points.geometry.getAttribute('pulseRadius')){pulseBatches++;pulseCount+=points.geometry.getAttribute('pulseRadius').count;}
    const mesh=object as Mesh;if(!mesh.isMesh)return;
    if(mesh.geometry.getAttribute('ribbonMeta')){ribbonBatches++;ribbonCount+=Number(mesh.geometry.userData.ribbonCount)||0;ribbonAnimated+=Number((mesh.material as ShaderMaterial).uniforms?.uAnimate?.value)||0;}
    if(mesh.geometry.getAttribute('fieldStrength')){formationBatches++;formationCount+=Number(mesh.geometry.userData.formationCount)||0;}
    for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const candidate=item as ShaderMaterial;
-    if(!candidate?.isShaderMaterial||!candidate.uniforms?.uFinish)continue;
+    if(!candidate?.isShaderMaterial)continue;
+    if(candidate.uniforms?.uRealm?.value===0&&candidate.fragmentShader.includes('vec3 liminalVeil('))liminalSky++;
+    if(!candidate.uniforms?.uFinish)continue;
+    if(candidate.uniforms.uFinish.value===0&&candidate.fragmentShader.includes('Liminal collection:'))liminalBodies++;
     values.push(Number(candidate.uniforms.uFinish.value));
+    if(mesh.geometry.userData.astralFormRevision===ASTRAL_FORM_REVISION)relicBodies++;
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -87,6 +98,9 @@ export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 interface Props {
   active: boolean;
   comparisonMode?:boolean;
+  horizon?:readonly HorizonRoute[]|undefined;
+  horizonTop?:number;
+  horizonBottom?:number;
   cameraCommand?:CameraCommand|null;
   material?: UniverseMaterial;
   waves?: boolean;
@@ -107,14 +121,19 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active,comparisonMode=false, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, horizon,horizonTop=0,horizonBottom=0, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
   const [labels,setLabels]=useState<PlacedLabel[]>([]);
+  const [horizonSnapshot,setHorizonSnapshot]=useState<{scope:string;routes:PlacedRoute[]}|null>(null);
+  const horizonScope=JSON.stringify([selectedDreamId,width,height,horizonTop,horizonBottom,horizon?.map(r=>[r.id,r.reason,r.title,r.position])??[]]);
+  const showHorizon=Boolean(active&&horizon?.length&&selectedDreamId&&!comparisonMode);
+  const acceptHorizon=useCallback((routes:PlacedRoute[])=>setHorizonSnapshot({scope:horizonScope,routes}),[horizonScope]);
+
   const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
   useEffect(()=>{if(!showLabels)setLabels([]);},[showLabels]);
-  const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,1.65).distance;
+  const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,Math.max(1.65,overviewSculpturePadding(dreams.length))).distance;
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
@@ -300,6 +319,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />
+          {batchQuality!=='battery'&&dreams.length<=24&&!selectedDreamId&&!focusedConstellation&&!constellationGroups?.length?<DreamWakeField dreams={dreams} quality={batchQuality} focused={false} reduceMotion={reduceMotion||!drift}/>:null}
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
@@ -307,15 +327,18 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
+          {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
-          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
+          <MaterialFrameProbe active={active} material={material} scope={theme.key+':'+renderProfile.nebulaOctaves+':'+rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
+      {showHorizon&&horizonSnapshot?.scope===horizonScope?<HorizonOverlay routes={horizonSnapshot.routes} onTravel={id=>{const dream=dreams.find(d=>d.id===id);if(dream&&horizon?.some(r=>r.id===id))focusDream(dream);}}/>:null}
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({ fill: { flex: 1, backgroundColor: '#03030A' } });
+

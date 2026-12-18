@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { useState } from 'react';
 import { ImmersiveMapContext } from '@/components/map/ImmersiveMapContext';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebSafeIcon } from '@/components/ui/WebSafeIcon';
 import { colours, typography } from '@/theme/tokens';
@@ -20,12 +20,13 @@ export default function TabsLayout() {
   const {width,height,fontScale}=useWindowDimensions();
   const compactMap=fontScale<=1.2;
   const landscape=width>height&&height<560;
+  const portraitHeight=Math.max(60,Math.ceil(36+14*Math.max(1,fontScale)+8));
   return (
     <ImmersiveMapContext.Provider value={setImmersive}>
     <Tabs screenOptions={{
       headerShown: false,
       sceneStyle: { backgroundColor: colours.void },
-      tabBarStyle: [styles.tab, { height: 60 + inset, paddingBottom: inset }],
+      tabBarStyle: [styles.tab, { height: portraitHeight + inset, paddingBottom: inset }],
       tabBarActiveTintColor: colours.text,
       tabBarInactiveTintColor: colours.textFaint,
       tabBarLabelStyle: styles.label,
@@ -34,7 +35,8 @@ export default function TabsLayout() {
       {Object.entries(icons).map(([name, pair]) => (
         <Tabs.Screen key={name} name={name} options={{
           title: name[0]!.toUpperCase() + name.slice(1),
-          ...(name==='map'?(immersive?{tabBarStyle:{display:'none' as const}}:compactMap?{tabBarStyle:[styles.tab,{height:44+inset,paddingTop:0,paddingBottom:inset}],tabBarLabelPosition:landscape?'beside-icon' as const:'below-icon' as const}:{}):{}),
+          tabBarLabel: ({color,children}) => <Text testID={'main-tab-label-'+name} style={[styles.label,{color}]}>{children}</Text>,
+          ...(name==='map'?(immersive?{tabBarStyle:{display:'none' as const}}:compactMap?{tabBarStyle:[styles.tab,{height:(landscape?44:56)+inset,paddingTop:landscape?0:3,paddingBottom:inset}],tabBarLabelPosition:landscape?'beside-icon' as const:'below-icon' as const}:{}):{}),
           tabBarIcon: ({ focused, color, size }) => (
             <View style={[styles.icon,name==='map'&&compactMap&&styles.compactIcon, focused && styles.selected]}>
               <WebSafeIcon name={focused ? pair[1] : pair[0]} color={focused ? colours.cyan : color} size={size - 1} />
@@ -52,5 +54,5 @@ const styles = StyleSheet.create({
   icon: { alignItems: 'center', justifyContent: 'center', width: 44, height: 27, borderRadius: 15 },
   compactIcon:{height:23},
   selected: { backgroundColor: '#20303F' },
-  label: { ...typography.caption, fontSize: 11, letterSpacing: 0.3 },
+  label: { ...typography.caption, fontSize: 11, lineHeight:14, letterSpacing: 0.3, textAlign:'center' },
 });

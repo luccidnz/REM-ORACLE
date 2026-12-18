@@ -31,6 +31,19 @@ export const orbFragment = `
   uniform float uKept;
   uniform float uResonance;
   uniform float uFinish;
+  // Smooth mineral inclusions, not a repeating sine stripe. Local UVs and the
+  // stable per-dream phase preserve the finish across both renderer paths.
+  float mineralHash(vec2 p){
+    p=fract(p*vec2(.1031,.11369));
+    p+=dot(p,p.yx+19.19);
+    return fract(p.x*p.y*(p.x+p.y));
+  }
+  float mineralNoise(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.0-2.0*f);
+    return mix(mix(mineralHash(i),mineralHash(i+vec2(1.,0.)),f.x),
+               mix(mineralHash(i+vec2(0.,1.)),mineralHash(i+vec2(1.,1.)),f.x),f.y);
+  }
   void main() {
     float t = vUv.x;
     float w = 2.0 * vUv.y - 1.0;
@@ -38,6 +51,79 @@ export const orbFragment = `
     if (!gl_FrontFacing) n = -n;
     vec3 viewDir = normalize(vView + vec3(0.0,0.0,.0001));
     float face = clamp(dot(n, normalize(vec3(-.55,.45,.85))),0.0,1.0);
+
+    // Liminal collection: the original finish behaves like five different
+    // substances. This replaces the accumulated optical overlays rather than
+    // stacking yet another effect. Explicit Studio finishes keep their paths.
+    // The same branch is used by stand-alone and dense-batched dream bodies.
+    if(uFinish<.5){
+      float facing=clamp(abs(dot(n,viewDir)),0.0,1.0);
+      float rim=pow(1.0-facing,2.1);
+      float light=.26+.74*face;
+      float phase=uPhase+vSheet*.43;
+      float identityGrain=.5+.5*sin(t*(9.0+2.0*sin(uPhase))+w*4.0+3.2*sin(t*4.0-w*6.0+phase));
+      float scope=.5+.5*sin(t*5.0-w*3.0+phase);
+      float edge=smoothstep(.76,.99,abs(w));
+      float channel=1.0-smoothstep(.025,.25,abs(sin(t*14.0+w*8.0+phase)));
+      vec3 deep=uBody*.04;
+      vec3 pigment=mix(uBody,uAccent,.16);
+      vec3 col=deep;
+      float alpha=1.0;
+      if(uFamily<.5){
+        // Translucent, interference-silk membranes: opalescent colour blooms
+        // travel through broad folds, with dry unlit negative spaces.
+        float fold=.5+.5*sin(t*9.0+w*5.6+3.8*sin(t*4.2-w*3.0+phase));
+        float thin=smoothstep(.29,.83,fold);
+        vec3 silk=mix(uBody,uAccent,.32+.40*rim);
+        col=mix(deep,silk*(.35+.65*light),thin);
+        col+=mix(uBody,uRim,.48)*(rim*.21+channel*thin*.12);
+        alpha=.26+.51*thin+.12*rim;
+      }else if(uFamily<1.5){
+        // Helix: dark woven tendons conducting bright colour along their
+        // actual length. Counter-current is broad enough to read at distance.
+        float current=pow(.5+.5*cos(t*13.0+phase-uTime*.27),3.0);
+        float rib=pow(.5+.5*cos(w*8.0-t*15.0+phase),4.0);
+        col=uBody*(.13+.30*light)+mix(uBody,uRim,.56)*current*(.26+.50*rib);
+        col+=uRim*rim*(.05+.15*current);
+      }else if(uFamily<2.5){
+        // Mineral calyx: dense opaque stone, with moss-like internal strata
+        // and soft light diffusing through the fractured mineral surface.
+        vec2 stone=vec2(t*6.3,w*3.4)+vec2(phase,vSheet*1.37);
+        float cloud=mineralNoise(stone);
+        float grain=mineralNoise(stone*3.13+vec2(3.7,9.1));
+        float stratum=smoothstep(.17,.82,.70*cloud+.30*grain);
+        float vein=1.0-smoothstep(.012,.12,abs(cloud-.55));
+        vec3 mineral=mix(uBody*.075,pigment*.88,stratum);
+        col=mineral*(.35+.65*light)+uBody*cloud*.16;
+        col+=mix(uAccent,uRim,.30)*vein*grain*.16+uRim*rim*.035;
+      }else if(uFamily<3.5){
+        // Obsidian rift: blackened plate faces, abrupt glowing fracture edges.
+        vec2 plate=vec2(t*5.6,w*2.8)+vec2(phase,vSheet*2.4);
+        float fault=mineralNoise(plate);
+        float fracture=1.0-smoothstep(.014,.10,abs(fault-.53));
+        float broken=smoothstep(.25,.72,mineralNoise(plate*2.7+4.1));
+        float darkFacet=.35+.65*floor(min(.999,scope)*4.0)/3.0;
+        col=uBody*(.065+.29*light*darkFacet)+mix(uBody,uRim,.43)*fracture*(.17+.56*broken);
+        col+=uAccent*rim*.18;
+      }else{
+        // Ink drift: saturated, liquid pigment pooling through ribbons.
+        float swirl=.5+.5*sin(t*11.0-w*7.0+4.2*sin(t*5.0+w*4.0+phase));
+        float pool=smoothstep(.20,.79,swirl);
+        col=mix(uBody*.09,pigment*.88,pool)*(.58+.42*light);
+        col+=mix(uAccent,uBody,.70)*pow(identityGrain,5.0)*pool*.27;
+        col+=uRim*rim*.085;
+      }
+      // Small-scale readability without bleaching every identity towards
+      // silver. Selection and resonance remain meaningful separate signals.
+      col+=uBody*.075;
+      col+=mix(uBody,uRim,.48)*(.08*edge+.14*uFocus+.24*uResonance);
+      float keep=smoothstep(.82,.96,cos(t*38.0+vSheet*2.0+uPhase));
+      col+=vec3(1.0,.72,.32)*uKept*keep*edge*.44;
+      col+=mix(uRim,vec3(1.0,.85,.55),.28)*uLucid*channel*.055;
+      gl_FragColor=vec4(col,clamp(alpha+.10*uFocus,0.0,1.0));
+      #include <colorspace_fragment>
+      return;
+    }
 
     // Each family is a different material, not a different tint of the same object.
     float grain = .5+.5*sin(t*17.0 + w*9.0 + 2.0*sin(w*7.0+t*8.0+uPhase));
@@ -365,3 +451,5 @@ const toBatchFragment=(source:string)=>source.replace('uniform vec3 uBody;',batc
 
 export const batchOrbFragment=toBatchFragment(orbFragment);
 export const batteryBatchOrbFragment=toBatchFragment(batteryOrbFragment);
+
+

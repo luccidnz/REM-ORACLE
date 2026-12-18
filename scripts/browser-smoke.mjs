@@ -329,6 +329,10 @@ try{
   assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');
   assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');
   assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');
+  const navLabels=await page.locator('[data-testid^="main-tab-label-"]').filter({visible:true}).evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();const parent=n.closest('[role="tab"],[role="link"]');const p=parent?.getBoundingClientRect();return {title:n.textContent,x:b.x,y:b.y,width:b.width,height:b.height,parentBottom:p?.bottom??null};}));
+  step('Visible primary navigation labels '+JSON.stringify(navLabels));
+  assert.equal(navLabels.length,4,'all four primary navigation labels are visible');
+  for(const n of navLabels){assert.ok(n.width>0&&n.height>=12&&n.y>=0&&n.y+n.height<=viewport.height+1&&(n.parentBottom===null||n.y+n.height<=n.parentBottom+1),'primary navigation label clipped: '+JSON.stringify(n));}
  }
  // Short mobile browser viewports must reserve the majority of available
  // content height for the renderer, even with a selected dream.
@@ -459,6 +463,43 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('twentieth-light-reversible-trail');
  step('Echo trail forward, back and forward history preserved');
+ // Horizon is opt-in; real linked dreams can be followed without leaving
+ // the quiet scene. Verify real hit targets in portrait and short landscape.
+ await label('Explore dream horizon').click();
+ await label('Enter current dream Browser smoke river').waitFor();
+ const horizonMarker=page.getByTestId('horizon-route').filter({visible:true});
+ const horizonScene=page.getByTestId('map-scene').filter({visible:true}).first();
+ await label('Travel to Browser smoke ocean').waitFor({timeout:30000});
+ assert.equal(await horizonMarker.count(),1,'two-dream graph has exactly one genuine destination');
+ const assertHorizonBounds=async()=>{
+   const bounds=await horizonScene.boundingBox();assert.ok(bounds);
+   for(const marker of await horizonMarker.all()){
+     const box=await marker.boundingBox();assert.ok(box&&box.width>=44&&box.height>=44);
+     assert.ok(box.x>=bounds.x-1&&box.y>=bounds.y-1&&box.x+box.width<=bounds.x+bounds.width+1&&box.y+box.height<=bounds.y+bounds.height+1,'destination must stay within visible scene');
+   }
+ };
+ await assertHorizonBounds();
+ await capture('horizon-portrait');
+ await label('Travel to Browser smoke ocean').click();
+ await label('Enter current dream Browser smoke ocean').waitFor();
+ await label('Travel to Browser smoke river').waitFor();
+ await page.setViewportSize({width:700,height:260});
+ await label('Travel to Browser smoke river').click({trial:true});
+ await assertHorizonBounds();
+ await capture('horizon-landscape');
+ await label('Travel to Browser smoke river').click();
+ await label('Enter current dream Browser smoke river').waitFor();
+ await page.setViewportSize({width:412,height:840});
+ await label('Enter immersive universe').click();
+ await page.getByTestId('immersive-universe').filter({visible:true}).waitFor();
+ await label('Travel to Browser smoke ocean').click({trial:true});
+ await assertHorizonBounds();
+ await capture('horizon-immersive');
+ await label('Show map controls').click();
+ await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
+ assert.equal(await horizonMarker.count(),0,'exiting horizon restores the ordinary map');
+ step('Horizon real destination, quiet travel, rotated viewport and immersive exit verified');
+
  await label('Browse this astral form').click();
  await page.getByTestId('atlas-gallery-guide').filter({visible:true}).waitFor();
  assert.match(await label('Search map dreams').inputValue(),/^form:(veil|helix|calyx|rift|drift)$/);
@@ -548,6 +589,9 @@ try{
    await mkdir('browser-smoke',{recursive:true});
    const bounds=await sceneCanvas.boundingBox();assert.ok(bounds&&bounds.width>80&&bounds.height>80,'Visible marked WebGL canvas bounds');
    assert.equal(await sceneCanvas.getAttribute('data-rem-oracle-finish'),key,'Captured surface must be the observed finish');
+   const proof=JSON.parse(await sceneCanvas.getAttribute('data-rem-oracle-finish-observed')||'null');
+   assert.ok(proof&&proof.liminalBodies===(key==='original'?proof.full:0),'Natural finish must use the Liminal collection on all full-tier mounted sculptures');
+   assert.ok(proof.relicBodies===proof.count&&proof.count>0,'All mounted dream bodies must use the evolved mesh revision');
    // Use the composited screen rather than a possibly cleared drawing buffer.
    const image=await page.screenshot({clip:bounds,path:'browser-smoke/material-'+saveName+'.png'});
    materialFrames[saveName]=image.toString('base64');
@@ -758,11 +802,11 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
- step('Mounted celestial depth: '+sky.spatialStars+' perspective particles within '+sky.starCount+' stars in one batch; '+sky.ribbonCount+' ribbons in one mesh');
- await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');
+ step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');await capture('living-relics-universe');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
@@ -871,6 +915,14 @@ try{
  await waitText('Constellation Behind the Door');
  const lucidRows=page.getByTestId('journal-dream-row').filter({visible:true});
  assert.equal(await lucidRows.count(),3,'exact three lucid rows');
+ const journalMiniatures=lucidRows.getByTestId('astral-mesh-miniature');
+ assert.equal(await journalMiniatures.count(),3,'one actual sculpture miniature per lucid row');
+ await journalMiniatures.first().waitFor({state:'visible'});
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="astral-mesh-miniature"]')].some(el=>{
+   const imgs=el instanceof HTMLImageElement?[el]:[...el.querySelectorAll('img')];
+   return el.getBoundingClientRect().width>0&&imgs.some(img=>img.complete&&img.naturalWidth>0&&img.src.startsWith('data:image/png'));
+ }),null,{timeout:10000});
+
  const lucidTitles=['Constellation Behind the Door','Bass Temple Under the Mountain','The Black Dog at the Moon Gate'];
  for(const title of lucidTitles)assert.equal(await lucidRows.getByText(title,{exact:true}).count(),1,'expected lucid entry: '+title);
  assert.equal(await lucidRows.getByText('Train Through the Sleeping City',{exact:true}).count(),0,'non-lucid dream excluded from Journal rows');
@@ -1174,8 +1226,11 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0;
- },null,{timeout:30000});
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0&&report.liminalSky===0&&report.liminalBodies===0&&report.relicBodies===report.count;
+ },null,{timeout:30000}).catch(async error=>{
+  step('Battery mounted shader evidence '+JSON.stringify(await page.locator('canvas[data-rem-oracle-renderer="universe"]').evaluateAll(nodes=>nodes.map(node=>({active:node.getAttribute('data-rem-oracle-active'),observed:node.getAttribute('data-rem-oracle-finish-observed')})))));
+  throw error;
+ });
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
  await text('Profile').click();await text('Settings & appearance').click();
@@ -1228,3 +1283,5 @@ try{
  if(page){await page.screenshot({path:'browser-smoke/failure.png',fullPage:true}).catch(()=>{});console.error('Visible page:',(await page.locator('body').innerText().catch(()=>'' )).slice(0,3500));}
  console.error('Page exceptions:',errors);throw e;
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+
+

@@ -17,6 +17,7 @@ import { useUniversePreferences } from '@/components/map/useUniversePreferences'
 import { emptyDreamTrail, recordDreamTrail, trailDestination, pruneDreamTrail, unseenNeighbour, rememberVisit } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
 import {formationColour} from '@/core/map/formationLabels';
+import {horizonRoutes} from '@/core/map/horizonNavigation';
 import { directResonance,livingConstellations,formationMembers,focusFormationLayout } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverJourney } from '@/core/map/atlasDiscovery';
@@ -82,9 +83,11 @@ export default function DreamMapScreen() {
   const [atlasSignatureQuery,setAtlasSignatureQuery]=useState('');
   const [controlsExpanded,setControlsExpanded]=useState(false);
   const [quiet,setQuiet]=useState(false);
+  const [wayfinding,setWayfinding]=useState(false);
+  const [horizonHeaderHeight,setHorizonHeaderHeight]=useState(0);
   const [immersive,setImmersive]=useState(false);
   const setMapImmersive=useContext(ImmersiveMapContext);
-  useFocusEffect(useCallback(()=>()=>{setImmersive(false);setMapImmersive(false);},[setMapImmersive]));
+  useFocusEffect(useCallback(()=>()=>{setImmersive(false);setWayfinding(false);setMapImmersive(false);},[setMapImmersive]));
   const [trail,setTrail]=useState(emptyDreamTrail);
   const [visited,setVisited]=useState<string[]>([]);
   const rediscoveryHistory=useRef<string[]>([]);
@@ -202,6 +205,10 @@ export default function DreamMapScreen() {
   }, [mode, visibleDreams, visibleConnections.length,constellation,formation,sceneDreams.length]);
 
   const selectedDream = useMemo(() => sceneDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, sceneDreams]);
+  const horizonDestinations=useMemo(()=>horizonRoutes(sceneDreams,visibleConnections,selectedDreamId,visited),[sceneDreams,visibleConnections,selectedDreamId,visited]);
+  const horizonActive=wayfinding&&quiet&&Boolean(selectedDream)&&mode!=='timeline'&&rendererStatus==='ready'&&!comparing;
+  useEffect(()=>{if(!quiet||!selectedDream||mode==='timeline'||rendererStatus==='error')setWayfinding(false);},[quiet,selectedDream,mode,rendererStatus]);
+
   useEffect(()=>{if(portalId&&(!sceneActive||selectedDream?.id!==portalId))setPortalId(null);},[portalId,sceneActive,selectedDream?.id]);
   const selectedAppearance=useMemo(()=>selectedDream?orbAppearance(selectedDream.id):null,[selectedDream?.id]);
   const selectedNeighbours=useMemo(()=>{const scores=directResonance(visibleConnections,selectedDreamId);return sceneDreams.filter(d=>scores.has(d.id)).sort((a,b)=>(scores.get(b.id)??0)-(scores.get(a.id)??0)||a.id.localeCompare(b.id));},[visibleConnections,selectedDreamId,sceneDreams]);
@@ -254,8 +261,8 @@ export default function DreamMapScreen() {
     return pauseAmbience;
   }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape,vaultError]));
 
-  const selectDream = (dream: (typeof dreams)[number]) => {
-    setQuiet(false);
+  const selectDream = (dream: (typeof dreams)[number],stayHorizon=false) => {
+    if(!stayHorizon)setQuiet(false);
     setSelectedDream(dream.id);
     if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
   };
@@ -323,6 +330,7 @@ export default function DreamMapScreen() {
                   : selectedDream.analysis.summary}</Text>
             </Pressable>
             {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasSignatureQuery('');setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
+            {mode!=='timeline'&&horizonDestinations.length>0&&rendererStatus==='ready'?<Pressable accessibilityRole="button" accessibilityLabel="Explore dream horizon" onPress={()=>{setWayfinding(true);setQuiet(true);}} style={[styles.linkChip,styles.horizonEntry]}><Text style={[styles.linkText,{color:colours.cyan}]}>✧ Explore horizon</Text></Pressable>:null}
             {selectedAppearance?<Pressable accessibilityRole="button" accessibilityLabel="Browse this astral form" onPress={()=>{setAtlasConnected(false);setAtlasSignatureQuery('form:'+selectedAppearance.family);setAtlasOpen(true);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text style={styles.linkText}>Browse this form</Text></Pressable>:null}
             {previousDream||forwardDream?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>{previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>navigateTrail(-1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream.id)?.title??'Previous dream'}</Text></Pressable>:null}{forwardDream?<Pressable accessibilityRole="button" accessibilityLabel="Forward to next dream in trail" onPress={()=>navigateTrail(1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>{dreamLookup.get(forwardDream.id)?.title??'Next dream'} ›</Text></Pressable>:null}</View>:null}
             </View>
@@ -355,8 +363,8 @@ export default function DreamMapScreen() {
   </SafeAreaView>;
   return (
     <SafeAreaView testID={immersiveActive?'immersive-universe':'dream-map-screen'} style={styles.root} edges={immersiveActive?['top','left','right','bottom']:['top','left','right']}>
-      <View testID="map-header" pointerEvents={immersiveActive?'box-none':'auto'} style={[styles.topPanel,immersiveActive&&[styles.immersiveHeader,{top:insets.top,left:insets.left,right:insets.right}]]}>
-      {quiet?<View testID="quiet-map-heading" pointerEvents={immersiveActive?'box-none':'auto'} style={[styles.headerActions,styles.quietLandscapeHeader]}><Pressable accessibilityRole="button" accessibilityLabel="Show map controls" onPress={()=>{setImmersive(false);setQuiet(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>{compactQuietControls?'Controls':'Show map controls'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable>{immersiveAvailable?<Pressable accessibilityRole="button" accessibilityLabel={immersiveActive?'Exit immersive universe':'Enter immersive universe'} accessibilityState={{selected:immersiveActive}} onPress={()=>setImmersive(v=>!v)} style={[compactQuietControls?styles.cameraButton:styles.atlasButton,immersiveActive&&styles.modeActive]}><Text style={compactQuietControls?styles.cameraGlyph:styles.atlasText}>{compactQuietControls?(immersiveActive?'×':'⛶'):(immersiveActive?'Exit immersive':'Immersive')}</Text></Pressable>:null}{compactLandscape?mapControls:null}</View>:<>
+      <View testID="map-header" onLayout={event=>{if(wayfinding){const h=Math.ceil(event.nativeEvent.layout.height);setHorizonHeaderHeight(old=>old===h?old:h);}}} pointerEvents={immersiveActive?'box-none':'auto'} style={[styles.topPanel,immersiveActive&&[styles.immersiveHeader,{top:insets.top,left:insets.left,right:insets.right}]]}>
+      {quiet?<View testID="quiet-map-heading" pointerEvents={immersiveActive?'box-none':'auto'} style={[styles.headerActions,styles.quietLandscapeHeader]}><Pressable accessibilityRole="button" accessibilityLabel="Show map controls" onPress={()=>{setImmersive(false);setQuiet(false);}} style={styles.atlasButton}><Text style={styles.atlasText}>{compactQuietControls?'Controls':'Show map controls'}</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel={soundEnabled?'Mute dream ambience':'Play dream ambience'} disabled={soundBusy||!universe.ready} onPress={()=>void toggleSound()} style={styles.sound}><WebSafeIcon name={soundEnabled?'volume-medium':'volume-mute-outline'} size={21} color={colours.cyan}/></Pressable>{immersiveAvailable?<Pressable accessibilityRole="button" accessibilityLabel={immersiveActive?'Exit immersive universe':'Enter immersive universe'} accessibilityState={{selected:immersiveActive}} onPress={()=>setImmersive(v=>!v)} style={[compactQuietControls?styles.cameraButton:styles.atlasButton,immersiveActive&&styles.modeActive]}><Text style={compactQuietControls?styles.cameraGlyph:styles.atlasText}>{compactQuietControls?(immersiveActive?'×':'⛶'):(immersiveActive?'Exit immersive':'Immersive')}</Text></Pressable>:null}{compactLandscape?mapControls:null}{horizonActive&&selectedDream?<Pressable testID="horizon-current" accessibilityRole="button" accessibilityLabel={'Enter current dream '+selectedDream.title} onPress={()=>setPortalId(selectedDream.id)} style={styles.horizonCurrent}><View style={styles.horizonTitleCopy}><Text numberOfLines={1} style={styles.horizonTitle}>{selectedDream.title}</Text><Text numberOfLines={1} style={styles.horizonSubtitle}>{horizonDestinations.length?'Horizon · travel an echo':'Horizon · no visible echoes'}</Text></View><Text style={styles.horizonArrow}>↗</Text></Pressable>:null}</View>:<>
         <View testID={compactLandscape?"landscape-map-heading":"portrait-map-heading"} style={compactLandscape?styles.landscapeHeaderRow:undefined}>
         <View style={[styles.header,compactLandscape&&styles.landscapeHeader]}>
           <View style={styles.headerCopy}><Text style={[styles.title,compactLandscape&&styles.landscapeTitle]}>Dream Map</Text><Text style={styles.subtitle}>{modeCaption}</Text></View>
@@ -376,6 +384,9 @@ export default function DreamMapScreen() {
           {mode==='timeline'&&visibleDreams.length?<RiverOfTime dreams={visibleDreams} selectedId={selectedDreamId} onSelect={selectDream}/>:visibleDreams.length||rendererStatus==='error'?<CinematicDreamMap
         active={sceneActive && !atlasOpen && !studioOpen && !portalId && !controlsExpanded}
         comparisonMode={comparing}
+        horizon={horizonActive?horizonDestinations:undefined}
+        horizonTop={immersiveActive?Math.max(94,horizonHeaderHeight+insets.top):0}
+        horizonBottom={immersiveActive&&!compactLandscape?64+insets.bottom:0}
         cameraCommand={cameraCommand}
         material={displayedMaterial}
         waves={universe.value.waves}
@@ -389,7 +400,7 @@ export default function DreamMapScreen() {
         reduceMotion={reduceMotion||comparing}
         quality={mapQuality}
         themeKey={mapTheme}
-        onSelectDream={selectDream}
+        onSelectDream={dream=>selectDream(dream,horizonActive)}
         onClearSelection={() => setSelectedDream(null)}
         onRendererStatus={updateRendererStatus}
         performanceScope={performanceScope}
@@ -490,6 +501,7 @@ const styles = StyleSheet.create({
   focusTitle: { ...typography.h3, color: colours.text, marginTop: 4 },
   focusSummary: { ...typography.caption, color: colours.textMuted, marginTop: 4, lineHeight: 17 },
   focusActions: { alignSelf: 'stretch', justifyContent: 'space-between', alignItems: 'center' },
+  horizonEntry:{alignSelf:'flex-start',marginTop:5,borderColor:'#6BCECF70',backgroundColor:'#102B39'},horizonCurrent:{flexGrow:1,flexBasis:130,maxWidth:265,minWidth:130,minHeight:44,paddingHorizontal:10,borderRadius:12,borderWidth:1,borderColor:'#6BCECF70',backgroundColor:'#091A2BED',flexDirection:'row',alignItems:'center',gap:8},horizonTitleCopy:{flex:1,minWidth:0},horizonTitle:{fontSize:13,color:'#EAF2F4',fontWeight:'600'},horizonSubtitle:{fontSize:10,color:'#7CD8D7'},horizonArrow:{fontSize:20,color:'#7CD8D7'},
   linkChip:{minHeight:44,justifyContent:'center',paddingHorizontal:8,borderRadius:9,borderWidth:1,borderColor:colours.border,backgroundColor:'#191A2C'},
   linkText:{...typography.caption,fontSize:11,color:colours.cyan},
   focusClose: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.04)' },

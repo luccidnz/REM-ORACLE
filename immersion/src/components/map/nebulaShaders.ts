@@ -48,7 +48,83 @@ export function createFragmentShader(octaves: number): string {
       return value;
     }
 
+    // The Liminal Veil is a continuous spherical painting, not a plane
+    // behind the UI. Its folds are anchored to the world and wrap through
+    // every longitude. Dream objects retain the darker central breathing room.
+    // Only the default Oracle realm uses this composition. Low-power rendering
+    // keeps its established single-octave shader path.
+    ${safeOctaves>1?`
+    vec3 liminalVeil(vec3 d) {
+      float longitude=atan(d.x,-d.z);
+      float elevation=asin(clamp(d.y,-1.0,1.0));
+      float age=uTime*.007;
+      // Turbulence is evaluated in Cartesian space, so there is no texture seam
+      // or distortion at the longitude boundary/poles.
+      float fog=fbm(d*8.4+vec3(4.7,11.2,2.9)+vec3(age,0.0,-age*.7));
+      fog/=1.0-pow(.5,float(${safeOctaves}));
+      float fine=noise(d*36.0+vec3(7.1,2.2,19.4));
+      float grain=noise(d*113.0+vec3(31.3,12.4,4.2));
+      float turbulence=(fog-.5)*.14+(fine-.5)*.024;
+      // A tilted, broken ribbon of luminous matter crosses the upper canopy.
+      // Two differently curving banks give it structural depth, not symmetry.
+      float crown=.105+.225*sin(longitude+.92)+.087*sin(2.0*longitude+.10)
+        +.040*sin(4.0*longitude-.50);
+      float lower=-.39+.09*sin(longitude-1.55)-.065*sin(3.0*longitude+.85);
+      float a=elevation-crown+turbulence;
+      float b=elevation-lower-turbulence*.70;
+      float arc=.38+.62*smoothstep(-.85,.70,sin(longitude+1.10));
+      float counter=.35+.65*smoothstep(-.80,.75,cos(longitude-1.3));
+      // Deep indigo, ink-blue and near-black, punctuated by pale teal ionisation.
+      // The palette is linear-light and goes through Three's colour-space transform.
+      vec3 ink=vec3(.0025,.0045,.012);
+      vec3 mineral=mix(vec3(.055,.027,.15),uPrimary,.24);
+      vec3 dusk=mix(vec3(.032,.084,.20),uSecondary,.28);
+      vec3 jade=mix(vec3(.028,.29,.32),uSecondary,.16);
+      vec3 silver=vec3(.31,.62,.64);
+      float density=smoothstep(.25,.79,fog)*(.63+.37*fine);
+      float mantle=exp(-abs(a)*9.3)*arc;
+      float under=exp(-abs(b)*11.5)*counter;
+      float dark=(1.0-smoothstep(.014,.078,abs(a+.052+(fine-.5)*.028)));
+      float crescent=exp(-abs(a-.057)*18.0)*arc;
+      float broken=smoothstep(.29,.67,fog+fine*.13);
+      // Fibres are traced along the signed fold, making the lit edge look
+      // pleated and frayed instead of uniformly radiating like a halo.
+      float fibrePhase=106.0*a+8.0*sin(4.0*longitude+fog*3.6)+fine*4.8;
+      float fibre=pow(.5+.5*sin(fibrePhase),6.0);
+      float whisker=pow(.5+.5*sin(90.0*b-13.0*sin(longitude*3.0)+fine*6.0),5.0);
+      float lip=exp(-abs(a-(.022+.023*sin(longitude*5.0+fine*3.0)))*55.0);
+      float filigree=lip*arc*broken*(.35+.65*fibre);
+      float fragments=smoothstep(.62,.82,fine)*smoothstep(.48,.78,grain);
+      vec3 col=ink+mineral*density*.065;
+      col+=mineral*mantle*(.40+1.02*density);
+      col+=dusk*crescent*(.14+.80*density);
+      col+=jade*mantle*broken*(.12+.44*fibre);
+      col*=1.0-dark*arc*.72;
+      col+=jade*filigree*.85;
+      col+=silver*lip*arc*broken*.095;
+      col+=silver*filigree*fragments*.45;
+      col+=dusk*under*(.26+.87*density);
+      col+=jade*under*whisker*broken*.27;
+      // A second, offset extinction front throws cool light into the lower
+      // curtain. The middle stays recessed to keep small sculptures readable.
+      float shelf=exp(-abs(b+.09+fine*.026)*22.0)*counter;
+      col+=mix(mineral,jade,.58)*shelf*density*(.30+.47*whisker);
+      col*=.83+.35*grain;
+      // Extremely sparse tiny bright flecks on the lit folds only; the real
+      // 3D star field still owns the astronomical points and depth parallax.
+      col+=silver*fragments*(.045*mantle+.025*under)*broken;
+      return col/(vec3(1.0)+col*.45);
+    }
+    `:''}
+
     void main() {
+      ${safeOctaves>1?`
+      if(uRealm<.5){
+        gl_FragColor=vec4(liminalVeil(normalize(vPosition)),1.0);
+        #include <colorspace_fragment>
+        return;
+      }
+      `:''}
       vec3 p = normalize(vPosition) * 3.8;
       p.xz=mat2(uField.x,uField.y,-uField.y,uField.x)*p.xz;
       float cloud = fbm(p + vec3(uTime * 0.008, -uTime * 0.004, uTime * 0.006));
@@ -109,17 +185,31 @@ export function createFragmentShader(octaves: number): string {
       if(uRealm<.5){
         // Oracle: an opened rift in the far celestial fabric, offset from
         // the default viewing axis so the dream sculptures own the centre.
-        vec3 gateAxis=normalize(vec3(-.47,.27,-1.0));
+        // The luminous rift occupies the upper/side canopy on initial orbit,
+        // with a torn asymmetrical edge and a darker basin behind the dreams.
+        vec3 gateAxis=normalize(vec3(.11,.28,-1.0));
         float distanceFromGate=acos(clamp(dot(direction,gateAxis),-1.0,1.0));
-        float warp=.055*sin(p.x*2.7+p.y*3.8)+.10*(cloud-.5);
-        float gate=abs(distanceFromGate-(.65+warp));
-        float crescent=smoothstep(-.65,.55,direction.y+.43*direction.x+cloud*.32);
-        float mantle=(1.0-smoothstep(.015,.26,gate))*(.24+.76*crescent);
-        float edge=(1.0-smoothstep(.009,.075,gate))*(.22+.78*wisps);
-        float hollow=1.0-smoothstep(.39,.59,distanceFromGate);
-        colour*=1.0-.56*hollow;
-        colour+=mix(uPrimary,uSecondary,.28)*mantle*(.10+.34*wisps);
-        colour+=mix(horizonTint,vec3(.38,.68,.78),.24)*edge*(.12+.36*fibre);
+        float warp=.070*sin(p.x*2.7+p.y*3.8)+.16*(cloud-.5);
+        float signedGate=distanceFromGate-(.48+warp);
+        float gate=abs(signedGate);
+        float crescent=smoothstep(-.64,.48,direction.y+.28*direction.x+cloud*.42);
+        float mantle=(1.0-smoothstep(.025,.32,gate))*(.30+.70*crescent);
+        float edge=(1.0-smoothstep(.008,.075,gate))*(.20+.80*wisps);
+        float hollow=1.0-smoothstep(.21,.42,distanceFromGate);
+        colour*=1.0-.44*hollow;
+        colour+=mix(uPrimary,uSecondary,.28)*mantle*(.16+.56*wisps);
+        colour+=mix(horizonTint,vec3(.23,.66,.75),.38)*edge*(.19+.46*fibre);
+        ${safeOctaves>1?`
+        // Two broken ionisation fronts, using the already evaluated noise.
+        // The asymmetric palette evokes deep teal/indigo rather than a ring.
+        float tear=signedGate+.095*sin(p.y*7.0-p.x*3.1+fine*4.2);
+        float shoulder=(1.0-smoothstep(.014,.14,abs(tear-.12)))*crescent;
+        float second=(1.0-smoothstep(.012,.10,abs(tear+.14)))*wisps;
+        float extinction=smoothstep(.24,.65,cloud)*(1.0-smoothstep(.03,.15,abs(tear-.05)));
+        colour*=1.0-.28*extinction;
+        colour+=mix(uSecondary,vec3(.10,.42,.54),.42)*shoulder*(.14+.40*wisps);
+        colour+=mix(uPrimary,vec3(.34,.53,.82),.24)*second*(.12+.28*fibre);
+        `:''}
         macro=mantle;
       }else if(uRealm<1.5){
         // Midnight: a broken galactic arc with a narrow luminous crest.
@@ -178,4 +268,5 @@ export function createFragmentShader(octaves: number): string {
     }
   `;
 }
+
 
