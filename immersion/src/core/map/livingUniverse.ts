@@ -161,7 +161,10 @@ export function organicDiscoveries(dreams:readonly DreamLike[]) {
   const events=new Map<string,{labels:string[];gap:number;ids:string[]}>();
   for(const r of returning){const ids=[r.previous.id,r.d.id],key=JSON.stringify(ids);const event=events.get(key)??{labels:[],gap:r.gap,ids};if(!event.labels.includes(r.t.label))event.labels.push(r.t.label);events.set(key,event);}
   for(const [key,event] of [...events].slice(0,2)){const labels=event.labels.slice(0,3);items.push({key:'return:'+key,title:labels.length===1?'Return of '+labels[0]:'Returning motifs',body:labels.join(' · ')+(event.labels.length>3?' and '+(event.labels.length-3)+' more':'')+' · '+Math.round(event.gap)+' days between matching entries.',ids:event.ids});}
-  const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30);
+  // The same two recorded dreams must not become two differently named landmarks.
+  // Only skip pairs actually presented above; another distinct long-span pair may still qualify.
+  const displayedReturns=new Set([...events.keys()].slice(0,2));
+  const pair=archaeology(dreams).pairs.find(p=>p.daysApart>=30&&!displayedReturns.has(JSON.stringify([p.first.id,p.second.id])));
   if(pair)items.push({key:'long',title:'Across the veil of time',body:'A shared motif across '+Math.round(pair.daysApart)+' days.',ids:[pair.first.id,pair.second.id]});
   return items;
 }
