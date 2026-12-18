@@ -690,30 +690,37 @@ try{
  if(await confirm.count()>1)await confirm.last().click();
  await dismiss();
  await page.waitForTimeout(1000);await dismiss();
+ // Pin a repeatable visual tier for the new geometry acceptance. Auto is restored below.
+ await page.getByTestId('map-quality-balanced').filter({visible:true}).first().click();
+ await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BALANCED'}).filter({visible:true}).first().waitFor();
  await label('Back').click();await text('Map').click();
- await page.getByText(/12 dreams/).filter({visible:true}).first().waitFor({timeout:30000});
+ await page.getByText(/12 dreams/.filter({visible:true}).first().waitFor({timeout:30000});
  await label('Recentre map').click();
  const celestialReport=await page.waitForFunction(()=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
- step('Mounted celestial star field: '+sky.starCount+' stars in one batch');
- await page.waitForTimeout(1500);await capture('demo-universe');
+ step('Mounted celestial depth: '+sky.spatialStars+' perspective particles within '+sky.starCount+' stars in one batch; '+sky.ribbonCount+' ribbons in one mesh');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&(enabled?p.pulseBatches===1&&p.pulseCount>0&&p.pulseCount<=3:p.pulseBatches===0&&p.pulseCount===0);
+  return p&&(enabled?p.pulseBatches===1&&p.pulseCount>0&&p.pulseCount<=3&&p.ribbonAnimated===1:p.pulseBatches===0&&p.pulseCount===0&&p.ribbonAnimated===0)&&p.ribbonBatches===1;
  },enabled,{timeout:30000});
  await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
  await page.emulateMedia({reducedMotion:'no-preference'});await waitPulses(true);
  await capture('fifteenth-light-resonance-particles');
  await page.emulateMedia({reducedMotion:'reduce'});await waitPulses(false);
- step('Single mounted resonance particle batch and reduced-motion removal verified');
+ step('Single ribbon batch, pulse field and static reduced-motion ribbon verified');
+ await text('Profile').click();await text('Settings & appearance').click();
+ await page.getByTestId('map-quality-auto').filter({visible:true}).first().click();
+ await page.getByTestId('map-quality-current').filter({hasText:'Current quality: AUTO'}).filter({visible:true}).first().waitFor();
+ await label('Back').click();await text('Map').click();await label('Recentre map').click();
  // Unselected landscape overview must not reserve a permanent side rail.
  for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
   await page.setViewportSize(viewport);
@@ -1085,7 +1092,7 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0;
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');
