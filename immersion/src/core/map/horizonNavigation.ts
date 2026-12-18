@@ -15,7 +15,7 @@ export function horizonRoutes(dreams:readonly Dream[],edges:readonly Edge[],sele
  if(!byId.has(selected))return [];
  const seen=new Set(visited),best=new Map<string,HorizonRoute>();
  for(const e of edges){
-  const other=e.fromDreamId===selected?e.toDreamId:e.toDreamId===selected?e.fromDreamId:null;
+  const other:string|null=e.fromDreamId===selected?e.toDreamId:e.toDreamId===selected?e.fromDreamId:null;
   if(!other||other===selected||!Number.isFinite(e.score)||e.score<=0)continue;
   const d=byId.get(other);if(!d)continue;
   const symbol=e.reasons.includes('shared-symbol')?e.sharedSymbols.find(s=>typeof s==='string'&&s.trim()):undefined;
