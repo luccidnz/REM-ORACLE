@@ -1,5 +1,5 @@
 import { useEffect,useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View,useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ArchaeologyPanel } from '@/components/ui/ArchaeologyPanel';
 import { VeilHeader } from '@/components/ui/VeilHeader';
@@ -22,9 +22,20 @@ import { useDreamStore } from '@/stores/useDreamStore';
 import { useEntitlements } from '@/stores/useSettingsStore';
 import { colours, radius, spacing, typography } from '@/theme/tokens';
 
+const destinations=[
+  {key:'overview',label:'Overview',description:'Your vault at a glance',icon:'albums-outline',tone:'#A9D9D6'},
+  {key:'symbols',label:'Symbols',description:'Trace recurring images and themes',icon:'sparkles-outline',tone:'#BDA9E8'},
+  {key:'emotion',label:'Emotions',description:'Compare feelings and mood over time',icon:'moon-outline',tone:'#8EDCD4'},
+  {key:'choices',label:'Choices',description:'Explore decisions and actions in your own words',icon:'git-network-outline',tone:'#C6B1EA'},
+  {key:'archive',label:'Archaeology',description:'Revisit memories and discover landmarks',icon:'time-outline',tone:'#E1C29A'},
+  {key:'resonance',label:'Resonance',description:'Explore connections between motifs',icon:'git-compare-outline',tone:'#9AC6EC'},
+] as const;
+type InsightSection=typeof destinations[number]['key'];
+
 export default function InsightsScreen() {
-  const {width,fontScale}=useWindowDimensions();
-  const wideNavigation=width>=400&&fontScale<=1;
+  const {width,height,fontScale}=useWindowDimensions();
+  const compactNavigation=height<440||fontScale>1.35||width<300;
+  const wideNavigation=width>=720&&fontScale<=1.2;
   const largeText=fontScale>1.45;
   const dreams = useDreamStore((state) => state.dreams);
   const connections = useDreamStore((state) => state.connections);
@@ -46,7 +57,9 @@ export default function InsightsScreen() {
   );
   const insights = useMemo(() => buildInsights(visibleDreams, visibleConnections), [visibleConnections, visibleDreams]);
   const evidence=useMemo(()=>observatoryEvidence(visibleDreams,deepUnlocked),[visibleDreams,deepUnlocked]);
-  const [section,setSection]=useState<'overview'|'symbols'|'emotion'|'archive'|'resonance'>('overview');
+  const [section,setSection]=useState<InsightSection>('overview');
+  const [emotionLens,setEmotionLens]=useState<'feelings'|'journey'>('feelings');
+  const [archiveLens,setArchiveLens]=useState<'archive'|'discoveries'>('archive');
   const [motif,setMotif]=useState<string|null>(null);
   const [relation,setRelation]=useState<string|null>(null);
   const [more,setMore]=useState(8);
@@ -56,6 +69,11 @@ export default function InsightsScreen() {
   const selectedRelationship=relationships.find(r=>r.key===relation);
   const orderedRelationships=selectedRelationship?[selectedRelationship,...relationships.filter(r=>r.key!==relation)]:relationships;
   const params=useLocalSearchParams<{section?:string}>();
+  const selectSection=(next:InsightSection)=>{
+    if(next===section)return;
+    setSection(next);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);
+    setArcSelection(null);setArcListOpen(false);
+  };
   useEffect(()=>{if(params.section==='symbols'){setSection('symbols');setMore(8);setMotif(null);setEntryLimit(12);router.setParams({section:undefined});}},[params.section]);
   const [arcMode,setArcMode]=useState<'sequence'|'elapsed'>('sequence');
   const [arcSelection,setArcSelection]=useState<string|null>(null);
@@ -82,16 +100,32 @@ export default function InsightsScreen() {
     <Pressable accessibilityRole="button" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}><WebSafeIcon name="albums-outline" size={20} color={colours.amber}/><View style={{flex:1}}><Text style={styles.historyTitle}>Open journal to retry</Text><Text style={styles.historyBody}>Check the vault before continuing.</Text></View><WebSafeIcon name="chevron-forward" size={20} color={colours.textFaint}/></Pressable>
   </Screen>;
   if(vaultLoading)return <Screen><VeilHeader title="Oracle Insights" body="Checking the local dream vault…"/></Screen>;
+  const scope=deepUnlocked?'Whole vault':'Last 30 days';
+  const tabs=destinations.map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>selectSection(tab.key)} style={[styles.destinationTab,compactNavigation?styles.destinationCompact:wideNavigation?styles.destinationWide:styles.destinationGrid,section===tab.key&&{backgroundColor:'#233241',borderColor:tab.tone}]}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone,fontWeight:'700'}]}>{tab.label}</Text></Pressable>);
+  const header=<View testID="observatory-navigation" style={styles.fixedNavigation}>
+    {!compactNavigation?<View style={styles.navigationTitle}><Text accessibilityRole="header" style={styles.navigationHeading}>Oracle Insights</Text><Text style={styles.scope}>{scope}</Text></View>:<Text style={styles.scope}>{destinations.find(tab=>tab.key===section)?.label+' · '+scope}</Text>}
+    {compactNavigation?<ScrollView horizontal showsHorizontalScrollIndicator={true} contentContainerStyle={styles.horizontalNav} keyboardShouldPersistTaps="handled">{tabs}</ScrollView>:<View style={styles.destinationGridWrap}>{tabs}</View>}
+    {section==='archive'?<View style={styles.lensNav}>{([{key:'archive',label:'Earlier memories'},{key:'discoveries',label:'Landmarks'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:archiveLens===lens.key}} onPress={()=>setArchiveLens(lens.key)} style={[styles.lensButton,archiveLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:section==='emotion'?<View style={styles.lensNav}>{([{key:'feelings',label:'Feelings in your words'},{key:'journey',label:'Mood & intensity'}] as const).map(lens=><Pressable key={lens.key} accessibilityRole="button" accessibilityState={{selected:emotionLens===lens.key}} onPress={()=>{setEmotionLens(lens.key);setArcSelection(null);setArcListOpen(false);}} style={[styles.lensButton,emotionLens===lens.key&&styles.navActive]}><Text style={styles.navText}>{lens.label}</Text></Pressable>)}</View>:null}
+  </View>;
+  const scrollKey=section+':'+(section==='emotion'?emotionLens:section==='archive'?archiveLens:'main');
   return (
-    <Screen>
-      <VeilHeader compact={section!=='overview'} title="Oracle Insights" body={deepUnlocked ? 'Reading across your whole dream vault.' : 'Reading the last 30 days of your dream vault.'} />
-      <View testID="observatory-navigation" style={[styles.sectionNav,styles.primaryNav,wideNavigation&&{flexWrap:'nowrap'}]}>{([{key:'overview',label:'Overview'},{key:'symbols',label:'Symbols'},{key:'emotion',label:'Emotions'},{key:'archive',label:'Archaeology'},{key:'resonance',label:'Resonance'}] as const).map(tab=><Pressable key={tab.key} testID="observatory-tab" accessibilityRole="button" accessibilityState={{selected:section===tab.key}} onPress={()=>{setSection(tab.key);setMore(8);setMotif(null);setRelation(null);setEntryLimit(12);}} style={[styles.navChip,styles.primaryChip,{flexBasis:wideNavigation?0:largeText?'46%':'30%'},section===tab.key&&styles.navActive]}><Text style={[styles.navText,styles.primaryText,wideNavigation&&{fontSize:11}]}>{tab.label}</Text></Pressable>)}</View>
-      {index.refreshed+index.deferred+index.failed>0?<View style={styles.historyNotice}><WebSafeIcon name="information-circle-outline" size={20} color={colours.cyan}/><View style={{flex:1}}><Text style={styles.historyTitle}>Read-only Oracle lens</Text><Text style={styles.historyBody}>{index.refreshed} older {index.refreshed===1?'reading refreshed':'readings refreshed'} for Insights. {index.deferred+index.failed>0?`${index.deferred} deferred, ${index.failed} unavailable; those entries still use their saved analysis. `:''}Saved readings, journal tags and map links remain unchanged.</Text></View></View>:null}
+    <Screen header={header} scrollKey={scrollKey}>
+      {(section==='overview'||index.deferred+index.failed>0)&&index.refreshed+index.deferred+index.failed>0?<View style={styles.historyNotice}><WebSafeIcon name="information-circle-outline" size={20} color={colours.cyan}/><View style={{flex:1}}><Text style={styles.historyTitle}>Read-only Oracle lens</Text><Text style={styles.historyBody}>{index.refreshed} older {index.refreshed===1?'reading refreshed':'readings refreshed'} for Insights. {index.deferred+index.failed>0?`${index.deferred} deferred, ${index.failed} unavailable; those entries still use their saved analysis. `:''}Saved readings, journal tags and map links remain unchanged.</Text></View></View>:null}
       {section==='overview'?<>
-      <View style={[styles.stats,(width<350||largeText)&&{flexDirection:'column'}]}>
+      <View style={styles.overviewHero}>
+        <LinearGradient pointerEvents="none" colors={['#16363C','#171B36','#17152A']} start={{x:0,y:0}} end={{x:1,y:1}} style={StyleSheet.absoluteFill}/>
+        <Text accessibilityRole="header" style={styles.heroTitle}>Your dream observatory</Text>
+        <View style={[styles.stats,(width<350||largeText)&&{flexDirection:'column'}]}>
         <StatCard value={insights.dreamCount} label={deepUnlocked ? 'Dreams' : 'Recent'} />
         <StatCard value={insights.recurringSymbols.length} label="Recurring symbols" />
         <StatCard value={visibleConnections.length} label="Links" />
+      </View>
+      </View>
+      <View style={styles.exploreList}>
+        {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={styles.exploreRow}>
+          <View style={[styles.exploreIcon,{borderColor:tab.tone+'60',backgroundColor:tab.tone+'12'}]}><WebSafeIcon name={tab.icon} size={22} color={tab.tone}/></View>
+          <View style={styles.rowText}><Text style={styles.rowTitle}>{tab.description}</Text>{tab.key==='resonance'&&!deepUnlocked?<Text style={styles.rowSub}>Pro</Text>:null}</View><WebSafeIcon name="chevron-forward" size={19} color={tab.tone}/>
+        </Pressable>)}
       </View>
 
       <Pressable accessibilityRole="button" accessibilityLabel="Open complete dream journal" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}>
@@ -108,20 +142,6 @@ export default function InsightsScreen() {
         </Pressable>
       ) : null}
 
-      <SectionLabel style={styles.section}>Current Oracle Thread</SectionLabel>
-      <GlassCard strong style={styles.threadCard}>
-        <LinearGradient colors={['#123036', '#161729', '#20182F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-        <View style={styles.message}>
-          <View style={styles.threadRail} accessible={false}>
-            <View style={styles.threadKnot} /><View style={styles.threadLine} /><View style={styles.threadEnd} />
-          </View>
-          <Text style={styles.messageText}>{(()=>{const m=evidence.motifs.find(m=>m.kind==='symbol'&&m.ids.size>=2);return m?m.label+' appears in '+m.ids.size+' recorded dreams. Consider what changes around it, rather than assuming it always means the same thing.':insights.oracleMessage;})()}</Text>
-        </View>
-      </GlassCard>
-
-
-      <NarrativePathways dreams={scopedDreams}/>
-      <ArchaeologyPanel dreams={visibleDreams} section="discoveries"/>
       </>:null}
       {section==='symbols'?<>
         <SectionLabel style={styles.section}>Symbol Observatory</SectionLabel>
@@ -137,9 +157,12 @@ export default function InsightsScreen() {
         {!shownMotifs.length?<Text style={styles.empty}>{motifQuery?'No motifs match this search.':'No recognised motifs in this window yet.'}</Text>:null}
         </View></GlassCard>
       </>:null}
-      {section==='archive'?<ArchaeologyPanel dreams={visibleDreams} section="archive"/>:null}
+      {section==='choices'?<NarrativePathways dreams={scopedDreams}/>:null}
+      {section==='archive'?<>
+        <ArchaeologyPanel key={archiveLens} dreams={visibleDreams} section={archiveLens}/>
+      </>:null}
       {section==='emotion'?<>
-      <FeelingObservatory dreams={scopedDreams}/>
+      {emotionLens==='feelings'?<View style={{marginTop:14}}><FeelingObservatory dreams={scopedDreams}/></View>:<>
       <SectionLabel style={styles.section}>Emotional Journey</SectionLabel>
       <Text style={styles.explain}>Local wording-derived intensity, not a measurement of emotion or wellbeing. Select a chart point or a dream below to inspect it. Missing intensity values are not plotted. Unknown dates are excluded from elapsed-time placement.</Text>
       <View style={styles.sectionNav}>{(['sequence','elapsed'] as const).map(k=><Pressable key={k} accessibilityRole="button" accessibilityState={{selected:arcMode===k}} style={[styles.navChip,arcMode===k&&styles.navActive]} onPress={()=>setArcMode(k)}><Text style={styles.navText}>{k==='sequence'?'Dream sequence':'Elapsed time'}</Text></Pressable>)}</View>
@@ -158,8 +181,9 @@ export default function InsightsScreen() {
       </View></GlassCard>
       <GlassCard style={{padding:12,marginTop:10}}><Text style={styles.rowTitle}>Mood distribution · {emotionalDreams.length} dreams</Text>{moodCounts.map(([key,count])=>{const mood=MOOD_PALETTE[key as keyof typeof MOOD_PALETTE];return <View key={key} style={{marginTop:8}}><Text style={styles.rowSub}>{mood?.label??key} · {count}</Text><View style={{height:5,borderRadius:4,backgroundColor:'#293047',marginTop:4}}><View style={{height:5,borderRadius:4,width:`${100*count/Math.max(1,emotionalDreams.length)}%`,backgroundColor:mood?.glow??colours.cyan}}/></View></View>;})}</GlassCard>
       {selectedArc?<GlassCard strong style={{padding:12,marginTop:8}}><Text style={styles.rowTitle}>{selectedArc.dream.title}</Text><Text style={styles.rowSub}>{selectedArc.date} · {MOOD_PALETTE[selectedArc.mood].label} · {selectedArc.intensity===null?'Intensity unavailable':selectedArc.intensity+'/100 wording intensity'}</Text><Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${selectedArc.id}`)} style={styles.row}><Text style={styles.countText}>Open selected dream →</Text></Pressable></GlassCard>:null}
-      <Pressable accessibilityRole="button" accessibilityState={{expanded:arcListOpen}} onPress={()=>setArcListOpen(v=>!v)} style={styles.row}><Text style={styles.rowTitle}>{arcListOpen?'Hide':'Explore'} {arc.length} plotted dreams {arcListOpen?'−':'+'}</Text></Pressable>
-      {arcListOpen?<GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityState={{selected:arcSelection===d.id}} onPress={()=>setArcSelection(k=>k===d.id?null:d.id)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><Text style={styles.countText}>+</Text></Pressable>{arcSelection===d.id?<Pressable accessibilityRole="button" onPress={()=>router.push(`/dream/${d.id}`)} style={styles.symbolDream}><Text style={styles.rowTitle}>Open original dream →</Text></Pressable>:null}</View>)}</View></GlassCard>:null}
+      <Pressable accessibilityRole="button" accessibilityState={{expanded:arcListOpen}} onPress={()=>setArcListOpen(v=>!v)} style={styles.row}><Text style={styles.rowTitle}>{arcListOpen?'Hide':'Explore'} {arc.length} dreams {arcListOpen?'−':'+'}</Text></Pressable>
+      {arcListOpen?<GlassCard><View style={styles.listBlock}>{arc.slice().reverse().map(({dream:d,intensity})=><View key={d.id}><Pressable accessibilityRole="button" accessibilityLabel={'Open original dream '+d.title} onPress={()=>router.push(`/dream/${d.id}`)} style={styles.row}><View style={styles.rowText}><Text style={styles.rowTitle}>{d.title}</Text><Text style={styles.rowSub}>{d.dreamDate} · {MOOD_PALETTE[d.analysis.dominantMood].label} · {intensity===null?'Intensity unavailable':intensity+'/100'}</Text></View><WebSafeIcon name="chevron-forward" size={18} color={colours.violetBright}/></Pressable></View>)}</View></GlassCard>:null}
+      </>}
       </>:null}
       {section==='resonance'?<>
       <SectionLabel style={styles.section}>Resonance Observatory</SectionLabel>
@@ -188,15 +212,23 @@ export default function InsightsScreen() {
 
 const styles = StyleSheet.create({
   motifSearch:{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:12,minHeight:48,borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B',marginTop:8},motifInput:{flex:1,minWidth:0,minHeight:44,color:colours.text,...typography.body},
-  primaryNav:{gap:4},primaryChip:{flexGrow:1,minWidth:0,paddingHorizontal:4,alignItems:'center',paddingVertical:4},primaryText:{textAlign:'center',flexShrink:1},
+  fixedNavigation:{width:'100%',maxWidth:820,alignSelf:'center',paddingHorizontal:12,paddingTop:6,paddingBottom:9,backgroundColor:'#101322',borderBottomWidth:1,borderBottomColor:'#344755',gap:8},
+  navigationTitle:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,paddingHorizontal:4,flexWrap:'wrap'},
+  navigationHeading:{...typography.h3,color:colours.text},scope:{...typography.caption,color:'#A9D9D6'},
+  destinationGridWrap:{flexDirection:'row',flexWrap:'wrap',gap:5},horizontalNav:{flexDirection:'row',gap:6,paddingBottom:4},
+  destinationTab:{minHeight:44,borderWidth:1,borderColor:'#354052',borderRadius:9,backgroundColor:'#151C2B',paddingVertical:6,paddingHorizontal:5,justifyContent:'center',alignItems:'center'},
+  destinationGrid:{flexBasis:'30%',flexGrow:1,minWidth:0},destinationWide:{flexBasis:0,flexGrow:1,minWidth:0},destinationCompact:{minWidth:104,paddingHorizontal:13},
+  destinationLabel:{...typography.caption,color:'#D4DFE7',textAlign:'center',flexShrink:1},
+  overviewHero:{overflow:'hidden',borderRadius:20,borderWidth:1,borderColor:'#48696F',padding:16,marginTop:16,gap:5},
+  heroEyebrow:{flexDirection:'row',alignItems:'center',gap:8},heroDiamond:{width:9,height:9,borderWidth:1,borderColor:'#A9D9D6',transform:[{rotate:'45deg'}]},
+  heroTitle:{...typography.h1,color:colours.text},exploreList:{marginTop:16,gap:6},exploreRow:{minHeight:66,flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:11,paddingVertical:10,backgroundColor:'#182132',borderColor:'#33475B',borderWidth:1,borderRadius:13},
+  exploreIcon:{width:40,height:40,borderRadius:12,borderWidth:1,alignItems:'center',justifyContent:'center'},lensNav:{flexDirection:'row',gap:7,marginTop:0,marginBottom:0},lensButton:{flex:1,minWidth:0,minHeight:44,padding:7,justifyContent:'center',alignItems:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},
   sectionNav:{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:12,marginBottom:8},navChip:{minHeight:44,paddingHorizontal:12,justifyContent:'center',borderRadius:12,borderWidth:1,borderColor:colours.border,backgroundColor:'#14182B'},navActive:{backgroundColor:'#34264A',borderColor:colours.violetBright},navText:{...typography.caption,color:colours.text},explain:{...typography.caption,color:colours.textMuted,lineHeight:19,marginBottom:10},
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
   historyNotice: { marginTop: 14, minHeight: 76, padding: 15, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)', backgroundColor: 'rgba(255,200,107,0.06)', flexDirection: 'row', alignItems: 'center', gap: 12 },
   historyTitle: { ...typography.bodyStrong, color: colours.text },
   historyBody: { ...typography.caption, color: colours.textMuted, marginTop: 2 },
   section: { marginTop: spacing.xl, marginBottom: spacing.sm },
-  message: { padding: 20, flexDirection: 'row', gap: 14, alignItems: 'flex-start' },
-  messageText: { ...typography.body, color: colours.text, flex: 1 },
   listBlock: { paddingHorizontal: 18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 17 },
   divider: { borderTopWidth: 1, borderTopColor: colours.border },
@@ -206,11 +238,6 @@ const styles = StyleSheet.create({
   count: { minWidth: 46, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 12, backgroundColor: 'rgba(157,92,255,0.12)', alignItems: 'center' },
   countText: { ...typography.caption, color: colours.violetBright },
   empty: { ...typography.body, color: colours.textMuted, paddingVertical: 22 },
-  threadCard: { borderColor: '#3E646C' },
-  threadRail: { alignItems: 'center', width: 16, alignSelf: 'stretch', paddingVertical: 4 },
-  threadKnot: { width: 10, height: 10, borderWidth: 1, borderColor: colours.mint, transform: [{ rotate: '45deg' }] },
-  threadEnd: { width: 4, height: 4, borderRadius: 2, backgroundColor: colours.mint },
-  threadLine: { flex: 1, width: 1, minHeight: 18, backgroundColor: '#518180' },
   symbolDream: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12, paddingHorizontal: 13, minHeight: 52, borderRadius: 12, backgroundColor: '#201A32', marginBottom: 7 },
   symbolMarker: { width: 6, height: 6, marginRight: 13, backgroundColor: colours.violetBright, transform: [{ rotate: '45deg' }] },
   themeRow: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 14 },
