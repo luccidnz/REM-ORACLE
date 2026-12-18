@@ -672,10 +672,17 @@ try{
  await tides.getByText(/SUPPORTING DREAMS/).waitFor();
  await tides.getByRole('button',{name:/Compare dreaming and waking wording/}).click();
  await tides.getByText(/PAIRED DREAMS/).waitFor();
- await tides.getByText(/PAIRED DREAMS/).scrollIntoViewIfNeeded();
+ const actualScroll=await tides.evaluate(el=>{
+   let parent=el.parentElement;
+   while(parent){const overflow=getComputedStyle(parent).overflowY;if((overflow==='auto'||overflow==='scroll')&&parent.scrollHeight>parent.clientHeight+20){parent.scrollTop=parent.scrollHeight;return parent.scrollTop;}parent=parent.parentElement;}
+   return 0;
+ });
+ assert.ok(actualScroll>20,'Insights content actually scrolled');
  const headerAfter=await navigation.boundingBox();
  assert.ok(headerBefore&&headerAfter&&Math.abs(headerBefore.y-headerAfter.y)<=2,'Insights navigation stays fixed during content scroll');
  await text('Overview').click();await waitText('Your dream observatory');
+ const hero=await text('Your dream observatory').boundingBox();
+ assert.ok(hero&&headerAfter&&hero.y>=headerAfter.y&&hero.y<450,'changing section resets scroll to the beginning');
  assert.equal(await page.getByTestId('narrative-pathways').count(),0,'overview does not repeat the Choices analysis');
  step('Persistent Insights navigation and single-purpose lenses verified');
  step('Renaissance phase scope, evidence drill-down and mobile screenshots');
