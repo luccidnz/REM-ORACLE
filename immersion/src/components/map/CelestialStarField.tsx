@@ -24,7 +24,7 @@ const starVertex=`
   vVisibility=1.0;
   // Distance along the ray, not camera-space Z, avoids oversized stars near
   // screen edges. Preserve the existing depth and magnitude distribution.
-  gl_PointSize=clamp(.0475*starSize*uHeight*projectionMatrix[1][1]/max(1.0,length(direction)),1.0,5.0);
+  gl_PointSize=clamp(.066*starSize*uHeight*projectionMatrix[1][1]/max(1.0,length(direction)),1.2,5.2);
   // Real, bounded perspective depth in the same point batch. Near particles
   // are small and muted; they cannot become lookalike dream nodes.
   if(starLayer>.5&&uDepthGain>.0){
@@ -47,7 +47,8 @@ const starFragment=`
   float core=1.0-smoothstep(.02,.64,r);
   float halo=(1.0-smoothstep(.18,1.0,r))*.28;
   float luminous=smoothstep(1.35,2.3,vMagnitude);
-  float alpha=(core+halo*luminous)*.72*vVisibility;
+  float spike=(1.0-smoothstep(.025,.17,min(abs(p.x),abs(p.y))))*(1.0-smoothstep(.12,.52,max(abs(p.x),abs(p.y))));
+  float alpha=(core+halo*luminous+spike*luminous*.22)*.84*vVisibility;
   gl_FragColor=vec4(mix(vColour,vec3(1.0),luminous*core*.16),alpha);
   #include <colorspace_fragment>
  }`;

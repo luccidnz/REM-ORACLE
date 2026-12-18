@@ -77,7 +77,9 @@ export function sculptureScale(intensity:number,lucid:boolean,sceneCount:number)
  const mood=Math.max(0,Math.min(1,Number.isFinite(intensity)?intensity:0));
  const count=Number.isFinite(sceneCount)?Math.max(1,sceneCount):50;
  const sparse=Math.max(0,Math.min(1,(40-count)/28));
- return .43+.09*sparse+.14*mood+(lucid?.035:0);
+ // Give small vaults a more readable silhouette without changing dense scales.
+ const intimate=Math.max(0,Math.min(1,(28-count)/20));
+ return .43+.09*sparse+.11*intimate+.14*mood+(lucid?.035:0);
 }
 export function threadEmphasis(score:number,selected:boolean,incident:boolean){
  const strength=Math.max(0,Math.min(1,Number.isFinite(score)?score:0));

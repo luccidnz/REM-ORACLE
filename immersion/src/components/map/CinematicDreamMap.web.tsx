@@ -16,6 +16,7 @@ import {bindDenseSculptures} from './DenseSculptures';
 import {denseUniversePlan} from '@/core/map/denseUniverse';
 import { NebulaDome } from './NebulaDome';
 import { StarField } from './StarField';
+import {bindDreamWakeField} from './DreamWakeField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
@@ -27,6 +28,7 @@ import { ConstellationThreads } from './ConstellationThreads';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
+const DreamWakeField=bindDreamWakeField(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
 // Observe mounted shader values, not preferences. This is a local debugging
 // marker, not a GPU timing measurement or an upload of dream data.
@@ -42,7 +44,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0;
   scene.traverse(object=>{
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
@@ -51,6 +53,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(layer)for(let i=0;i<layer.count;i++)if(layer.getX(i)>.5)spatialStars++;
     depthGain=Number((points.material as ShaderMaterial).uniforms?.uDepthGain?.value)||0;
    }
+   if(points.isPoints&&points.name==='dream-wake-field'){wakeBatches++;wakeCount+=points.geometry.getAttribute('position').count;}
    if(points.isPoints&&points.geometry.getAttribute('pulseRadius')){pulseBatches++;pulseCount+=points.geometry.getAttribute('pulseRadius').count;}
    const mesh=object as Mesh;if(!mesh.isMesh)return;
    if(mesh.geometry.getAttribute('ribbonMeta')){ribbonBatches++;ribbonCount+=Number(mesh.geometry.userData.ribbonCount)||0;ribbonAnimated+=Number((mesh.material as ShaderMaterial).uniforms?.uAnimate?.value)||0;}
@@ -62,7 +65,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -114,7 +117,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
   const [labels,setLabels]=useState<PlacedLabel[]>([]);
   const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
   useEffect(()=>{if(!showLabels)setLabels([]);},[showLabels]);
-  const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,1.65).distance;
+  const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,Math.max(1.65,overviewSculpturePadding(dreams.length))).distance;
   const theme = MAP_THEMES[themeKey];
   const resonance=useMemo(()=>waves?directResonance(connections,selectedDreamId):new Map<string,number>(),[connections,selectedDreamId,waves]);
   const control = useRef<MapCameraControl>({ yaw: 0.25, pitch: 0.12, distance: 12, target: [0, 0, 0], autoDrift: true });
@@ -300,6 +303,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={renderProfile.nebulaOctaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />
+          {batchQuality!=='battery'&&dreams.length<=24&&!selectedDreamId&&!focusedConstellation&&!constellationGroups?.length?<DreamWakeField dreams={dreams} quality={batchQuality} focused={false} reduceMotion={reduceMotion||!drift}/>:null}
           <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={renderProfile.maxAnimatedPulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
@@ -308,7 +312,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, dreams, connect
           ))}
           <CameraRig control={control} reduceMotion={reduceMotion} />
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
-          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
+          <MaterialFrameProbe active={active} material={material} scope={rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>

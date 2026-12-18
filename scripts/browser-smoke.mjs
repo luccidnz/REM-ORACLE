@@ -329,6 +329,10 @@ try{
   assert.ok(h.y+h.height<=s.y+1,'header overlaps scene');assert.ok(s.y+s.height<=r.y+1,'camera controls overlap scene');
   assert.ok(s.width>=viewport.width-4,'scene does not use full width');assert.ok(r.y+r.height<=f.y+1,'footer overlaps camera controls');
   assert.ok(f.x+f.width<=viewport.width+1,'footer clipped');
+  const navLabels=await page.locator('[data-testid^="main-tab-label-"]').filter({visible:true}).evaluateAll(nodes=>nodes.map(n=>{const b=n.getBoundingClientRect();const parent=n.closest('[role="tab"],[role="link"]');const p=parent?.getBoundingClientRect();return {title:n.textContent,x:b.x,y:b.y,width:b.width,height:b.height,parentBottom:p?.bottom??null};}));
+  step('Visible primary navigation labels '+JSON.stringify(navLabels));
+  assert.equal(navLabels.length,4,'all four primary navigation labels are visible');
+  for(const n of navLabels){assert.ok(n.width>0&&n.height>=12&&n.y>=0&&n.y+n.height<=viewport.height+1&&(n.parentBottom===null||n.y+n.height<=n.parentBottom+1),'primary navigation label clipped: '+JSON.stringify(n));}
  }
  // Short mobile browser viewports must reserve the majority of available
  // content height for the renderer, even with a selected dream.
@@ -749,11 +753,11 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5?p:false;
+  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
- step('Mounted celestial depth: '+sky.spatialStars+' perspective particles within '+sky.starCount+' stars in one batch; '+sky.ribbonCount+' ribbons in one mesh');
- await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');
+ step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
+ await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');
  // Verify mounted particle geometry, not just a stored motion preference.
  const waitPulses=async enabled=>page.waitForFunction(enabled=>{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
@@ -1152,7 +1156,7 @@ try{
   const canvases=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(canvases.length!==1)return false;
   const report=JSON.parse(canvases[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0;
+  return report&&report.count>0&&report.compact===report.count&&report.full===0&&report.ribbonBatches===0&&report.ribbonCount===0&&report.depthGain===0&&report.wakeBatches===0&&report.wakeCount===0;
  },null,{timeout:30000});
  await capture('twelfth-light-battery-50-dreams');
  step('Mounted battery shaders verified for individual and dense sculptures');

@@ -109,17 +109,31 @@ export function createFragmentShader(octaves: number): string {
       if(uRealm<.5){
         // Oracle: an opened rift in the far celestial fabric, offset from
         // the default viewing axis so the dream sculptures own the centre.
-        vec3 gateAxis=normalize(vec3(-.47,.27,-1.0));
+        // The luminous rift occupies the upper/side canopy on initial orbit,
+        // with a torn asymmetrical edge and a darker basin behind the dreams.
+        vec3 gateAxis=normalize(vec3(.11,.28,-1.0));
         float distanceFromGate=acos(clamp(dot(direction,gateAxis),-1.0,1.0));
-        float warp=.055*sin(p.x*2.7+p.y*3.8)+.10*(cloud-.5);
-        float gate=abs(distanceFromGate-(.65+warp));
-        float crescent=smoothstep(-.65,.55,direction.y+.43*direction.x+cloud*.32);
-        float mantle=(1.0-smoothstep(.015,.26,gate))*(.24+.76*crescent);
-        float edge=(1.0-smoothstep(.009,.075,gate))*(.22+.78*wisps);
-        float hollow=1.0-smoothstep(.39,.59,distanceFromGate);
-        colour*=1.0-.56*hollow;
-        colour+=mix(uPrimary,uSecondary,.28)*mantle*(.10+.34*wisps);
-        colour+=mix(horizonTint,vec3(.38,.68,.78),.24)*edge*(.12+.36*fibre);
+        float warp=.070*sin(p.x*2.7+p.y*3.8)+.16*(cloud-.5);
+        float signedGate=distanceFromGate-(.48+warp);
+        float gate=abs(signedGate);
+        float crescent=smoothstep(-.64,.48,direction.y+.28*direction.x+cloud*.42);
+        float mantle=(1.0-smoothstep(.025,.32,gate))*(.30+.70*crescent);
+        float edge=(1.0-smoothstep(.008,.075,gate))*(.20+.80*wisps);
+        float hollow=1.0-smoothstep(.21,.42,distanceFromGate);
+        colour*=1.0-.44*hollow;
+        colour+=mix(uPrimary,uSecondary,.28)*mantle*(.16+.56*wisps);
+        colour+=mix(horizonTint,vec3(.23,.66,.75),.38)*edge*(.19+.46*fibre);
+        ${safeOctaves>1?`
+        // Two broken ionisation fronts, using the already evaluated noise.
+        // The asymmetric palette evokes deep teal/indigo rather than a ring.
+        float tear=signedGate+.095*sin(p.y*7.0-p.x*3.1+fine*4.2);
+        float shoulder=(1.0-smoothstep(.014,.14,abs(tear-.12)))*crescent;
+        float second=(1.0-smoothstep(.012,.10,abs(tear+.14)))*wisps;
+        float extinction=smoothstep(.24,.65,cloud)*(1.0-smoothstep(.03,.15,abs(tear-.05)));
+        colour*=1.0-.28*extinction;
+        colour+=mix(uSecondary,vec3(.10,.42,.54),.42)*shoulder*(.14+.40*wisps);
+        colour+=mix(uPrimary,vec3(.34,.53,.82),.24)*second*(.12+.28*fibre);
+        `:''}
         macro=mantle;
       }else if(uRealm<1.5){
         // Midnight: a broken galactic arc with a narrow luminous crest.

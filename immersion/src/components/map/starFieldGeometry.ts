@@ -10,19 +10,19 @@ export function createStarFieldGeometry(count:number,radius:number){
   const u=seededUnit('star-u',key),v=seededUnit('star-v',key);
   const distance=seededUnit('star-r',key),magnitude=seededUnit('star-magnitude',key);
   const r=radius*(.46+.54*distance);
-  const light=(.20+.80*Math.pow(magnitude,2.0))*(.76+.24*distance);
+  const light=(.28+.72*Math.pow(magnitude,1.55))*(.76+.24*distance);
   const warmth=seededUnit('star-spectrum',key);
   const tint=warmth<.16?[1,.76,.54]:warmth>.72?[.57,.78,1]:[.93,.88,1];
-  sizes[i]=.50+1.85*Math.pow(magnitude,4.1);
+  sizes[i]=.73+2.02*Math.pow(magnitude,3.8);
   brightness.set(tint.map(channel=>channel*light),i*3);
   // Stable minority of points is spatial dust rather than infinite sky.
-  // Keep the original position/spectrum sequence for every existing star.
+  // Keep the star identity and spectrum deterministic.
   layers[i]=seededUnit('star-spatial-layer',key)<.14?1:0;
   const theta=u*Math.PI*2;
   // A sparse tilted galactic band, interspersed with a uniform deep field.
   // Same number of points; brighter stars remain rare rather than noisy.
-  const band=seededUnit('star-band',key)<.28;
-  const y=band?(v*2-1)*.24:v*2-1;
+  const band=seededUnit('star-band',key)<.48;
+  const y=band?(v*2-1)*.32:v*2-1;
   const radial=Math.sqrt(Math.max(0,1-y*y));
   const x=radial*Math.cos(theta),z=radial*Math.sin(theta);
   const tilt=.29;
