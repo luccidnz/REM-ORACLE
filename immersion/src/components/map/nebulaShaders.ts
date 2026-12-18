@@ -113,6 +113,41 @@ export function createFragmentShader(octaves: number): string {
       // Extremely sparse tiny bright flecks on the lit folds only; the real
       // 3D star field still owns the astronomical points and depth parallax.
       col+=silver*fragments*(.045*mantle+.025*under)*broken;
+      // The occultation is fixed to the sky, independent of map scale and
+      // dream positions. Chord distance discards the antipode and avoids a
+      // seam at the longitude cut. Reuse the veil's existing noise samples.
+      vec3 axis=normalize(vec3(-.343,.182,-.922));
+      vec3 offset=d-axis;
+      if(dot(offset,offset)<.1024){
+        vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
+        vec3 north=cross(east,axis);
+        vec2 q=vec2(dot(d,east),dot(d,north))/.089;
+        float r=length(q);
+        float edge=r-1.;
+        float veilFade=1.-smoothstep(2.35,3.35,r);
+        float incidence=dot(q,vec2(.8,.6))/max(.001,r);
+        float sun=smoothstep(-.72,1.,incidence);
+        vec3 frost=mix(vec3(.15,.10,.42),vec3(.26,1.,.82),sun);
+        float flare=exp(-abs(edge)*3.4)*(.16+.84*sun);
+        float light=pow(max(0.,incidence),18.);
+        float plume=smoothstep(.28,.76,.55*grain+.45*fine);
+        col+=frost*flare*(.17+.58*plume+1.3*light)*veilFade;
+        float disc=1.-smoothstep(-.016,.016,edge);
+        float terrain=smoothstep(.27,.75,.57*fine+.43*grain);
+        vec3 basalt=vec3(.0018,.003,.011)+vec3(.006,.009,.021)*terrain;
+        basalt+=frost*(.06+.45*terrain)*sun*pow(min(r,1.),9.);
+        col=mix(col,basalt,disc);
+        col+=frost*(.22+.85*sun+light)*exp(-abs(edge)*62.);
+        // Thin oblique dust stream, eclipsed at the far side.
+        vec2 plane=mat2(.966,-.259,.259,.966)*q;
+        float orbit=length(plane*vec2(1.,4.8));
+        float transit=1.-disc*smoothstep(-.025,.025,plane.y);
+        float braid=pow(.5+.5*sin(orbit*19.+fine*2.),2.);
+        float dustBand=smoothstep(1.33,1.50,orbit)*(1.-smoothstep(1.6,2.27,orbit));
+        col+=mix(vec3(.44,.28,.63),silver,sun)*transit*(
+          dustBand*(.035+.27*braid)*(.3+.7*grain)
+          +.27*exp(-abs(orbit-2.36)*30.));
+      }
       return col/(vec3(1.0)+col*.45);
     }
     `:''}
