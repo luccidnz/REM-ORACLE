@@ -347,3 +347,17 @@ test('echo exploration prioritises unvisited neighbours and avoids immediate rev
  assert.equal(unseenNeighbour([a,b],['a','b'],'b','a'),a);
  assert.equal(unseenNeighbour([b],['b'],'b','a'),undefined);
 });
+
+test('organic discoveries show each return/long-span dream pair only once',async()=>{
+ const {organicDiscoveries}=await import('../.core-build/src/core/map/livingUniverse.js');
+ const dream=(id,dreamDate,symbols)=>({id,title:id,dreamDate,isLucid:false,position:{x:0,y:0,z:0},analysis:{symbols:symbols.map(canonical=>({canonical,label:canonical})),themes:[],dominantMood:'calm'}});
+ const first=dream('first','2026-01-01',['water','door']);
+ const second=dream('second','2026-03-01',['water','door']);
+ const samePair=organicDiscoveries([first,second]).filter(item=>item.ids.length===2);
+ assert.equal(samePair.length,1,'two matched motifs on the same pair should produce one landmark');
+ assert.ok(samePair[0].body.includes('water')&&samePair[0].body.includes('door'));
+ const third=dream('third','2026-05-01',['water']);
+ const all=organicDiscoveries([first,second,third]).filter(item=>item.ids.length===2);
+ assert.equal(new Set(all.map(item=>JSON.stringify(item.ids))).size,all.length);
+ assert.ok(all.some(item=>item.key==='long'&&item.ids.join(',')==='first,third'),'a distinct long-span pair remains available');
+});
