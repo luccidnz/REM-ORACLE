@@ -8,7 +8,7 @@ import { orbAppearance, orbFamilies,astralMotion } from '@/core/map/orbAppearanc
 import type { EffectiveMapQuality } from '@/core/map/renderPolicy';
 import { createOrbGeometry } from './orbGeometry';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
-import { orbVertex, orbFragment,batteryOrbFragment } from './astralMaterials';
+import { livingOrbVertex, orbVertex, orbFragment,batteryOrbFragment } from './astralMaterials';
 
 interface Props {
   dream: DreamRecord;
@@ -35,14 +35,14 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
     const geometry = useMemo(() => createOrbGeometry(shape, detail), [shape, detail]);
     useEffect(() => () => geometry.dispose(), [geometry]);
     const uniforms = useMemo(() => ({
-      uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
+      uLife: { value: 0 }, uBody: { value: new Color(shape.primary) }, uRim: { value: new Color(shape.glow) },
       uAccent: { value: new Color(shape.accent) }, uPhase: { value: shape.phase },
       uTime: { value: 0 }, uFocus: { value: 0 }, uLucid: { value: 0 },
       uFamily: { value: orbFamilies.indexOf(shape.family) }, uKept: { value: 0 }, uResonance:{value:0},uFinish:{value:MATERIALS.indexOf(material)},
     }), [shape,material]);
     // Own the actual Three material rather than asking Fiber to merge uniforms.
     // The geometry and mesh remain mounted; only the optical material changes.
-    const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms,vertexShader:orbVertex,fragmentShader:detail==='battery'?batteryOrbFragment:orbFragment,side:DoubleSide,transparent:shape.family==='veil',depthWrite:shape.family!=='veil'}),[uniforms,shape.family,detail]);
+    const opticalMaterial=useMemo(()=>new ShaderMaterial({uniforms,vertexShader:detail==='battery'?orbVertex:livingOrbVertex,fragmentShader:detail==='battery'?batteryOrbFragment:orbFragment,side:DoubleSide,transparent:shape.family==='veil',depthWrite:shape.family!=='veil'}),[uniforms,shape.family,detail]);
     useEffect(()=>()=>opticalMaterial.dispose(),[opticalMaterial]);
     const baseScale = sculptureScale(dream.analysis.emotionalIntensity,dream.isLucid,sceneCount);
     useFrame(({ clock }, delta) => {
@@ -51,6 +51,11 @@ export function bindDreamOrb(useFrame: typeof frameHook) {
       // R3F can retain a mounted uniform map distinct from the incoming object.
       const live=opticalMaterial.uniforms;
       live.uTime!.value = t;
+      const life = live.uLife!;
+      const target = selected ? 1 : 0;
+      life.value = reduceMotion || detail === 'battery' ? 0 :
+        life.value + (target - life.value) * (1 - Math.exp(-Math.min(delta,.1)*5));
+      if (!selected && life.value < .001) life.value = 0;
       live.uFocus!.value = selected ? 1 : 0;
       live.uLucid!.value = dream.isLucid ? 1 : 0;
       waveAge.current+=Math.min(delta,.1);
