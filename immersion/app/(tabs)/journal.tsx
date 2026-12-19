@@ -51,7 +51,8 @@ export default function JournalScreen() {
   const rediscoveryHistory=useRef<string[]>([]);
   useFocusEffect(useCallback(() => { void hydrate(); }, [hydrate]));
 
-  const visibleDreams=useMemo(()=>vaultError?[]:filterJournalDreams(dreams,query,filter,order),[dreams,query,filter,order,vaultError]);
+  const searchScope=useCallback((term:string)=>vaultError?[]:filterJournalDreams(dreams,term,filter,order),[dreams,filter,order,vaultError]);
+  const visibleDreams=useMemo(()=>searchScope(query),[searchScope,query]);
 
   const hasFilters = query.trim().length > 0 || filter !== 'all';
   const refined=hasFilters||order!=='kept';
@@ -96,7 +97,7 @@ export default function JournalScreen() {
               <Text style={styles.sheetLabel}>Order</Text>
               <View style={styles.filters}>{(['kept','newest','oldest'] as const).map(o=><Pressable accessibilityRole="button" accessibilityState={{selected:order===o}} key={o} onPress={()=>setOrder(o)} style={[styles.filter,order===o&&styles.filterActive]}><Text style={[styles.filterText,order===o&&styles.filterTextActive]}>{o==='kept'?'Saved first':o==='newest'?'Newest':'Oldest'}</Text></Pressable>)}</View>
               {query?<View style={styles.queryBox}><Text style={styles.sheetLabel}>Current search</Text><Text testID="journal-active-query" selectable style={styles.queryText}>{query}</Text><Pressable accessibilityRole="button" accessibilityLabel="Clear search filters" style={styles.clearQuery} onPress={()=>setQuery('')}><Text style={styles.filterTextActive}>Clear search</Text></Pressable></View>:null}
-              <DreamSearchShortcuts query={query} onChange={setQuery}/><Text style={styles.searchHelp}>Search by feeling:calm, waking:relieved, dreamfeeling:afraid or title:river. Combine filters with your own words.</Text>
+              <DreamSearchShortcuts search={searchScope} query={query} onChange={setQuery}/><Text style={styles.searchHelp}>Search by feeling:calm, waking:relieved, dreamfeeling:afraid or title:river. Combine filters with your own words.</Text>
             </ScrollView>
             <View style={styles.sheetFooter}><Pressable accessibilityRole="button" accessibilityLabel="Reset journal filters" onPress={()=>{setQuery('');setFilter('all');setOrder('kept');}} style={styles.reset}><Text style={styles.filterTextActive}>Reset</Text></Pressable><Pressable testID="journal-refinements-done" accessibilityRole="button" onPress={()=>setRefinementsOpen(false)} style={styles.done}><Text style={styles.doneText}>{loading||vaultError?'Done':`Show ${visibleDreams.length} ${visibleDreams.length===1?'dream':'dreams'}`}</Text></Pressable></View>
           </View>

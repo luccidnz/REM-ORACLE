@@ -86,3 +86,33 @@ export function selectDreamHue(query:string,hue:OrbColour|null){
  const rest=tokens.filter(raw=>!orbPaletteNames.some(p=>normalize(raw)==='hue:'+p[0]));
  return [...rest,...(hue?['hue:'+hue]:[])].join(' ');
 }
+
+// The caller owns entitlement, lens and vault scope. Run its normal search
+// once with the editable appearance tokens removed, never against a global store.
+export function signatureChoices(query:string, search:(q:string)=>readonly {id:string}[]){
+ if(hasUnclosedQueryQuote(query))return null;
+ const base=selectDreamHue(selectDreamForm(query,null),null);
+ const forms=orbFamilies.filter(f=>queryHasToken(query,'form:'+f));
+ const hues=orbPaletteNames.filter(([h])=>queryHasToken(query,'hue:'+h));
+ const formCounts=new Map<OrbFamily,number>();
+ const hueCounts=new Map<OrbColour,number>();
+ const examples=new Map<OrbFamily,string>();
+ let anyForm=0,anyHue=0,total=0;
+ for(const {id} of search(base)){
+  const {family,paletteIndex}=orbAppearance(id);
+  const hue=orbPaletteNames[paletteIndex]![0];
+  const formMatches=forms.every(f=>f===family);
+  const hueMatches=hues.every(([h])=>h===hue);
+  if(hueMatches){
+   anyForm++;
+   formCounts.set(family,(formCounts.get(family)??0)+1);
+   if(!examples.has(family))examples.set(family,id);
+  }
+  if(formMatches){
+   anyHue++;
+   hueCounts.set(hue,(hueCounts.get(hue)??0)+1);
+  }
+  if(formMatches&&hueMatches)total++;
+ }
+ return {base,active:forms.length+hues.length>0,formCounts,hueCounts,examples,anyForm,anyHue,total};
+}
