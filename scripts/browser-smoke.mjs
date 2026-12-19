@@ -348,7 +348,7 @@ try{
  }
  // Short mobile browser viewports must reserve the majority of available
  // content height for the renderer, even with a selected dream.
- for(const viewport of [{width:840,height:412},{width:736,height:300},{width:700,height:260}]){
+ for(const viewport of [{width:1144,height:590},{width:1366,height:768},{width:1024,height:768},{width:840,height:412},{width:736,height:300},{width:700,height:260}]){
   await page.setViewportSize(viewport);
   await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
   const landscape=await page.getByTestId('map-scene-row').filter({visible:true}).first().evaluate(async row=>{
@@ -366,6 +366,7 @@ try{
   assert.ok(s.x+s.width<=rail.x+1,'landscape controls overlap scene');
   assert.ok(rail.x+rail.width<=viewport.width+1,'landscape rail clipped');
   assert.ok(Math.abs(s.height-row.height)<=1,'landscape map fills available row');
+  if(viewport.width>=1024){assert.ok(s.height>=viewport.height*.72,'wide selection retains the sky');await label('Enter dream portal').click({trial:true});}
   await label('Universe Studio').scrollIntoViewIfNeeded();
   await label('Universe Studio').click();await waitText('Sculpture material');await text('Return to universe').click();
   await capture('layout-landscape-'+viewport.height);
@@ -868,7 +869,7 @@ try{
  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: AUTO'}).filter({visible:true}).first().waitFor();
  await label('Back').click();await text('Map').click();await label('Recentre map').click();
  // Unselected landscape overview must not reserve a permanent side rail.
- for(const viewport of [{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
+ for(const viewport of [{width:1144,height:590},{width:1525,height:787},{width:840,height:412},{width:700,height:260},{width:540,height:260}]){
   await page.setViewportSize(viewport);
   await page.getByTestId('landscape-inline-controls').filter({visible:true}).first().waitFor();
   await page.waitForFunction(w=>[...document.querySelectorAll('[data-testid="map-scene"]')].some(e=>e.getBoundingClientRect().width>=w-4),viewport.width);
@@ -878,6 +879,13 @@ try{
   assert.ok(h.y+h.height<=s.y+1&&s.y+s.height<=dock.y+1,'Inline controls do not overlap canvas');
   for(const name of ['Zoom in','Zoom out','Recentre map','Universe Studio'])await label(name).click({trial:true});
   for(const name of ['Dream Atlas','Rediscover','Quiet view'])await text(name).click({trial:true});
+  if(viewport.width>=1000){
+   assert.ok(s.height>=viewport.height*.70,'wide overview uses the available height');
+   await label('Open immersive map directly').click({trial:true});
+   const view=await cameraEvidence(s,{settled:true});
+   assert.ok(view.lens>1.05,'demo overview enlarges the projected dream field');
+   step('Wide universe lens '+JSON.stringify(view));
+  }
   step('Full-width normal overview '+viewport.width+'x'+viewport.height+' '+JSON.stringify({scene:s,header:h,dock}));
   await capture('canvas-first-normal-'+viewport.width);
  }
@@ -923,6 +931,9 @@ try{
  const exploreList=await page.getByTestId('observatory-explore-list').filter({visible:true}).first().boundingBox();
  assert.ok(metrics&&metrics.height<130&&exploreList&&exploreList.y<520,'compact overview keeps the first exploration action near the fold');
  await capture('observatory-narrow');
+ await page.setViewportSize({width:1144,height:590});
+ await page.waitForFunction(()=>[...document.querySelectorAll('[data-testid="observatory-explore-list"]')].some(e=>e.getBoundingClientRect().left>innerWidth*.45));
+ await capture('observatory-laptop');
  await page.setViewportSize({width:700,height:260});
  await chooseInsights('Choices');await waitText('Pathways of choice');
  const landscapeNav=await fixedNav.boundingBox();

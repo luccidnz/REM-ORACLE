@@ -110,7 +110,8 @@ export default function InsightsScreen() {
     <View style={styles.rowText}><Text style={[styles.destinationLabel,section===tab.key&&{color:tab.tone}]}>{tab.label}</Text><Text style={styles.rowSub}>{tab.description}{tab.key==='resonance'&&!deepUnlocked?' · Pro':''}</Text></View>
     <WebSafeIcon name={section===tab.key?'checkmark-circle':'chevron-forward'} color={tab.tone} size={18}/>
   </Pressable>);
-  const header=<View testID="observatory-navigation" style={styles.fixedNavigation}>
+  const panorama=section==='overview'&&width>=960&&width>height&&fontScale<=1.2;
+  const header=<View testID="observatory-navigation" style={[styles.fixedNavigation,panorama&&{maxWidth:1440,paddingHorizontal:20}]}>
     <View style={styles.navigationBar}>
       {section!=='overview'?<Pressable testID="observatory-home" accessibilityRole="button" accessibilityLabel="Return to Insights overview" onPress={()=>selectSection('overview')} style={styles.homeButton}><WebSafeIcon name="albums-outline" color={colours.cyan} size={21}/></Pressable>:null}
       <Pressable testID="observatory-compact-selector" accessibilityRole="button" accessibilityLabel="Choose Insights section" accessibilityHint={'Current section: '+activeDestination.label} accessibilityState={{expanded:sectionMenuOpen}} onPress={()=>setSectionMenuOpen(true)} style={[styles.compactSelector,{borderColor:activeDestination.tone+'80'}]}>
@@ -129,11 +130,12 @@ export default function InsightsScreen() {
   </View>;
   const scrollKey=section+':'+(section==='emotion'?emotionLens:section==='archive'?archiveLens:section==='resonance'?resonanceLens+(resonanceLens==='catalogue'?':'+(selectedRelationship?.key??'list'):''):'main');
   return (
-    <Screen header={header} scrollKey={scrollKey}>
+    <Screen header={header} scrollKey={scrollKey} contentStyle={panorama?{maxWidth:1440}:{}}>
       {(section==='overview'||index.deferred+index.failed>0)&&index.refreshed+index.deferred+index.failed>0?<View style={styles.historyNotice}><WebSafeIcon name="information-circle-outline" size={20} color={colours.cyan}/><View style={{flex:1}}><Text style={styles.historyTitle}>Read-only Oracle lens</Text><Text style={styles.historyBody}>{index.refreshed} older {index.refreshed===1?'reading refreshed':'readings refreshed'} for Insights. {index.deferred+index.failed>0?`${index.deferred} deferred, ${index.failed} unavailable; those entries still use their saved analysis. `:''}Saved readings, journal tags and map links remain unchanged.</Text></View></View>:null}
       {section==='overview'?<>
-      <View style={styles.overviewHero}>
-        <View style={[styles.heroArt,{height:shortScreen?90:wideNavigation?174:width<350?126:154}]}>
+      <View testID="observatory-layout" style={panorama?{flexDirection:'row',gap:16}:undefined}>
+      <View style={[styles.overviewHero,panorama&&{flex:1.42,minWidth:0}]}>
+        <View style={[styles.heroArt,{height:panorama?Math.max(240,Math.min(460,height*.49)):shortScreen?90:wideNavigation?174:width<350?126:154}]}>
           <Image testID="observatory-art" accessible={false} source={require('../../assets/observatory/threshold.jpg')} resizeMode="cover" style={[StyleSheet.absoluteFill,{width:'100%',height:'100%'}]}/>
           <LinearGradient pointerEvents="none" colors={['#0B122000','#0B12206A','#0D1828']} locations={[0,.48,1]} style={StyleSheet.absoluteFill}/>
         </View>
@@ -144,13 +146,14 @@ export default function InsightsScreen() {
           </View>
         </View>
       </View>
-      <View testID="observatory-explore-list" style={[styles.exploreList,wideNavigation&&styles.exploreWide]}>
-        {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={[styles.exploreRow,wideNavigation&&styles.exploreTile,{borderLeftColor:tab.tone}]}>
+      <View testID="observatory-explore-list" style={[styles.exploreList,panorama?{flex:1,minWidth:0}:wideNavigation&&styles.exploreWide]}>
+        {destinations.filter(tab=>tab.key!=='overview').map(tab=><Pressable key={tab.key} accessibilityRole="button" accessibilityLabel={'Explore '+tab.label.toLowerCase()+' insights'} onPress={()=>selectSection(tab.key)} style={[styles.exploreRow,panorama?{flexGrow:1}:wideNavigation&&styles.exploreTile,{borderLeftColor:tab.tone}]}>
           <View style={[styles.exploreIcon,{borderColor:tab.tone+'60',backgroundColor:tab.tone+'12'}]}><WebSafeIcon name={tab.icon} size={25} color={tab.tone}/></View>
           <View style={styles.rowText}><Text style={[styles.exploreTitle,{color:tab.tone}]}>{tab.label}{tab.key==='resonance'&&!deepUnlocked?' · Pro':''}</Text><Text style={styles.rowSub}>{tab.description}</Text></View><WebSafeIcon name="chevron-forward" size={18} color={tab.tone}/>
         </Pressable>)}
       </View>
 
+      </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open complete dream journal" style={styles.historyNotice} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{filter:'all'}})}>
         <WebSafeIcon name="albums-outline" size={20} color={colours.amber}/>
         <View style={{flex:1}}><Text style={styles.historyTitle}>{`Complete journal · ${dreams.length} ${dreams.length===1?'dream':'dreams'}`}</Text><Text style={styles.historyBody}>The journal includes all saved dates, not only the Insights window.</Text></View>
