@@ -453,3 +453,51 @@ export const batchOrbFragment=toBatchFragment(orbFragment);
 export const batteryBatchOrbFragment=toBatchFragment(batteryOrbFragment);
 
 
+
+// Only the individually mounted, full-detail sculpture uses this shader.
+// Rigid rotation per sheet keeps crystal faces, UV seams and hit radius intact.
+export const livingOrbVertex = `
+  attribute float sheet;
+  uniform float uTime, uPhase, uFamily, uLife;
+  varying vec2 vUv;
+  varying float vSheet;
+  varying vec3 vN;
+  varying vec3 vView;
+  void main() {
+    vUv = uv;
+    vSheet = sheet;
+    vec3 p = position;
+    vec3 n = normal;
+    if (uLife > 0.0) {
+      float beat = uPhase + uTime * .81;
+      float side = mod(sheet,2.0)*2.0-1.0;
+      vec3 axis;
+      float angle;
+      if (uFamily < .5) {
+        // Counter-fold the two membranes around their spine.
+        axis = vec3(0.,1.,0.);
+        angle = sheet < 1.5 ? side*.28*sin(beat) : 0.;
+      } else if (uFamily < 1.5) {
+        axis = vec3(0.,0.,1.);
+        angle = .24*sin(beat*1.3+sheet*2.094395);
+      } else if (uFamily < 2.5) {
+        // A stationary heart surrounded by successively turning facets.
+        axis = vec3(0.,1.,0.);
+        angle = sheet < .5 ? 0. : .21*sin(beat*.77-sheet*.88);
+      } else if (uFamily < 3.5) {
+        axis = vec3(1.,0.,0.);
+        angle = side*.18*sin(beat*.66+sheet*.31);
+      } else {
+        axis = vec3(0.,0.,1.);
+        angle = .31*sin(beat*.93-sheet*.72);
+      }
+      float c = cos(angle*uLife), s = sin(angle*uLife);
+      p = p*c + cross(axis,p)*s + axis*dot(axis,p)*(1.-c);
+      n = n*c + cross(axis,n)*s + axis*dot(axis,n)*(1.-c);
+    }
+    vN = normalMatrix * n;
+    vec4 mv = modelViewMatrix * vec4(p,1.);
+    vView = -mv.xyz;
+    gl_Position = projectionMatrix * mv;
+  }
+`;

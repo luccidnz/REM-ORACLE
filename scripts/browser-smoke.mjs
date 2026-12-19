@@ -261,7 +261,7 @@ try{
   }
  };
  await portalActions.waitFor();await checkPortalButtons();
- await capture('portal-landscape');
+ // Cancel before screenshot encoding can consume the 1.08s auto-entry window.
  await page.getByTestId('portal-actions').filter({visible:true}).first().getByRole('button',{name:'Cancel',exact:true}).click();
  await page.getByTestId('portal-actions').filter({visible:true}).first().waitFor({state:'hidden'});
  await page.waitForTimeout(1300);
@@ -273,6 +273,7 @@ try{
  await page.getByTestId('portal-chamber').filter({visible:true}).first().waitFor();
  await checkPortalButtons();
  await capture('portal');
+ // The interactive cancellation check above is independent of capture speed.
  await waitText('Browser smoke ocean');
  await page.emulateMedia({reducedMotion:'reduce'});
  await label('Go back').waitFor();
