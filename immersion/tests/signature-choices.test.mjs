@@ -30,3 +30,16 @@ test('clear only editable signature choices, preserving phrases, negatives and u
  assert.equal(s.active,true);
  assert.equal(signatureChoices('title:"unfinished',()=>assert.fail()),null);
 });
+
+import {atlasSignatureOrder,filterAtlasDreams} from '../.core-build/src/core/map/atlasDiscovery.js';
+test('gallery examples respect linked scope and the displayed palette order',()=>{
+ const linked=new Map(dreams.slice(40,100).map((d,i)=>[d.id,i]));
+ const gallery=q=>atlasSignatureOrder(filterAtlasDreams(dreams,q,'linked',linked));
+ const stats=signatureChoices('form:rift',gallery);
+ assert.equal(stats.anyForm,linked.size);
+ for(const family of orbFamilies){
+  const matches=gallery('form:'+family);
+  assert.equal(stats.examples.get(family),matches[0]?.id);
+  assert.equal(stats.formCounts.get(family)??0,matches.length);
+ }
+});
