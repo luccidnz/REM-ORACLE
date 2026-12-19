@@ -252,21 +252,31 @@ try{
  await waitText('Dream Map');
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.setViewportSize({width:480,height:300});
+ // RN Web reports the orientation asynchronously. Settle it before the
+ // short portal begins so the dialog doesn't change layout mid-gesture.
+ await page.getByTestId('landscape-control-panel').filter({visible:true}).first().waitFor();
  await label('Enter dream portal').click();
  const portalActions=page.getByTestId('portal-actions').filter({visible:true}).first();
- const checkPortalButtons=async()=>{
-  for(const name of ['Cancel','Enter now']){
-   const rect=await portalActions.getByRole('button',{name,exact:true}).boundingBox();
-   assert.ok(rect&&rect.height>=44&&rect.x>=0&&rect.y>=0&&rect.x+rect.width<=page.viewportSize().width+1&&rect.y+rect.height<=page.viewportSize().height+1,'Portal action fits '+name);
-  }
- };
- await portalActions.waitFor();await checkPortalButtons();
- // Cancel before screenshot encoding can consume the 1.08s auto-entry window.
- await page.getByTestId('portal-actions').filter({visible:true}).first().getByRole('button',{name:'Cancel',exact:true}).click();
+ const checkPortalButtons=()=>portalActions.evaluate(panel=>{
+  // Measure the same frame and verify the browser hit target, including
+  // clipping and overlays. Return only the centre for a real mouse click.
+  const buttons=[...panel.querySelectorAll('[role="button"]')];
+  const points=['Cancel','Enter now'].map(name=>{
+   const button=buttons.find(el=>el.textContent.trim()===name);
+   if(!button||button.disabled||button.getAttribute('aria-disabled')==='true')throw Error('Unavailable portal action '+name);
+   const r=button.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+   if(r.height<44||r.width<44||r.x<0||r.y<0||r.right>innerWidth+1||r.bottom>innerHeight+1||!button.contains(document.elementFromPoint(x,y)))throw Error('Unreachable portal action '+name+' '+JSON.stringify(r));
+   return {x,y};
+  });
+  return points[0];
+ });
+ const cancelCentre=await checkPortalButtons();
+ await page.mouse.click(cancelCentre.x,cancelCentre.y);
  await page.getByTestId('portal-actions').filter({visible:true}).first().waitFor({state:'hidden'});
  await page.waitForTimeout(1300);
  await page.getByTestId('dream-focus').filter({visible:true}).first().waitFor();
  await page.setViewportSize({width:412,height:840});
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  await label('Enter dream portal').click();
  await text('Enter now').waitFor({state:'visible'});
  await page.getByTestId('portal-astral-field').filter({visible:true}).first().waitFor();
@@ -847,9 +857,10 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
+  return p&&p.skyLens===1&&p.starLens===1&&p.ribbonHeight>1&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
+ step('Neutral sky and star projections mounted with ribbon height '+sky.ribbonHeight);
  step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
  await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');await capture('living-relics-universe');
  // Verify mounted particle geometry, not just a stored motion preference.

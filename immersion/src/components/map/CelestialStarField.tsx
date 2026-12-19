@@ -1,3 +1,4 @@
+import {skyProjection} from './nebulaShaders';
 import {useEffect,useMemo,useRef} from 'react';
 import type {useFrame as frameHook} from '@react-three/fiber';
 import {AdditiveBlending,Color,Points,ShaderMaterial,Vector2} from 'three';
@@ -20,11 +21,12 @@ const starVertex=`
  void main(){
   vec3 direction=mat3(viewMatrix)*mat3(modelMatrix)*position;
   vec4 clip=projectionMatrix*vec4(direction,1.0);
+  ${skyProjection}
   gl_Position=clip.xyww;
   vVisibility=1.0;
   // Distance along the ray, not camera-space Z, avoids oversized stars near
   // screen edges. Preserve the existing depth and magnitude distribution.
-  gl_PointSize=clamp(.066*starSize*uHeight*projectionMatrix[1][1]/max(1.0,length(direction)),1.2,5.2);
+  gl_PointSize=clamp(.080*starSize*uHeight*1.9626105/max(1.0,length(direction)),1.4,5.6);
   // Real, bounded perspective depth in the same point batch. Near particles
   // are small and muted; they cannot become lookalike dream nodes.
   if(starLayer>.5&&uDepthGain>.0){

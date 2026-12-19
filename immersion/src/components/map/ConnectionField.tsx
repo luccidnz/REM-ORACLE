@@ -102,9 +102,15 @@ export function bindDreamConnections(useFrame:typeof frameHook){
    g.userData.ribbonCount=connections.length;
    return g;
   },[connections,dreamMap,fallbackColour,focused]);
-  const material=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uAnimate:{value:0}},vertexShader:ribbonVertex,fragmentShader:ribbonFragment,side:DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:AdditiveBlending}),[]);
+  const material=useMemo(()=>new ShaderMaterial({uniforms:{uTime:{value:0},uAnimate:{value:0},uHeight:{value:1}},vertexShader:ribbonVertex,fragmentShader:ribbonFragment,side:DoubleSide,transparent:true,depthWrite:false,depthTest:true,blending:AdditiveBlending}),[]);
   useEffect(()=>()=>geometry.dispose(),[geometry]);useEffect(()=>()=>material.dispose(),[material]);
-  useFrame((_state,delta)=>{if(animate)age.current=advancePulseAge(age.current,delta);material.uniforms.uTime!.value=age.current;material.uniforms.uAnimate!.value=animate?1:0;});
+  const viewport=useMemo(()=>new Vector2(),[]);
+  useFrame((state,delta)=>{
+   if(animate)age.current=advancePulseAge(age.current,delta);
+   material.uniforms.uTime!.value=age.current;
+   material.uniforms.uAnimate!.value=animate?1:0;
+   material.uniforms.uHeight!.value=Math.max(1,state.gl.getDrawingBufferSize(viewport).y);
+  });
   return <mesh name="resonance-ribbon-field" geometry={geometry} material={material} frustumCulled={false} raycast={()=>null} renderOrder={1}/>;
  }
 
@@ -176,6 +182,7 @@ const ribbonVertex=`
  attribute vec3 ribbonTangent;
  attribute vec3 ribbonTint;
  attribute vec4 ribbonMeta;
+ uniform float uHeight;
  varying vec4 vMeta;
  varying vec3 vTint;
  void main(){
@@ -184,7 +191,11 @@ const ribbonVertex=`
   vec2 n=vec2(-tangent.y,tangent.x);
   float length2=dot(n,n);
   n=length2>0.0000001?n*inversesqrt(length2):vec2(0.0,1.0);
-  centre.xy+=n*ribbonMeta.x*ribbonMeta.z;
+  // A thin screen-space core stays visible on small displays; cap the
+  // closest strands so they never become opaque walls during a dive.
+  float unitsPerPixel=2.0*max(.08,-centre.z)/max(.001,uHeight*projectionMatrix[1][1]);
+  float halfWidth=clamp(1.34*ribbonMeta.z/unitsPerPixel,2.25,10.0);
+  centre.xy+=n*ribbonMeta.x*halfWidth*unitsPerPixel;
   gl_Position=projectionMatrix*centre;
   vMeta=ribbonMeta;vTint=ribbonTint;
  }
@@ -196,16 +207,17 @@ const ribbonFragment=`
  uniform float uAnimate;
  void main(){
   float x=abs(vMeta.x),t=vMeta.y;
-  float soft=pow(max(0.0,1.0-x),2.0);
-  float filament=exp(-x*x*54.0);
-  float sideLobe=(x-.42)*7.0;
-  float flank=exp(-sideLobe*sideLobe)*.09;
-  float taper=smoothstep(0.0,.09,t)*smoothstep(0.0,.09,1.0-t);
-  float phase=.5+.5*sin(t*22.0-uTime*2.0);
-  float flow=mix(.86,.72+.28*phase,uAnimate);
-  vec3 tint=mix(vTint,vec3(1.0),filament*.30);
-  float alpha=(soft*.17+filament*.45+flank)*taper*vMeta.w*flow;
-  gl_FragColor=vec4(tint,alpha);
+  float taper=smoothstep(.0,.10,t)*smoothstep(.0,.10,1.-t);
+  float core=exp(-x*x*42.);
+  float mist=(1.-x)*(1.-x);
+  float offset=dot(vTint,vec3(3.1,5.7,1.9));
+  float crest=.5+.5*cos(t*14.-uTime*1.36+offset);
+  float surge=uAnimate*crest*crest*crest*crest;
+  float split=x-.29-.13*sin(18.*t+offset-uAnimate*uTime*.62);
+  float strand=exp(-split*split*88.);
+  vec3 tint=mix(vTint,vec3(.85,1.,.98),core*(.25+.42*surge));
+  float alpha=(mist*.23+core*.56+strand*.16)*taper*vMeta.w*(.78+.58*surge);
+  gl_FragColor=vec4(tint,min(.92,alpha));
   #include <colorspace_fragment>
  }
 `;
