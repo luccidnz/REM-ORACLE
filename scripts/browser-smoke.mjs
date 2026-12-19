@@ -469,6 +469,12 @@ try{
   const hud=await region('map-header');assert.ok(hud.y>=immersive.y-1&&hud.y+hud.height<=immersive.y+immersive.height+1,'HUD stays within canvas');
   if(viewport.width<viewport.height){const bottom=await region('immersive-camera-overlay');assert.ok(bottom.y>=immersive.y&&bottom.y+bottom.height<=immersive.y+immersive.height+1,'Portrait HUD stays within canvas');}
   for(const name of ['Zoom in','Zoom out','Recentre map','Orbit left','Orbit right','Exit immersive universe'])await label(name).click({trial:true});
+  for(const name of ['Previous visible dream','Next visible dream','Enter current dream Browser smoke river']){
+   const button=label(name);
+   await button.click({trial:true});
+   const b=await button.boundingBox();
+   assert.ok(b&&b.width>=43&&b.height>=43&&b.x>=0&&b.x+b.width<=viewport.width+1&&b.y>=0&&b.y+b.height<=viewport.height+1,'Visible immersive target '+name);
+  }
   await capture('immersive-'+viewport.width+'x'+viewport.height);
   if(viewport.width===700)await page.keyboard.press('Escape');
   else if(viewport.width===412)await text('Show map controls').click();
@@ -518,6 +524,17 @@ try{
  await label('Travel to Browser smoke ocean').click({trial:true});
  await assertHorizonBounds();
  await capture('horizon-immersive');
+ await label('Next visible dream').click();
+ await label('Enter current dream Browser smoke ocean').waitFor();
+ await label('Previous visible dream').click();
+ await label('Enter current dream Browser smoke river').waitFor();
+ await page.keyboard.press('ArrowLeft');
+ await label('Enter current dream Browser smoke ocean').waitFor();
+ await page.keyboard.press('ArrowRight');
+ await label('Enter current dream Browser smoke river').waitFor();
+ await text('Journal').waitFor({state:'hidden'});
+ await label('Travel to Browser smoke ocean').click({trial:true});
+ step('Immersive dream travel by touch and keyboard preserves linked destinations');
  await label('Show map controls').click();
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  assert.equal(await horizonMarker.count(),0,'exiting horizon restores the ordinary map');
