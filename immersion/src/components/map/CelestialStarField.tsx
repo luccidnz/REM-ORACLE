@@ -21,6 +21,7 @@ const starVertex=`
  void main(){
   vec3 direction=mat3(viewMatrix)*mat3(modelMatrix)*position;
   vec4 clip=projectionMatrix*vec4(direction,1.0);
+  ${skyProjection}
   gl_Position=clip.xyww;
   vVisibility=1.0;
   // Distance along the ray, not camera-space Z, avoids oversized stars near
