@@ -22,7 +22,7 @@ import {bindDreamWakeField} from './DreamWakeField';
 import type { MapCameraControl } from './types';
 import { MAP_THEMES, type MapThemeKey } from './theme';
 import { mapRenderProfile } from '@/core/map/renderPolicy';
-import { fitDreamBounds,overviewSculpturePadding,zoomDistance,resizeCameraDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
+import { composeUniverse,fitDreamBounds,overviewSculpturePadding,zoomDistance,resizeCameraDistance,orbitYaw,type CameraCommand } from '@/core/map/mapExploration';
 import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
@@ -60,10 +60,15 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active,comparisonMode=false, horizon,horizonTop=0,horizonBottom=0, dreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
+  const dreams=useMemo(()=>constellationGroups?.length?sourceDreams:composeUniverse(sourceDreams,width,height),[sourceDreams,width,height,constellationGroups]);
+  const horizon=useMemo(()=>sourceRoutes?.map(route=>{
+    const found=dreams.find(d=>d.id===route.id);
+    return found?{...route,position:found.position}:route;
+  }),[sourceRoutes,dreams]);
   const [labels,setLabels]=useState<PlacedLabel[]>([]);
   const [horizonSnapshot,setHorizonSnapshot]=useState<{scope:string;routes:PlacedRoute[]}|null>(null);
   const horizonScope=JSON.stringify([selectedDreamId,width,height,horizonTop,horizonBottom,horizon?.map(r=>[r.id,r.reason,r.title,r.position])??[]]);
@@ -119,7 +124,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon,horizon
   }, [onRendererStatus, rendererKey]);
 
   const overview=useMemo(()=>fitDreamBounds(dreams,width,height,overviewSculpturePadding(dreams.length)),[dreams,width,height]);
-  const sceneKey=dreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
+  const sceneKey=sourceDreams.map(d=>d.id+':'+d.position.x+':'+d.position.y+':'+d.position.z).join('|');
   const lastFrame=useRef('');
   const lastFit=useRef<{identity:string;distance:number}|null>(null);
   const lastFormation=useRef<string|null>(null);
@@ -140,6 +145,8 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon,horizon
     const previous=lastFit.current;
     lastFit.current={identity,distance:fit};
     if(previous?.identity===identity){
+      const focus=selectedDreamId?dreams.find(d=>d.id===selectedDreamId):undefined;
+      control.current.target=focus?[focus.position.x,focus.position.y,focus.position.z]:(groupFrame??overview).target;
       control.current.distance=resizeCameraDistance(control.current.distance,previous.distance,fit,Math.max(48,overview.distance*1.15));
       return;
     }
@@ -262,7 +269,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon,horizon
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
-          <CameraRig control={control} reduceMotion={reduceMotion} />
+          <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+appliedScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}

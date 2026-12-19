@@ -19,7 +19,7 @@ export default function TabsLayout() {
   const inset = Math.max(8, bottom);
   const {width,height,fontScale}=useWindowDimensions();
   const compactTabs=fontScale<=1.2;
-  const landscape=width>height&&height<560;
+  const landscape=width>height&&(height<560||width>=860);
   const portraitHeight=Math.max(60,Math.ceil(36+14*Math.max(1,fontScale)+8));
   return (
     <ImmersiveMapContext.Provider value={setImmersive}>

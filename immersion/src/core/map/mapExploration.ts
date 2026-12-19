@@ -110,3 +110,53 @@ export function cameraOrbitDistance(distance:number,far=260){
  const upper=Number.isFinite(far)?Math.max(2.4,far*.8):208;
  return Math.max(2.4,Math.min(upper,Number.isFinite(distance)?distance:12));
 }
+
+// Render-only arrangement. Work in the opening camera's right/up/depth
+// basis, then rotate back. Never mutate a stored position or scale a mesh.
+type Located={position:Position};
+export function composeUniverse<T extends Located>(source:T[],width:number,height:number):T[]{
+ if(source.length<2||!(width>0&&height>0&&Number.isFinite(width/height)))return source;
+ const aspect=Math.min(2.8,Math.max(.4,width/height));
+ const sy=Math.sin(.25),cy=Math.cos(.25),sp=Math.sin(.12),cp=Math.cos(.12);
+ const points=source.map(({position:{x,y,z}})=>{
+  const along=sy*x+cy*z;
+  return [cy*x-sy*z,cp*y-sp*along,sp*y+cp*along] as const;
+ });
+ const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];
+ for(const point of points)for(let i=0;i<3;i++){
+  if(!Number.isFinite(point[i]))return source;
+  low[i]=Math.min(low[i]!,point[i]!);high[i]=Math.max(high[i]!,point[i]!);
+ }
+ const centre=low.map((v,i)=>(v+high[i]!)/2);
+ const span=(i:number)=>high[i]!-low[i]!;
+ const ratio=Math.sqrt(aspect*(span(1)+3)/(span(0)+3));
+ const horizontal=Math.max(.72,Math.min(1.55,ratio));
+ const vertical=Math.max(.72,Math.min(1.55,1/ratio));
+ return source.map((d,i)=>{
+  const [u,v,w]=points[i]!;
+  const right=(u-centre[0]!)*horizontal,up=(v-centre[1]!)*vertical;
+  const depth=(w-centre[2]!)*.76;
+  const along=cp*depth-sp*up;
+  return {...d,position:{...d.position,x:cy*right+sy*along,y:cp*up+sp*depth,z:cy*along-sy*right}};
+ });
+}
+
+// A sphere's outer tangent in each projection plane. Evaluate against
+// the neutral fit, so user zoom remains independent of automatic framing.
+export function universeLens(points:readonly Located[],target:readonly number[],fit:number,aspect:number,yaw:number,pitch:number,pad:number){
+ if(!points.length||!(fit>pad&&aspect>0&&pad>0))return 1;
+ const sy=Math.sin(yaw),cy=Math.cos(yaw),sp=Math.sin(pitch),cp=Math.cos(pitch);
+ const tan=Math.tan(54*Math.PI/360);
+ let zoom=2.65;
+ for(const {position:p} of points){
+  const x=p.x-target[0]!,y=p.y-target[1]!,z=p.z-target[2]!;
+  const along=sy*x+cy*z,depth=fit-sp*y-cp*along;
+  if(depth<=pad)return 1;
+  const right=Math.abs(cy*x-sy*z),up=Math.abs(cp*y-sp*along);
+  const a=depth*depth-pad*pad;
+  const sx=(depth*right+pad*Math.sqrt(a+right*right))/a;
+  const syScreen=(depth*up+pad*Math.sqrt(a+up*up))/a;
+  zoom=Math.min(zoom,tan*aspect*.91/sx,tan*.86/syScreen);
+ }
+ return Number.isFinite(zoom)?zoom:1;
+}

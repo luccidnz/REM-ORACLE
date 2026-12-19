@@ -3,9 +3,9 @@ import { useRef } from 'react';
 import { Vector3 } from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { MapCameraControl } from './types';
-import {cameraOrbitDistance} from '@/core/map/mapExploration';
+import {cameraOrbitDistance,universeLens} from '@/core/map/mapExploration';
 
-export function CameraRig({ control, reduceMotion }: { control: MutableRefObject<MapCameraControl>; reduceMotion: boolean }) {
+export function CameraRig({ control, reduceMotion, framing }: { framing:{points:readonly {position:{x:number;y:number;z:number}}[];fit:number;aspect:number;pad:number}|null; control: MutableRefObject<MapCameraControl>; reduceMotion: boolean }) {
   const { camera } = useThree();
   const currentTarget = useRef(new Vector3(0, 0, 0));
   const target = useRef(new Vector3(0, 0, 0));
@@ -26,6 +26,12 @@ export function CameraRig({ control, reduceMotion }: { control: MutableRefObject
     camera.position.lerp(desired.current, easing);
     currentTarget.current.lerp(target.current, easing);
     camera.lookAt(currentTarget.current);
+    const lens=framing?universeLens(framing.points,c.target,framing.fit,framing.aspect,c.yaw,pitch,framing.pad):1;
+    const next=reduceMotion?lens:camera.zoom+(lens-camera.zoom)*easing;
+    if(Math.abs(camera.zoom-next)>.00001){
+      camera.zoom=next;
+      camera.updateProjectionMatrix();
+    }
   });
   return null;
 }
