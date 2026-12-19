@@ -716,6 +716,13 @@ try{
  await text('Filter signature colour').click();
  await label('Filter signature colour Amethyst violet').click();
  await quickQuery('symbolid:water form:rift hue:violet');
+ const signatureTotal=page.getByTestId('signature-total').filter({visible:true}).first();
+ assert.match(await signatureTotal.innerText(),/^\d+ dreams? match/);
+ await label('Clear shape and colour').click();
+ await quickQuery('symbolid:water');
+ await label('Filter astral form Fractured rift').click();
+ await label('Filter signature colour Amethyst violet').click();
+ await quickQuery('symbolid:water form:rift hue:violet');
  await label('Any signature colour').click();
  await text('Hide signature colours').click();
  await label('Any astral form').click();
