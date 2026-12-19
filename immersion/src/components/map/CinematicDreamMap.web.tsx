@@ -1,3 +1,4 @@
+import {skyProjection} from './nebulaShaders';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
 import { Canvas,useFrame,useThree } from '@react-three/fiber';
@@ -48,10 +49,11 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,liminalSky=0,liminalBodies=0,relicBodies=0;
+  let compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,skyLens=0,starLens=0,ribbonHeight=0,liminalSky=0,liminalBodies=0,relicBodies=0;
   scene.traverse(object=>{
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
+    if((points.material as ShaderMaterial).vertexShader?.includes(skyProjection.trim()))starLens++;
     starBatches++;starCount+=points.geometry.getAttribute('position').count;
     const layer=points.geometry.getAttribute('starLayer');
     if(layer)for(let i=0;i<layer.count;i++)if(layer.getX(i)>.5)spatialStars++;
@@ -60,11 +62,12 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
    if(points.isPoints&&points.name==='dream-wake-field'){wakeBatches++;wakeCount+=points.geometry.getAttribute('position').count;}
    if(points.isPoints&&points.geometry.getAttribute('pulseRadius')){pulseBatches++;pulseCount+=points.geometry.getAttribute('pulseRadius').count;}
    const mesh=object as Mesh;if(!mesh.isMesh)return;
-   if(mesh.geometry.getAttribute('ribbonMeta')){ribbonBatches++;ribbonCount+=Number(mesh.geometry.userData.ribbonCount)||0;ribbonAnimated+=Number((mesh.material as ShaderMaterial).uniforms?.uAnimate?.value)||0;}
+   if(mesh.geometry.getAttribute('ribbonMeta')){ribbonHeight=Number((mesh.material as ShaderMaterial).uniforms?.uHeight?.value)||0;ribbonBatches++;ribbonCount+=Number(mesh.geometry.userData.ribbonCount)||0;ribbonAnimated+=Number((mesh.material as ShaderMaterial).uniforms?.uAnimate?.value)||0;}
    if(mesh.geometry.getAttribute('fieldStrength')){formationBatches++;formationCount+=Number(mesh.geometry.userData.formationCount)||0;}
    for(const item of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
     const candidate=item as ShaderMaterial;
     if(!candidate?.isShaderMaterial)continue;
+    if(candidate.uniforms?.uRealm&&candidate.vertexShader.includes(skyProjection.trim()))skyLens++;
     if(candidate.uniforms?.uRealm?.value===0&&candidate.fragmentShader.includes('vec3 liminalVeil('))liminalSky++;
     if(!candidate.uniforms?.uFinish)continue;
     if(candidate.uniforms.uFinish.value===0&&candidate.fragmentShader.includes('Liminal collection:'))liminalBodies++;
@@ -73,7 +76,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({skyLens,starLens,ribbonHeight,expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });

@@ -1,10 +1,16 @@
 import {nebulaOctaveCount} from '@/core/map/nebulaProfile';
+export const skyProjection = `
+    // Keep the infinite sky at the neutral 54 degree vertical field.
+    // The adaptive lens magnifies the map and its nearby dust only.
+    clip.xy *= 1.9626105 / max(.001,projectionMatrix[1][1]);
+`;
 export const vertexShader = `
   varying vec3 vPosition;
   void main() {
     vPosition = position;
     // Infinite sky: camera rotation only. Never fly outside the atmosphere.
     vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+    ${skyProjection}
     gl_Position = clip.xyww;
   }
 `;
@@ -113,6 +119,28 @@ export function createFragmentShader(octaves: number): string {
       // Extremely sparse tiny bright flecks on the lit folds only; the real
       // 3D star field still owns the astronomical points and depth parallax.
       col+=silver*fragments*(.045*mantle+.025*under)*broken;
+      // Backlight the existing broken banks with narrow strands of gas.
+      // Work on the sphere, reusing all three turbulence scales.
+      float wisp=a+.043+.055*sin(longitude*2.0+fog*3.1)
+        +.018*(fine-.5)+.009*(grain-.5);
+      float veins=abs(wisp+.015*sin(93.*wisp+fine*3.5+fog*7.));
+      float rimLight=exp(-veins*63.)*arc;
+      float eddy=smoothstep(.22,.75,fog+.36*grain-.15);
+      col+=mix(mineral,jade,eddy)*rimLight*(.22+.82*fragments+.41*eddy);
+      col+=silver*exp(-veins*320.)*broken*arc*(.06+.15*grain);
+      float smoke=smoothstep(.32,.77,fog*.47+fine*.31+grain*.22);
+      float river=exp(-abs(b-.05+.052*fog+.018*fine)*24.)*counter;
+      col+=mix(dusk,jade,.64)*river*smoke*(.20+.48*whisker);
+      col+=mix(silver,jade,.48)*fragments*(.18*under+.27*mantle);
+      // Sparse pinpricks embedded in the cloud banks. The envelope
+      // vanishes before every cell boundary, including at the poles.
+      vec3 cell=d*109.;
+      float seed=hash(floor(cell)+vec3(11.,7.,3.));
+      vec3 delta=fract(cell)-.5;
+      float mote=1.-smoothstep(.002,.060,dot(delta,delta));
+      float cluster=clamp(1.7*mantle+1.4*under+.23*density,0.,1.);
+      col+=mix(silver,vec3(.96,.77,.57),seed)*cluster*mote*
+        smoothstep(.74,1.,seed)*(.15+.74*grain);
       // The occultation is fixed to the sky, independent of map scale and
       // dream positions. Chord distance discards the antipode and avoids a
       // seam at the longitude cut. Reuse the veil's existing noise samples.

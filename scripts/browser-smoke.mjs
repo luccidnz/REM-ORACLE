@@ -847,9 +847,10 @@ try{
   const nodes=[...document.querySelectorAll('canvas[data-rem-oracle-renderer="universe"][data-rem-oracle-active="true"]')].filter(n=>n.getBoundingClientRect().width>0&&n.getBoundingClientRect().height>0);
   if(nodes.length!==1)return false;
   const p=JSON.parse(nodes[0].getAttribute('data-rem-oracle-finish-observed')||'null');
-  return p&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
+  return p&&p.skyLens===1&&p.starLens===1&&p.ribbonHeight>1&&p.starBatches===1&&p.starCount>0&&p.spatialStars>0&&p.spatialStars<p.starCount&&p.depthGain>0&&p.ribbonBatches===1&&p.ribbonCount>0&&p.ribbonCount<=5&&p.wakeBatches===1&&p.wakeCount===108&&p.liminalSky===1&&p.relicBodies===p.count&&p.count>0?p:false;
  },null,{timeout:30000});
  const sky=await celestialReport.jsonValue();await celestialReport.dispose();
+ step('Neutral sky and star projections mounted with ribbon height '+sky.ribbonHeight);
  step('Mounted celestial composition: '+sky.spatialStars+' depth stars, '+sky.ribbonCount+' ribbons, '+sky.wakeCount+' dream-specific wake particles in one batch');
  await page.waitForTimeout(1500);await capture('demo-universe');await capture('celestial-depth-balanced');await capture('celestial-canopy-wakes');await capture('liminal-veil-universe');await capture('living-relics-universe');
  // Verify mounted particle geometry, not just a stored motion preference.
