@@ -78,3 +78,27 @@ export function placeHorizonRoutes(routes:readonly ProjectedRoute[],width:number
  }
  return result;
 }
+
+// Scene order is separate from genuine links and the reversible visit history.
+export function dreamStep<T extends {id:string}>(scene:readonly T[],id:string|null,direction:-1|1){
+  if(!scene.length)return null;
+  const index=scene.findIndex(d=>d.id===id);
+  if(index<0)return scene[direction===1?0:scene.length-1];
+  return scene.length===1?null:scene[(index+direction+scene.length)%scene.length];
+}
+
+export function immersiveKey(event:{
+  key:string;altKey:boolean;ctrlKey:boolean;metaKey:boolean;shiftKey:boolean;
+  repeat:boolean;defaultPrevented:boolean;isComposing:boolean;
+}){
+  if(event.defaultPrevented||event.isComposing||event.repeat||event.altKey||event.ctrlKey||event.metaKey||
+     (event.shiftKey&&event.key!=='+'))return null;
+  switch(event.key){
+    case 'ArrowLeft':return 'previous';
+    case 'ArrowRight':return 'next';
+    case '+':case '=':return 'in';
+    case '-':return 'out';
+    case 'Escape':return 'exit';
+    default:return null;
+  }
+}
