@@ -253,6 +253,15 @@ try{
  await page.emulateMedia({reducedMotion:'no-preference'});
  await page.setViewportSize({width:480,height:300});
  await label('Enter dream portal').click();
+ const portalActions=page.getByTestId('portal-actions').filter({visible:true}).first();
+ const checkPortalButtons=async()=>{
+  for(const name of ['Cancel','Enter now']){
+   const rect=await portalActions.getByRole('button',{name,exact:true}).boundingBox();
+   assert.ok(rect&&rect.height>=44&&rect.x>=0&&rect.y>=0&&rect.x+rect.width<=page.viewportSize().width+1&&rect.y+rect.height<=page.viewportSize().height+1,'Portal action fits '+name);
+  }
+ };
+ await portalActions.waitFor();await checkPortalButtons();
+ await capture('portal-landscape');
  await page.getByTestId('portal-actions').filter({visible:true}).first().getByRole('button',{name:'Cancel',exact:true}).click();
  await page.getByTestId('portal-actions').filter({visible:true}).first().waitFor({state:'hidden'});
  await page.waitForTimeout(1300);
@@ -261,6 +270,8 @@ try{
  await label('Enter dream portal').click();
  await text('Enter now').waitFor({state:'visible'});
  await page.getByTestId('portal-astral-field').filter({visible:true}).first().waitFor();
+ await page.getByTestId('portal-chamber').filter({visible:true}).first().waitFor();
+ await checkPortalButtons();
  await capture('portal');
  await waitText('Browser smoke ocean');
  await page.emulateMedia({reducedMotion:'reduce'});
