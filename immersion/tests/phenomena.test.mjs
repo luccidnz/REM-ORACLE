@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {derivePhenomena,phenomenonStep,evidenceStep} from '../.core-build/src/core/map/phenomena.js';
+import {derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths} from '../.core-build/src/core/map/phenomena.js';
 const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
 test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
  const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
@@ -26,4 +26,25 @@ test('events are bounded and only refer to visible dreams',()=>{
  const ds=Array.from({length:70},(_,i)=>dream(String(i),new Date(Date.UTC(2020,0,1+i*31)).toISOString().slice(0,10),['water']));
  Object.freeze(ds);const events=derivePhenomena(ds);assert.equal(events.length,12);
  for(const e of events)for(const id of e.ids)assert.ok(ds.some(d=>d.id===id));
+});
+
+test('survey is bounded, stable and does not pile multiple beacons onto an anchor',()=>{
+ const es=derivePhenomena(Array.from({length:16},(_,i)=>dream(String(i),new Date(Date.UTC(2020,0,1+i*31)).toISOString().slice(0,10),['water'],true)));
+ const survey=phenomenonBeacons(es,99);assert.equal(survey.length,6);
+ assert.equal(new Set(survey.map(x=>x.id)).size,survey.length);
+ assert.deepEqual(phenomenonBeacons(es,0),[]);
+ assert.equal(phenomenonBeacons(es,2).length,2);
+ assert.deepEqual(phenomenonBeacons(es),survey);
+});
+test('passages bend without displacing or inventing their evidence endpoints',()=>{
+ const d=(id,x,y,z)=>({id,position:{x,y,z}});
+ const ds=[d('a',0,0,0),d('b',5,0,0),d('c',5,5,0)];
+ const e={key:'a unique event',kind:'lucid',ids:['a','b','c']};
+ const paths=phenomenonPaths(e,ds);assert.equal(paths.length,2);
+ assert.deepEqual(paths[0].points[0],[0,0,0]);assert.deepEqual(paths[0].points[3],[5,0,0]);
+ assert.notEqual(paths[0].points[1][2],0);
+ assert.deepEqual(phenomenonPaths(e,ds.slice().reverse()),paths);
+ assert.equal(phenomenonPaths(e,ds.slice(0,2)).length,1);
+ assert.deepEqual(phenomenonPaths(e,[d('a',0,0,0),d('b',0,0,0),d('c',0,NaN,0)]),[]);
+ for(const path of paths)assert.ok(path.points.flat().every(Number.isFinite));
 });
