@@ -344,7 +344,7 @@ export default function DreamMapScreen() {
       {comparing&&mode!=='timeline'&&sceneDreams.length>0?<View testID="material-comparison" style={[styles.comparePanel,compactLandscape&&{padding:5,gap:2}]}><Text style={styles.atlasText}>Live material comparison · same dream shapes</Text><View style={styles.compareRow}>{MATERIALS.map(m=><Pressable key={m} accessibilityRole="button" accessibilityLabel={'Preview '+FINISH_LABELS[m]} accessibilityState={{selected:materialPreview===m}} onPress={()=>setMaterialPreview(m)} style={[styles.compareButton,materialPreview===m&&styles.modeActive]}><Text style={styles.atlasText}>{FINISH_LABELS[m]}</Text></Pressable>)}</View><View style={styles.compareRow}><Pressable accessibilityRole="button" onPress={()=>{setMaterialPreview(null);setStudioOpen(true);}} style={styles.compareButton}><Text style={styles.atlasText}>Cancel preview</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{if(materialPreview)universe.update({material:materialPreview});setMaterialPreview(null);setStudioOpen(true);}} style={[styles.compareButton,styles.modeActive]}><Text style={styles.atlasText}>Apply material</Text></Pressable></View><Text style={styles.hintText}>Preview only until Apply. Motion is paused for comparison.</Text></View>:null}
       {!quiet&&!comparing?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter,inlineLandscape&&styles.inlineFooter]}>
         {selectedDream&&phenomenonActive&&!wideMap&&!phenomenonDetails?<View testID="dream-focus" style={styles.compactEncounterFocus}>
-          <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={()=>setPortalId(selectedDream.id)} style={styles.compactEncounterTitle}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={()=>setPortalId(selectedDream.id)} style={[styles.compactEncounterTitle,compactLandscape&&{flexBasis:64}]}>
             <Text numberOfLines={1} style={styles.compactEncounterName}>{selectedDream.title}</Text>
             <Text numberOfLines={1} style={styles.focusMeta}>{selectedDream.isLucid?'Lucid · ':''}Tap to enter dream</Text>
           </Pressable>
@@ -470,7 +470,7 @@ export default function DreamMapScreen() {
           </ScrollView>
         ) : null}
         </View>
-        {sidePanel?<ScrollView testID="landscape-control-panel" style={[styles.landscapeRail,{width:sideWidth},wideMap&&{padding:8}]} contentContainerStyle={{paddingBottom:4}} nestedScrollEnabled showsVerticalScrollIndicator>{mapControls}</ScrollView>:null}
+        {sidePanel?<ScrollView testID="landscape-control-panel" style={[styles.landscapeRail,{width:compactLandscape&&phenomenonActive&&width>=600?212:sideWidth},wideMap&&{padding:8}]} contentContainerStyle={{paddingBottom:4}} nestedScrollEnabled showsVerticalScrollIndicator>{mapControls}</ScrollView>:null}
       </View>
       {inlineLandscape?<View testID="landscape-inline-controls" style={styles.inlineControls}>{mapControls}</View>:!compactLandscape&&!sidePanel?(immersiveActive?<View testID="immersive-camera-overlay" pointerEvents="box-none" style={[styles.immersiveBottom,{bottom:insets.bottom,left:insets.left,right:insets.right}]}>{mapControls}</View>:mapControls):null}
       <Modal visible={controlsExpanded} transparent animationType="fade" onRequestClose={()=>setControlsExpanded(false)}>
