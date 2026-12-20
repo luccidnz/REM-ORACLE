@@ -52,9 +52,11 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let phenomenonGates=0,compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,skyLens=0,starLens=0,ribbonHeight=0,liminalSky=0,liminalBodies=0,relicBodies=0;
+  let phenomenonGates=0,phenomenonBeacons=0,phenomenonPassages=0,compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,skyLens=0,starLens=0,ribbonHeight=0,liminalSky=0,liminalBodies=0,relicBodies=0;
   scene.traverse(object=>{
    if(object.name.startsWith('phenomenon-'))phenomenonGates++;
+   if(object.name==='dream-beacon')phenomenonBeacons++;
+   if(object.name==='dream-passage')phenomenonPassages++;
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
     if((points.material as ShaderMaterial).vertexShader?.includes(skyProjection.trim()))starLens++;
@@ -80,7 +82,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({phenomenonGates,skyLens,starLens,ribbonHeight,expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({phenomenonGates,phenomenonBeacons,phenomenonPassages,skyLens,starLens,ribbonHeight,expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -306,9 +308,13 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const travelPhenomenon=(id:string)=>{
     const target=dreams.find(d=>d.id===id);if(target)focusDream(target);
   };
+  const discoverPhenomenon=(key:string)=>{
+    const next=phenomena.find(p=>p.key===key);
+    if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
+  };
   const nextPhenomenon=()=>{
     const next=phenomenonStep(phenomena,phenomenonKey);
-    if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
+    if(next)discoverPhenomenon(next.key);
   };
   const retryRenderer = () => {
     onRendererStatus?.('waiting');
@@ -352,11 +358,11 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
-          {showPhenomena&&phenomenon?<PhenomenonField event={phenomenon} dreams={dreams} reduceMotion={reduceMotion} onTravel={travelPhenomenon}/>:null}
+          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
-          <MaterialFrameProbe active={active} material={material} scope={(showPhenomena?phenomenon?.key??'none':'none')+':'+theme.key+':'+renderProfile.nebulaOctaves+':'+rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
+          <MaterialFrameProbe active={active} material={material} scope={(showPhenomena?phenomenon?.key??phenomena.map(p=>p.key).join('|'):'none')+':'+theme.key+':'+renderProfile.nebulaOctaves+':'+rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
