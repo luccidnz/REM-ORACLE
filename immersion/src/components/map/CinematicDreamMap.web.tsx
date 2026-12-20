@@ -30,7 +30,7 @@ import {batteryOrbFragment,batteryBatchOrbFragment} from './astralMaterials';
 import { MATERIALS,type UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 import {bindPhenomenonField} from './PhenomenonField';
-import {derivePhenomena,evidenceStep,phenomenonStep,phenomenonColours} from '@/core/map/phenomena';
+import {derivePhenomena,evidenceStep,phenomenonStep,phenomenonColours,passageSurvey} from '@/core/map/phenomena';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
@@ -151,6 +151,12 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const phenomenon=phenomena.find(p=>p.key===phenomenonKey);
   const showPhenomena=active&&!comparisonMode&&!showHorizon;
   const encounterOpen=Boolean(showPhenomena&&phenomenon);
+  const [surveyKey,setSurveyKey]=useState<string|null>(null);
+  const survey=useMemo(()=>encounterOpen&&phenomenon?passageSurvey(phenomenon,dreams):null,[encounterOpen,phenomenon,dreams]);
+  const routeFrame=useMemo(()=>survey&&surveyKey===phenomenon?.key&&selectedDreamId&&phenomenon?.ids.includes(selectedDreamId)
+    ?{...fitDreamBounds(survey.points,width,height,1.65),yaw:survey.yaw}:null,
+    [survey,surveyKey,phenomenon,selectedDreamId,width,height]);
+  useEffect(()=>{if(!routeFrame&&surveyKey)setSurveyKey(null);},[routeFrame,surveyKey]);
   useEffect(()=>{onPhenomenonActiveChange?.(encounterOpen);return()=>onPhenomenonActiveChange?.(false);},[encounterOpen,onPhenomenonActiveChange]);
   useEffect(()=>{if(!showPhenomena||!phenomenon)setPhenomenonKey(null);},[showPhenomena,phenomenon]);
   const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
@@ -216,10 +222,20 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   }, [clearAutoResume,overview,drift,reduceMotion,active,focusedConstellation,selectedDreamId]);
 
   useEffect(() => {
-    const identity=JSON.stringify([sceneKey,selectedDreamId,focusedConstellation]);
+    const identity=JSON.stringify([sceneKey,selectedDreamId,focusedConstellation,routeFrame?surveyKey:null]);
     const key=identity+';'+width+';'+height;
     if(lastFrame.current===key)return;
     lastFrame.current=key;
+    if(routeFrame){
+      clearAutoResume();
+      control.current.autoDrift=false;
+      control.current.target=routeFrame.target;
+      control.current.distance=routeFrame.distance;
+      control.current.yaw=routeFrame.yaw;
+      control.current.pitch=.12;
+      lastFit.current=null;
+      return;
+    }
     const fit=selectedDreamId?focusedDistance:(groupFrame??overview).distance;
     const previous=lastFit.current;
     lastFit.current={identity,distance:fit};
@@ -241,7 +257,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
     control.current.autoDrift = false;
     control.current.target = [selected.position.x, selected.position.y, selected.position.z];
     control.current.distance = focusedDistance;
-  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation,overview]);
+  }, [clearAutoResume, dreams, resetView, selectedDreamId,groupFrame,focusedDistance,sceneKey,width,height,focusedConstellation,overview,routeFrame,surveyKey]);
   useEffect(()=>{control.current.autoDrift=active&&drift&&!reduceMotion&&!selectedDreamId&&!focusedConstellation;},[active,drift,reduceMotion,selectedDreamId,focusedConstellation]);
 
   useEffect(()=>{
@@ -301,6 +317,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   );
 
   const focusDream = (dream: DreamRecord) => {
+    setSurveyKey(null);
     clearAutoResume();
     control.current.autoDrift = false;
     control.current.target = [dream.position.x, dream.position.y, dream.position.z];
@@ -365,7 +382,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
-          {onPerformanceSample?<CameraContinuityProbe control={control} fit={selectedDreamId?focusedDistance:(groupFrame??overview).distance} width={width} height={height} sequence={handledCommand} active={active}/>:null}
+          {onPerformanceSample?<CameraContinuityProbe control={control} fit={routeFrame?.distance??(selectedDreamId?focusedDistance:(groupFrame??overview).distance)} width={width} height={height} sequence={handledCommand} active={active}/>:null}
           <MaterialFrameProbe active={active} material={material} scope={JSON.stringify(!showPhenomena?['hidden']:phenomenon?['encounter',phenomenon.key]:['survey',phenomena.map(p=>p.key)])+':'+theme.key+':'+renderProfile.nebulaOctaves+':'+rendererKey+':'+sceneKey+':'+selectedDreamId+':'+batchQuality+':'+reduceMotion +':'+drift+':'+waves+':'+connections.length+':'+focusedConstellation+':'+JSON.stringify(constellationGroups?.map(g=>[g.key,g.ids])??[])}/>
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
@@ -381,7 +398,8 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           <Text numberOfLines={2} style={styles.phenomenonDetail}>{phenomenon.detail}</Text>
         </View>
         <View style={styles.phenomenonRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel →</Text></Pressable>
+          {survey&&selectedDreamId&&phenomenon.ids.includes(selectedDreamId)?<Pressable accessibilityRole="button" accessibilityLabel={routeFrame?'Focus current dream':'Show full dream route'} accessibilityState={{selected:Boolean(routeFrame)}} onPress={()=>setSurveyKey(routeFrame?null:phenomenon.key)} style={[styles.phenomenonButton,routeFrame&&{borderColor:phenomenonColours[phenomenon.kind]}]}><Text style={styles.phenomenonText}>{routeFrame?'Focus':'Route'}</Text></Pressable>:null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel</Text></Pressable>
           {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream phenomena" onPress={()=>setPhenomenonKey(null)} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>×</Text></Pressable>
         </View>
@@ -399,7 +417,7 @@ const styles = StyleSheet.create({
  phenomenonTitle:{fontSize:14,fontWeight:'700'},
  phenomenonDetail:{color:'#C5D5DD',fontSize:12},
  phenomenonRow:{flexDirection:'row',flexWrap:'wrap',gap:4,flexShrink:1,maxWidth:'100%'},
- phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:9,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
+ phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:6,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
  phenomenonText:{fontSize:12,color:'#C9F3ED',fontWeight:'600'},
 });
 
