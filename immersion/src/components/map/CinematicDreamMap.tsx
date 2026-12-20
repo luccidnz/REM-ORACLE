@@ -240,9 +240,13 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const travelPhenomenon=(id:string)=>{
     const target=dreams.find(d=>d.id===id);if(target)focusDream(target);
   };
+  const discoverPhenomenon=(key:string)=>{
+    const next=phenomena.find(p=>p.key===key);
+    if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
+  };
   const nextPhenomenon=()=>{
     const next=phenomenonStep(phenomena,phenomenonKey);
-    if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
+    if(next)discoverPhenomenon(next.key);
   };
   const retryRenderer = () => {
     onRendererStatus?.('waiting');
@@ -284,7 +288,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
-          {showPhenomena&&phenomenon?<PhenomenonField event={phenomenon} dreams={dreams} reduceMotion={reduceMotion} onTravel={travelPhenomenon}/>:null}
+          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
