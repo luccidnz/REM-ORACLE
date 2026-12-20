@@ -544,6 +544,17 @@ try{
  await capture('phenomenon-survey');
  await label('Explore dream phenomena').click();
  await page.getByTestId('phenomenon-controls').getByText('Motif genesis',{exact:true}).waitFor();
+ const activeDock=page.getByTestId('phenomenon-controls').filter({visible:true}).first();
+ await label('Expand dream details').waitFor();
+ const renderBounds=await page.getByTestId('map-render-surface').filter({visible:true}).first().boundingBox();
+ const dockBounds=await activeDock.boundingBox();
+ assert.ok(renderBounds&&dockBounds&&renderBounds.y+renderBounds.height<=dockBounds.y+1,'Active encounter dock must not overlap 3D surface');
+ const compactFocus=await page.getByTestId('dream-focus').filter({visible:true}).first().boundingBox();
+ assert.ok(compactFocus&&compactFocus.height<=90,'Portrait encounter keeps dream focus collapsed');
+ await label('Expand dream details').click();
+ await label('Minimise dream details').waitFor();
+ await label('Minimise dream details').click();
+ await label('Expand dream details').waitFor();
  await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1;}catch{return false;}}));
  const phenomenonFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
  const wasOcean=await phenomenonFocus.getByText('Browser smoke ocean',{exact:true}).isVisible();
