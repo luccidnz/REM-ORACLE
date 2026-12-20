@@ -88,3 +88,20 @@ export function phenomenonPaths(event:Phenomenon,dreams:readonly PlacedDream[]):
  }
  return output;
 }
+
+// Fit the visible evidence and the bends of its passages. Face the widest
+// horizontal span side-on so a deep route does not collapse into one dot.
+export function passageSurvey(event:Phenomenon,dreams:readonly PlacedDream[]){
+ if(event.ids.length<2||event.ids.length>3||new Set(event.ids).size!==event.ids.length)return null;
+ const paths=phenomenonPaths(event,dreams);
+ if(paths.length!==event.ids.length-1)return null;
+ const points=paths.flatMap(p=>p.points.map(([x,y,z])=>({position:{x,y,z}})));
+ if(points.some(p=>!Object.values(p.position).every(Number.isFinite)))return null;
+ const anchors=[paths[0]!.points[0],...paths.map(p=>p.points[3])];
+ let yaw=0,widest=0;
+ for(const a of anchors)for(const b of anchors){
+  const dx=b[0]-a[0],dz=b[2]-a[2],span=Math.hypot(dx,dz);
+  if(span>widest){widest=span;yaw=Math.atan2(-dz,dx);}
+ }
+ return {points,yaw};
+}

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths} from '../.core-build/src/core/map/phenomena.js';
+import {derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
 const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
 test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
  const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
@@ -47,4 +47,23 @@ test('passages bend without displacing or inventing their evidence endpoints',()
  assert.equal(phenomenonPaths(e,ds.slice(0,2)).length,1);
  assert.deepEqual(phenomenonPaths(e,[d('a',0,0,0),d('b',0,0,0),d('c',0,NaN,0)]),[]);
  for(const path of paths)assert.ok(path.points.flat().every(Number.isFinite));
+});
+
+test('route overview includes all bends and faces a depth-only passage side-on',()=>{
+ const e={key:'rift',kind:'return',ids:['a','b']};
+ const ds=[{id:'a',position:{x:0,y:0,z:-6}},{id:'b',position:{x:0,y:0,z:8}},{id:'other',position:{x:100,y:100,z:100}}];
+ const frame=passageSurvey(e,ds);
+ assert.ok(Math.abs(Math.cos(frame.yaw))<1e-8);
+ assert.deepEqual(frame.points.map(p=>Object.values(p.position)),phenomenonPaths(e,ds)[0].points);
+ assert.deepEqual(passageSurvey(e,ds.slice().reverse()),frame);
+ assert.equal(passageSurvey(e,ds.slice(1)),null);
+ assert.equal(passageSurvey({...e,ids:['a','a']},ds),null);
+});
+test('three-dream route frames both legs, rejects invalid positions and keeps the scene intact',()=>{
+ const e={key:'bloom',kind:'lucid',ids:['a','b','c']};
+ const ds=e.ids.map((id,i)=>({id,position:{x:i,y:i*2,z:0}}));
+ const before=structuredClone(ds);
+ assert.equal(passageSurvey(e,ds).points.length,8);
+ assert.deepEqual(ds,before);
+ ds[1].position.x=NaN;assert.equal(passageSurvey(e,ds),null);
 });
