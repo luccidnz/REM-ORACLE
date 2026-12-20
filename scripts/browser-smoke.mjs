@@ -546,6 +546,19 @@ try{
  await page.getByTestId('phenomenon-controls').getByText('Motif genesis',{exact:true}).waitFor();
  const activeDock=page.getByTestId('phenomenon-controls').filter({visible:true}).first();
  await label('Expand dream details').waitFor();
+ for(const viewport of [{width:320,height:640},{width:700,height:260},{width:412,height:840}]){
+  await page.setViewportSize(viewport);
+  await page.waitForFunction(()=>{
+   const visible=id=>[...document.querySelectorAll('[data-testid="'+id+'"]')].find(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0);
+   const dock=visible('phenomenon-controls'),surface=visible('map-render-surface');
+   if(!dock||!surface)return false;
+   const d=dock.getBoundingClientRect(),s=surface.getBoundingClientRect();
+   return s.bottom<=d.top+1&&d.bottom<=innerHeight+1&&d.right<=innerWidth+1&&s.height>=60;
+  });
+  await label('Travel to next phenomenon evidence dream').click({trial:true});
+  await label('Close dream phenomena').click({trial:true});
+  await capture('phenomenon-layout-'+viewport.width+'x'+viewport.height);
+ }
  const renderBounds=await page.getByTestId('map-render-surface').filter({visible:true}).first().boundingBox();
  const dockBounds=await activeDock.boundingBox();
  assert.ok(renderBounds&&dockBounds&&renderBounds.y+renderBounds.height<=dockBounds.y+1,'Active encounter dock must not overlap 3D surface');
