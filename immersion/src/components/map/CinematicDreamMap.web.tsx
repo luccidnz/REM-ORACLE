@@ -124,13 +124,14 @@ interface Props {
   themeKey: MapThemeKey;
   onSelectDream: (dream: DreamRecord) => void;
   onClearSelection?: () => void;
+  onPhenomenonActiveChange?:(active:boolean)=>void;
   onFocusFormation?:(key:string)=>void;
   onPerformanceSample?:((m:FrameMetrics)=>void)|undefined;
   performanceScope?:string;
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onPhenomenonActiveChange,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -149,6 +150,8 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const [phenomenonKey,setPhenomenonKey]=useState<string|null>(null);
   const phenomenon=phenomena.find(p=>p.key===phenomenonKey);
   const showPhenomena=active&&!comparisonMode&&!showHorizon;
+  const encounterOpen=Boolean(showPhenomena&&phenomenon);
+  useEffect(()=>{onPhenomenonActiveChange?.(encounterOpen);return()=>onPhenomenonActiveChange?.(false);},[encounterOpen,onPhenomenonActiveChange]);
   useEffect(()=>{if(!showPhenomena||!phenomenon)setPhenomenonKey(null);},[showPhenomena,phenomenon]);
   const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
   useEffect(()=>{if(!showLabels)setLabels([]);},[showLabels]);
@@ -322,7 +325,8 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   };
 
   return (
-    <View onLayout={e=>{const {width:w,height:h}=e.nativeEvent.layout;if(w>0&&h>0)setSceneSize(old=>old.width===w&&old.height===h?old:{width:w,height:h});}} style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
+    <View style={styles.fill}>
+    <View testID="map-render-surface" onLayout={e=>{const {width:w,height:h}=e.nativeEvent.layout;if(w>0&&h>0)setSceneSize(old=>old.width===w&&old.height===h?old:{width:w,height:h});}} style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
       <DreamMapErrorBoundary
         resetKey={rendererKey}
         onError={(error) => {setLabels([]);onRendererStatus?.('error', error.message);}}
@@ -367,19 +371,21 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+dprScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
-      {showPhenomena&&phenomena.length>0?<View testID="phenomenon-controls" pointerEvents="box-none" style={[styles.phenomena,{top:Math.max(8,horizonTop+8)}]}>
-        {phenomenon?<View style={styles.phenomenonPanel}>
-          <Text accessibilityLiveRegion="polite" style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{phenomenon.title}</Text>
-          <Text numberOfLines={2} style={styles.phenomenonDetail}>{phenomenon.detail}</Text>
-          <View style={styles.phenomenonRow}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel →</Text></Pressable>
-            {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Close dream phenomena" onPress={()=>setPhenomenonKey(null)} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>×</Text></Pressable>
-          </View>
-        </View>:<Pressable accessibilityRole="button" accessibilityLabel="Explore dream phenomena" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>✧ Phenomena · {phenomena.length}</Text></Pressable>}
-      </View>:null}
+      {showPhenomena&&!encounterOpen&&phenomena.length>0?<View testID="phenomenon-controls" pointerEvents="box-none" style={[styles.phenomena,{top:Math.max(8,horizonTop+8)}]}><Pressable accessibilityRole="button" accessibilityLabel="Explore dream phenomena" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>✧ Phenomena · {phenomena.length}</Text></Pressable></View>:null}
       {showHorizon&&horizonSnapshot?.scope===horizonScope?<HorizonOverlay routes={horizonSnapshot.routes} onTravel={id=>{const dream=dreams.find(d=>d.id===id);if(dream&&horizon?.some(r=>r.id===id))focusDream(dream);}}/>:null}
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
+    </View>
+      {encounterOpen&&phenomenon?<View testID="phenomenon-controls" style={[styles.encounterDock,horizonTop>0&&[styles.immersiveEncounter,{bottom:horizonBottom+8}]]}>
+        <View style={styles.encounterCopy}>
+          <Text accessibilityLiveRegion="polite" style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{phenomenon.title}</Text>
+          <Text numberOfLines={2} style={styles.phenomenonDetail}>{phenomenon.detail}</Text>
+        </View>
+        <View style={styles.phenomenonRow}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel →</Text></Pressable>
+          {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
+          <Pressable accessibilityRole="button" accessibilityLabel="Close dream phenomena" onPress={()=>setPhenomenonKey(null)} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>×</Text></Pressable>
+        </View>
+      </View>:null}
     </View>
   );
 }
@@ -387,10 +393,12 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
 const styles = StyleSheet.create({
  fill:{flex:1,backgroundColor:'#03030A'},
  phenomena:{position:'absolute',right:8,maxWidth:'80%',alignItems:'flex-end'},
- phenomenonPanel:{width:220,maxWidth:'100%',padding:8,borderRadius:12,borderColor:'#76CFD080',borderWidth:1,backgroundColor:'#081722F5',gap:5},
+ encounterDock:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:5,borderTopWidth:1,borderColor:'#76CFD080',backgroundColor:'#081722'},
+ immersiveEncounter:{position:'absolute',left:8,right:8,borderWidth:1,borderRadius:12,backgroundColor:'#081722ED'},
+ encounterCopy:{flexGrow:1,flexBasis:120,minWidth:0,gap:2},
  phenomenonTitle:{fontSize:14,fontWeight:'700'},
  phenomenonDetail:{color:'#C5D5DD',fontSize:12},
- phenomenonRow:{flexDirection:'row',flexWrap:'wrap',gap:4},
+ phenomenonRow:{flexDirection:'row',flexWrap:'wrap',gap:4,flexShrink:1,maxWidth:'100%'},
  phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:9,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
  phenomenonText:{fontSize:12,color:'#C9F3ED',fontWeight:'600'},
 });
