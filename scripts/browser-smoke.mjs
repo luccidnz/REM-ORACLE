@@ -546,7 +546,7 @@ try{
  await page.getByTestId('phenomenon-controls').getByText('Motif genesis',{exact:true}).waitFor();
  const activeDock=page.getByTestId('phenomenon-controls').filter({visible:true}).first();
  await label('Expand dream details').waitFor();
- for(const viewport of [{width:320,height:640},{width:700,height:260},{width:412,height:840}]){
+ for(const viewport of [{width:320,height:640},{width:360,height:644},{width:700,height:260},{width:1366,height:768},{width:412,height:840}]){
   await page.setViewportSize(viewport);
   await page.waitForFunction(()=>{
    const visible=id=>[...document.querySelectorAll('[data-testid="'+id+'"]')].find(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0);
@@ -557,6 +557,13 @@ try{
   });
   await label('Travel to next phenomenon evidence dream').click({trial:true});
   await label('Close dream phenomena').click({trial:true});
+  if(viewport.width===700){
+   await label('Expand dream details').waitFor();
+   const panel=await region('landscape-control-panel');
+   for(const name of ['Expand dream details','Close dream focus']){
+    const b=await label(name).boundingBox();assert.ok(b&&b.y>=panel.y-1&&b.y+b.height<=panel.y+panel.height+1,'Visible landscape action '+name);
+   }
+  }
   await capture('phenomenon-layout-'+viewport.width+'x'+viewport.height);
  }
  const renderBounds=await page.getByTestId('map-render-surface').filter({visible:true}).first().boundingBox();
