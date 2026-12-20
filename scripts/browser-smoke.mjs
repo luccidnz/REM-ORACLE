@@ -539,9 +539,43 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  assert.equal(await horizonMarker.count(),0,'exiting horizon restores the ordinary map');
  step('Horizon real destination, quiet travel, rotated viewport and immersive exit verified');
+ await label('Recentre map').click();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonBeacons===1;}catch{return false;}}));
+ await capture('phenomenon-survey');
  await label('Explore dream phenomena').click();
  await page.getByTestId('phenomenon-controls').getByText('Motif genesis',{exact:true}).waitFor();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2;}catch{return false;}}));
+ const activeDock=page.getByTestId('phenomenon-controls').filter({visible:true}).first();
+ await label('Expand dream details').waitFor();
+ for(const viewport of [{width:320,height:640},{width:360,height:644},{width:700,height:260},{width:1366,height:768},{width:412,height:840}]){
+  await page.setViewportSize(viewport);
+  await page.waitForFunction(()=>{
+   const visible=id=>[...document.querySelectorAll('[data-testid="'+id+'"]')].find(e=>e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0);
+   const dock=visible('phenomenon-controls'),surface=visible('map-render-surface');
+   if(!dock||!surface)return false;
+   const d=dock.getBoundingClientRect(),s=surface.getBoundingClientRect();
+   return s.bottom<=d.top+1&&d.bottom<=innerHeight+1&&d.right<=innerWidth+1&&s.height>=60;
+  });
+  await label('Travel to next phenomenon evidence dream').click({trial:true});
+  await label('Close dream phenomena').click({trial:true});
+  if(viewport.width===700){
+   await label('Expand dream details').waitFor();
+   const panel=await region('landscape-control-panel');
+   for(const name of ['Expand dream details','Close dream focus']){
+    const b=await label(name).boundingBox();assert.ok(b&&b.y>=panel.y-1&&b.y+b.height<=panel.y+panel.height+1,'Visible landscape action '+name);
+   }
+  }
+  await capture('phenomenon-layout-'+viewport.width+'x'+viewport.height);
+ }
+ const renderBounds=await page.getByTestId('map-render-surface').filter({visible:true}).first().boundingBox();
+ const dockBounds=await activeDock.boundingBox();
+ assert.ok(renderBounds&&dockBounds&&renderBounds.y+renderBounds.height<=dockBounds.y+1,'Active encounter dock must not overlap 3D surface');
+ const compactFocus=await page.getByTestId('dream-focus').filter({visible:true}).first().boundingBox();
+ assert.ok(compactFocus&&compactFocus.height<=90,'Portrait encounter keeps dream focus collapsed');
+ await label('Expand dream details').click();
+ await label('Minimise dream details').waitFor();
+ await label('Minimise dream details').click();
+ await label('Expand dream details').waitFor();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1;}catch{return false;}}));
  const phenomenonFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
  const wasOcean=await phenomenonFocus.getByText('Browser smoke ocean',{exact:true}).isVisible();
  await label('Travel to next phenomenon evidence dream').click();
@@ -550,7 +584,7 @@ try{
  await phenomenonFocus.getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('living-phenomena');
  await label('Close dream phenomena').click();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0;}catch{return false;}}));
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0;}catch{return false;}}));
  step('Phenomenon evidence travel and mounted 3D gates verified');
 
  await label('Browse this astral form').click();

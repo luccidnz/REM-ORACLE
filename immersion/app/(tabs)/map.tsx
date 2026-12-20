@@ -108,6 +108,9 @@ export default function DreamMapScreen() {
   const [focusedConstellation,setFocusedConstellation]=useState<string|null>(null);
   const [secondaryMembers,setSecondaryMembers]=useState(false);
   const [portalId,setPortalId]=useState<string|null>(null);
+  const [phenomenonActive,setPhenomenonActive]=useState(false);
+  const [phenomenonDetails,setPhenomenonDetails]=useState(false);
+  useEffect(()=>{setPhenomenonDetails(false);},[phenomenonActive,selectedDreamId]);
   const universe=useUniversePreferences();
   const displayedMaterial=materialPreview??universe.value.material;
   useEffect(()=>{setMaterialPreview(null);},[mode]);
@@ -340,7 +343,14 @@ export default function DreamMapScreen() {
       </View>:null}
       {comparing&&mode!=='timeline'&&sceneDreams.length>0?<View testID="material-comparison" style={[styles.comparePanel,compactLandscape&&{padding:5,gap:2}]}><Text style={styles.atlasText}>Live material comparison · same dream shapes</Text><View style={styles.compareRow}>{MATERIALS.map(m=><Pressable key={m} accessibilityRole="button" accessibilityLabel={'Preview '+FINISH_LABELS[m]} accessibilityState={{selected:materialPreview===m}} onPress={()=>setMaterialPreview(m)} style={[styles.compareButton,materialPreview===m&&styles.modeActive]}><Text style={styles.atlasText}>{FINISH_LABELS[m]}</Text></Pressable>)}</View><View style={styles.compareRow}><Pressable accessibilityRole="button" onPress={()=>{setMaterialPreview(null);setStudioOpen(true);}} style={styles.compareButton}><Text style={styles.atlasText}>Cancel preview</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{if(materialPreview)universe.update({material:materialPreview});setMaterialPreview(null);setStudioOpen(true);}} style={[styles.compareButton,styles.modeActive]}><Text style={styles.atlasText}>Apply material</Text></Pressable></View><Text style={styles.hintText}>Preview only until Apply. Motion is paused for comparison.</Text></View>:null}
       {!quiet&&!comparing?<View testID="map-footer" style={[styles.bottomPanel,compactLandscape&&styles.landscapeFooter,inlineLandscape&&styles.inlineFooter]}>
-        {selectedDream?<ScrollView nestedScrollEnabled scrollEnabled={!wideMap} style={wideMap?{flexGrow:0,minWidth:0}:compactLandscape?{maxHeight:Math.max(100,height*.45),flexGrow:0,minWidth:0}:{maxHeight:Math.max(100,Math.min(200,height*.255))}} keyboardShouldPersistTaps="handled">
+        {selectedDream&&phenomenonActive&&!wideMap&&!phenomenonDetails?<View testID="dream-focus" style={styles.compactEncounterFocus}>
+          <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title} onPress={()=>setPortalId(selectedDream.id)} style={[styles.compactEncounterTitle,compactLandscape&&{flexBasis:64}]}>
+            <Text numberOfLines={1} style={styles.compactEncounterName}>{selectedDream.title}</Text>
+            <Text numberOfLines={1} style={styles.focusMeta}>{selectedDream.isLucid?'Lucid · ':''}Tap to enter dream</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Expand dream details" onPress={()=>setPhenomenonDetails(true)} style={styles.compactEncounterButton}><Text style={styles.linkText}>Details</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close dream focus" onPress={()=>setSelectedDream(null)} style={styles.focusClose}><WebSafeIcon name="close" size={18} color={colours.textMuted}/></Pressable>
+        </View>:selectedDream?<ScrollView nestedScrollEnabled scrollEnabled={!wideMap} style={wideMap?{flexGrow:0,minWidth:0}:compactLandscape?{maxHeight:Math.max(100,height*.45),flexGrow:0,minWidth:0}:{maxHeight:Math.max(100,Math.min(200,height*.255))}} keyboardShouldPersistTaps="handled">
         {!quiet&&selectedDream ? (
           <View testID="dream-focus" style={[styles.focusCard,wideMap&&{flexDirection:"column",alignItems:"stretch"}]}>
             <MoodSeal dreamId={selectedDream.id} size={wideMap?68:44} />
@@ -364,6 +374,7 @@ export default function DreamMapScreen() {
             {previousDream||forwardDream?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>{previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>navigateTrail(-1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream.id)?.title??'Previous dream'}</Text></Pressable>:null}{forwardDream?<Pressable accessibilityRole="button" accessibilityLabel="Forward to next dream in trail" onPress={()=>navigateTrail(1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>{dreamLookup.get(forwardDream.id)?.title??'Next dream'} ›</Text></Pressable>:null}</View>:null}
             </View>
             <View style={[styles.focusActions,wideMap&&{flexDirection:"row"}]}>
+              {phenomenonActive&&!wideMap?<Pressable accessibilityRole="button" accessibilityLabel="Minimise dream details" onPress={()=>setPhenomenonDetails(false)} style={styles.focusClose}><WebSafeIcon name="chevron-down" size={18} color={colours.textMuted}/></Pressable>:null}
               <Pressable accessibilityRole="button" style={styles.focusClose} onPress={() => setSelectedDream(null)} accessibilityLabel="Close dream focus"><WebSafeIcon name="close" size={18} color={colours.textMuted} /></Pressable>
               <Pressable accessibilityRole="button" style={styles.focusEnter} onPress={() => setPortalId(selectedDream.id)} accessibilityLabel="Enter dream portal"><WebSafeIcon name="arrow-forward" size={20} color={colours.white} /></Pressable>
             </View>
@@ -432,6 +443,7 @@ export default function DreamMapScreen() {
         themeKey={mapTheme}
         onSelectDream={dream=>selectDream(dream,immersiveActive||horizonActive)}
         onClearSelection={() => setSelectedDream(null)}
+        onPhenomenonActiveChange={setPhenomenonActive}
         onRendererStatus={updateRendererStatus}
         performanceScope={performanceScope}
         onPerformanceSample={TESTER_TOOLS_ENABLED?recordFrameMetrics:undefined}
@@ -458,7 +470,7 @@ export default function DreamMapScreen() {
           </ScrollView>
         ) : null}
         </View>
-        {sidePanel?<ScrollView testID="landscape-control-panel" style={[styles.landscapeRail,{width:sideWidth},wideMap&&{padding:8}]} contentContainerStyle={{paddingBottom:4}} nestedScrollEnabled showsVerticalScrollIndicator>{mapControls}</ScrollView>:null}
+        {sidePanel?<ScrollView testID="landscape-control-panel" style={[styles.landscapeRail,{width:compactLandscape&&phenomenonActive&&width>=600?212:sideWidth},wideMap&&{padding:8}]} contentContainerStyle={{paddingBottom:4}} nestedScrollEnabled showsVerticalScrollIndicator>{mapControls}</ScrollView>:null}
       </View>
       {inlineLandscape?<View testID="landscape-inline-controls" style={styles.inlineControls}>{mapControls}</View>:!compactLandscape&&!sidePanel?(immersiveActive?<View testID="immersive-camera-overlay" pointerEvents="box-none" style={[styles.immersiveBottom,{bottom:insets.bottom,left:insets.left,right:insets.right}]}>{mapControls}</View>:mapControls):null}
       <Modal visible={controlsExpanded} transparent animationType="fade" onRequestClose={()=>setControlsExpanded(false)}>
@@ -524,6 +536,10 @@ const styles = StyleSheet.create({
   limitNotice: { position: 'absolute', left: 22, right: 22, bottom: 143, minHeight: 38, borderRadius: radius.pill, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: 'rgba(16,9,33,0.88)', borderWidth: 1, borderColor: 'rgba(255,200,107,0.24)' },
   limitNoticeText: { ...typography.caption, color: colours.textMuted },
   focusCard: { minHeight: 80, borderRadius: radius.xl, backgroundColor: 'rgba(8,7,22,0.95)', borderWidth: 1, borderColor: colours.borderStrong, flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8, ...shadows.glow },
+  compactEncounterFocus:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:4,paddingHorizontal:8,paddingVertical:3,borderTopWidth:1,borderColor:colours.border,backgroundColor:'#101323'},
+  compactEncounterTitle:{flexGrow:1,flexBasis:114,minWidth:0,minHeight:44,justifyContent:'center'},
+  compactEncounterName:{fontSize:14,fontWeight:'700',color:colours.text},
+  compactEncounterButton:{minHeight:44,minWidth:44,paddingHorizontal:7,justifyContent:'center',alignItems:'center',borderRadius:10,borderWidth:1,borderColor:colours.border},
   focusMain: { flex: 1, minWidth: 0 },
   focusMetaRow: { flexDirection: 'row', flexWrap:'wrap', alignItems: 'center', gap: 5 },
   focusMood: { ...typography.overline, fontSize: 10 },

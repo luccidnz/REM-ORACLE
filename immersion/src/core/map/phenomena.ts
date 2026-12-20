@@ -51,3 +51,40 @@ export function evidenceStep(event:Phenomenon,selectedId:string|null){
  const i=event.ids.findIndex(id=>id===selectedId);
  return event.ids[(i+1)%event.ids.length]??null;
 }
+
+// A survey reveals at most one beacon per anchor, without pulling hidden dreams
+// into view. Priority follows the already chronological event catalogue.
+export function phenomenonBeacons(events:readonly Phenomenon[],limit=6){
+ const seen=new Set<string>(),result:{event:Phenomenon;id:string}[]=[];
+ const cap=Number.isFinite(limit)?Math.max(0,Math.min(6,Math.floor(limit))):6;
+ for(const event of events){
+  if(result.length>=cap)break;
+  const id=event.ids.at(-1);if(!id||seen.has(id))continue;
+  seen.add(id);result.push({event,id});
+ }
+ return result;
+}
+type Position={x:number;y:number;z:number};
+type PlacedDream={id:string;position:Position};
+export type PathVector=[number,number,number];
+export type PhenomenonPath={from:string;to:string;points:[PathVector,PathVector,PathVector,PathVector]};
+// Deterministic curved passages use only the current renderer's composed positions.
+// Invalid, coincident, or missing endpoints never generate a fabricated passage.
+export function phenomenonPaths(event:Phenomenon,dreams:readonly PlacedDream[]):PhenomenonPath[]{
+ const byId=new Map(dreams.map(d=>[d.id,d.position]));
+ const output:PhenomenonPath[]=[];
+ let hash=0;for(const ch of event.key)hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+ for(let i=1;i<Math.min(event.ids.length,3);i++){
+  const from=event.ids[i-1]!,to=event.ids[i]!,a=byId.get(from),b=byId.get(to);
+  if(!a||!b||from===to||![a.x,a.y,a.z,b.x,b.y,b.z].every(Number.isFinite))continue;
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);
+  if(!Number.isFinite(length)||length<.001)continue;
+  // Choose a nonparallel axis then make a perpendicular bow, stable under re-render.
+  const x=Math.abs(dx/length)<.8?1:0,y=x===1?0:1;
+  const cx=-dz*y,cy=dz*x,cz=dx*y-dy*x,n=Math.hypot(cx,cy,cz);
+  const sign=((hash+i)%2)?1:-1,bend=Math.min(2.8,length*.26)*sign/n;
+  const point=(t:number,offset:number):PathVector=>[a.x+dx*t+cx*bend*offset,a.y+dy*t+cy*bend*offset,a.z+dz*t+cz*bend*offset];
+  output.push({from,to,points:[[a.x,a.y,a.z],point(.32,1),point(.68,event.kind==='return'?-.75:.85),[b.x,b.y,b.z]]});
+ }
+ return output;
+}
