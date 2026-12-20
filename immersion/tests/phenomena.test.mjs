@@ -1,0 +1,29 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {derivePhenomena,phenomenonStep,evidenceStep} from '../.core-build/src/core/map/phenomena.js';
+const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
+test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
+ const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
+ assert.deepEqual(derivePhenomena([a]),[]);
+ const events=derivePhenomena([c,b,a]);assert.deepEqual(events.map(e=>e.kind),['return','genesis']);
+ assert.deepEqual(events[0].ids,['b','c']);
+ assert.deepEqual(derivePhenomena([a,c]).map(e=>e.kind),['return']);
+ assert.deepEqual(derivePhenomena([a,b,c]),events);
+});
+test('scope, invalid dates, duplicate motifs and record IDs cannot invent events',()=>{
+ const a=dream('a','2026-01-01',['water','water']),b=dream('b','2026-02-30',['water']);
+ assert.deepEqual(derivePhenomena([a,a,b]),[]);
+ assert.deepEqual(derivePhenomena([dream('c','2026-02-01',['air']),a]),[]);
+});
+test('lucid bloom requires three visible marked dreams and cycles evidence',()=>{
+ const ds=[dream('a','2026-01-01',[],true),dream('b','2026-01-02',[],true),dream('c','2026-01-03',[],true)];
+ assert.equal(derivePhenomena(ds.slice(0,2)).length,0);
+ const [e]=derivePhenomena(ds);assert.equal(e.kind,'lucid');assert.deepEqual(e.ids,['a','b','c']);
+ assert.equal(evidenceStep(e,null),'a');assert.equal(evidenceStep(e,'c'),'a');
+ assert.equal(phenomenonStep([e],e.key),e);assert.equal(phenomenonStep([],null),null);
+});
+test('events are bounded and only refer to visible dreams',()=>{
+ const ds=Array.from({length:70},(_,i)=>dream(String(i),new Date(Date.UTC(2020,0,1+i*31)).toISOString().slice(0,10),['water']));
+ Object.freeze(ds);const events=derivePhenomena(ds);assert.equal(events.length,12);
+ for(const e of events)for(const id of e.ids)assert.ok(ds.some(d=>d.id===id));
+});
