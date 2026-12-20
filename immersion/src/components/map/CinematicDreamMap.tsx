@@ -26,12 +26,15 @@ import { composeUniverse,fitDreamBounds,overviewSculpturePadding,zoomDistance,re
 import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
+import {bindPhenomenonField} from './PhenomenonField';
+import {derivePhenomena,evidenceStep,phenomenonStep,phenomenonColours} from '@/core/map/phenomena';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
 const DreamWakeField=bindDreamWakeField(useFrame);
 const FormationLabelProbe=bindFormationLabelProbe(useFrame);
 const HorizonProbe=bindHorizonProbe(useFrame);
+const PhenomenonField=bindPhenomenonField(useFrame);
 export type DreamMapRendererStatus = 'waiting' | 'ready' | 'error';
 
 interface Props {
@@ -75,6 +78,11 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const showHorizon=Boolean(active&&horizon?.length&&selectedDreamId&&!comparisonMode);
   const acceptHorizon=useCallback((routes:PlacedRoute[])=>setHorizonSnapshot({scope:horizonScope,routes}),[horizonScope]);
 
+  const phenomena=useMemo(()=>derivePhenomena(dreams),[dreams]);
+  const [phenomenonKey,setPhenomenonKey]=useState<string|null>(null);
+  const phenomenon=phenomena.find(p=>p.key===phenomenonKey);
+  const showPhenomena=active&&!comparisonMode&&!showHorizon;
+  useEffect(()=>{if(!showPhenomena||!phenomenon)setPhenomenonKey(null);},[showPhenomena,phenomenon]);
   const showLabels=Boolean(constellationGroups?.length&&!selectedDreamId&&window.fontScale<=1.2);
   useEffect(()=>{if(!showLabels)setLabels([]);},[showLabels]);
   const focusedDistance=fitDreamBounds([{position:{x:0,y:0,z:0}}],width,height,Math.max(1.65,overviewSculpturePadding(dreams.length))).distance;
@@ -229,6 +237,13 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
     onSelectDream(dream);
   };
 
+  const travelPhenomenon=(id:string)=>{
+    const target=dreams.find(d=>d.id===id);if(target)focusDream(target);
+  };
+  const nextPhenomenon=()=>{
+    const next=phenomenonStep(phenomena,phenomenonKey);
+    if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
+  };
   const retryRenderer = () => {
     onRendererStatus?.('waiting');
     setRendererRetry((value) => value + 1);
@@ -269,16 +284,37 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
+          {showPhenomena&&phenomenon?<PhenomenonField event={phenomenon} dreams={dreams} reduceMotion={reduceMotion} onTravel={travelPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
           {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+appliedScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
+      {showPhenomena&&phenomena.length>0?<View testID="phenomenon-controls" pointerEvents="box-none" style={[styles.phenomena,{top:Math.max(8,horizonTop+8)}]}>
+        {phenomenon?<View style={styles.phenomenonPanel}>
+          <Text accessibilityLiveRegion="polite" style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{phenomenon.title}</Text>
+          <Text numberOfLines={2} style={styles.phenomenonDetail}>{phenomenon.detail}</Text>
+          <View style={styles.phenomenonRow}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel →</Text></Pressable>
+            {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
+            <Pressable accessibilityRole="button" accessibilityLabel="Close dream phenomena" onPress={()=>setPhenomenonKey(null)} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>×</Text></Pressable>
+          </View>
+        </View>:<Pressable accessibilityRole="button" accessibilityLabel="Explore dream phenomena" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>✧ Phenomena · {phenomena.length}</Text></Pressable>}
+      </View>:null}
       {showHorizon&&horizonSnapshot?.scope===horizonScope?<HorizonOverlay routes={horizonSnapshot.routes} onTravel={id=>{const dream=dreams.find(d=>d.id===id);if(dream&&horizon?.some(r=>r.id===id))focusDream(dream);}}/>:null}
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1, backgroundColor: '#03030A' } });
+const styles = StyleSheet.create({
+ fill:{flex:1,backgroundColor:'#03030A'},
+ phenomena:{position:'absolute',right:8,maxWidth:'80%',alignItems:'flex-end'},
+ phenomenonPanel:{width:220,maxWidth:'100%',padding:8,borderRadius:12,borderColor:'#76CFD080',borderWidth:1,backgroundColor:'#081722F5',gap:5},
+ phenomenonTitle:{fontSize:14,fontWeight:'700'},
+ phenomenonDetail:{color:'#C5D5DD',fontSize:12},
+ phenomenonRow:{flexDirection:'row',flexWrap:'wrap',gap:4},
+ phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:9,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
+ phenomenonText:{fontSize:12,color:'#C9F3ED',fontWeight:'600'},
+});

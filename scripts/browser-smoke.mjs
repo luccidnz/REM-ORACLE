@@ -539,6 +539,19 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  assert.equal(await horizonMarker.count(),0,'exiting horizon restores the ordinary map');
  step('Horizon real destination, quiet travel, rotated viewport and immersive exit verified');
+ await label('Explore dream phenomena').click();
+ await page.getByTestId('phenomenon-controls').getByText('Motif genesis',{exact:true}).waitFor();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2;}catch{return false;}}));
+ const phenomenonFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
+ const wasOcean=await phenomenonFocus.getByText('Browser smoke ocean',{exact:true}).isVisible();
+ await label('Travel to next phenomenon evidence dream').click();
+ await phenomenonFocus.getByText(wasOcean?'Browser smoke river':'Browser smoke ocean',{exact:true}).waitFor();
+ if(!wasOcean)await label('Travel to next phenomenon evidence dream').click();
+ await phenomenonFocus.getByText('Browser smoke river',{exact:true}).waitFor();
+ await capture('living-phenomena');
+ await label('Close dream phenomena').click();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0;}catch{return false;}}));
+ step('Phenomenon evidence travel and mounted 3D gates verified');
 
  await label('Browse this astral form').click();
  await page.getByTestId('atlas-gallery-guide').filter({visible:true}).waitFor();
