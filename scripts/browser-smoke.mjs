@@ -576,7 +576,7 @@ try{
  await label('Minimise dream details').waitFor();
  await label('Minimise dream details').click();
  await label('Expand dream details').waitFor();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1;}catch{return false;}}));
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').passageTargets===1;}catch{return false;}}));
  const phenomenonFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
  const wasOcean=await phenomenonFocus.getByText('Browser smoke ocean',{exact:true}).isVisible();
  const routeSurface=await region('map-render-surface');
@@ -604,7 +604,7 @@ try{
  await phenomenonFocus.getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('living-phenomena');
  await label('Close dream phenomena').click();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0;}catch{return false;}}));
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').passageTargets===0;}catch{return false;}}));
  step('Phenomenon evidence travel and mounted 3D gates verified');
 
  await label('Browse this astral form').click();

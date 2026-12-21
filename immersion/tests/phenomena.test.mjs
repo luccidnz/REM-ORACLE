@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
+import {passageDestination,derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
 const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
 test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
  const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
@@ -66,4 +66,28 @@ test('three-dream route frames both legs, rejects invalid positions and keeps th
  assert.equal(passageSurvey(e,ds).points.length,8);
  assert.deepEqual(ds,before);
  ds[1].position.x=NaN;assert.equal(passageSurvey(e,ds),null);
+});
+
+test('a current slides forward, counts distinct dreams and respects visible scope',()=>{
+ const ds=['a','b','c','d'].map((id,i)=>dream(id,'2026-03-0'+(i+1),['sea','sea','water']));
+ const currents=xs=>derivePhenomena(xs).filter(e=>e.kind==='current');
+ assert.deepEqual(currents(ds.slice(0,2)),[]);
+ assert.deepEqual(currents(ds.slice(0,3))[0].ids,['a','b','c']);
+ const result=currents([...ds,ds[3]].reverse());
+ assert.equal(result.length,1);
+ assert.deepEqual(result[0].ids,['b','c','d']);
+ assert.equal(result[0].detail,'sea · latest 3 of 4 dreams');
+ assert.deepEqual(currents([ds[0],ds[2],ds[3]])[0].ids,['a','c','d']);
+ assert.deepEqual(currents([...ds,dream('e','2026-04-03',['sea','water'])]),[]);
+});
+test('theme currents ignore unrelated entries, preserve same-day order and never merge symbols with themes',()=>{
+ const t=id=>({...dream(id,'2026-03-01'),analysis:{symbols:[],themes:[{label:'Sky'}]}});
+ const a=t('a'),b=t('b'),c=t('c'),d=dream('d','2026-03-01',['sky']);
+ assert.equal(derivePhenomena([a,b,d]).length,1);
+ assert.deepEqual(derivePhenomena([c,a,d,b]).find(e=>e.kind==='current').ids,['a','b','c']);
+});
+test('tapping a passage goes to the other end or towards the newer dream',()=>{
+ const leg={from:'a',to:'b'};
+ assert.equal(passageDestination(leg,'b'),'a');
+ for(const id of ['a','c',null])assert.equal(passageDestination(leg,id),'b');
 });

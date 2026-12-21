@@ -1,6 +1,6 @@
 // A phenomenon is an evidence-backed event in the currently visible dream scene.
 // No random seeds, clock dependence, network access or writes to the dream vault.
-export type PhenomenonKind='genesis'|'return'|'lucid';
+export type PhenomenonKind='genesis'|'return'|'lucid'|'current';
 export type Phenomenon={key:string;kind:PhenomenonKind;title:string;detail:string;ids:string[]};
 type DreamEvidence={id:string;dreamDate:string;isLucid:boolean;analysis:{symbols:readonly {canonical:string;label:string}[];themes:readonly {label:string}[]}};
 const DAY=86400000;
@@ -8,11 +8,11 @@ function day(value:string){
  const n=Date.parse(value);
  return /^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:null;
 }
-export const phenomenonColours:Record<PhenomenonKind,string>={genesis:'#73F5C4',return:'#F2B66A',lucid:'#BBA5FF'};
+export const phenomenonColours:Record<PhenomenonKind,string>={genesis:'#73F5C4',return:'#F2B66A',lucid:'#BBA5FF',current:'#FF98C5'};
 export function derivePhenomena(dreams:readonly DreamEvidence[]):Phenomenon[]{
  const sorted=[...new Map(dreams.map(d=>[d.id,d])).values()].filter(d=>day(d.dreamDate)!==null)
   .sort((a,b)=>day(a.dreamDate)!-day(b.dreamDate)!||a.id.localeCompare(b.id));
- const motifs=new Map<string,{label:string;prior:DreamEvidence;count:number}>();
+ const motifs=new Map<string,{label:string;prior:DreamEvidence;count:number;before:string|undefined;oldest:string|undefined;latestGap:number}>();
  const events=new Map<string,Phenomenon>();
  const add=(kind:PhenomenonKind,ids:string[],label:string,detail:string)=>{
   const key=JSON.stringify([kind,...ids]);
@@ -25,16 +25,23 @@ export function derivePhenomena(dreams:readonly DreamEvidence[]):Phenomenon[]{
   for(const [key,label] of [...terms].sort(([a],[b])=>a.localeCompare(b))){
    if(!label||key.endsWith(':'))continue;
    const previous=motifs.get(key);
+   const latestGap=previous?(day(d.dreamDate)!-day(previous.prior.dreamDate)!)/DAY:0;
    if(previous){
-    const ids=[previous.prior.id,d.id],gap=(day(d.dreamDate)!-day(previous.prior.dreamDate)!)/DAY;
+    const ids=[previous.prior.id,d.id],gap=latestGap;
     if(previous.count===1)add('genesis',ids,'Motif genesis',label+' · first recurrence in this view');
     if(gap>=30)add('return',ids,'Temporal rift',label+' · '+gap+' days between appearances');
    }
-   motifs.set(key,{label,prior:d,count:(previous?.count??0)+1});
+   motifs.set(key,{label,prior:d,before:previous?.prior.id,oldest:previous?.before,latestGap,count:(previous?.count??0)+1});
   }
   if(d.isLucid){
    lucid.push(d);
    if(lucid.length%3===0)add('lucid',lucid.slice(-3).map(x=>x.id),'Lucid bloom','Three dreams marked lucid in this view');
+  }
+ }
+ // Keep only the latest trio per motif. A long break already has a rift.
+ for(const m of motifs.values()){
+  if(m.oldest&&m.before&&m.latestGap<30){
+   add('current',[m.oldest,m.before,m.prior.id],'Dream current',m.label+' · latest 3 of '+m.count+' dreams');
   }
  }
  // A long-gap first recurrence is one rift, rather than two competing markers.
@@ -104,4 +111,8 @@ export function passageSurvey(event:Phenomenon,dreams:readonly PlacedDream[]){
   if(span>widest){widest=span;yaw=Math.atan2(-dz,dx);}
  }
  return {points,yaw};
+}
+
+export function passageDestination(path:Pick<PhenomenonPath,'from'|'to'>,selected:string|null){
+ return selected===path.to?path.from:path.to;
 }

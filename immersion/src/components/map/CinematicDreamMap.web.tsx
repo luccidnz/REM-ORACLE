@@ -52,10 +52,11 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
   const expected=MATERIALS.indexOf(material),key=material+':'+scope;
   if(observed.current===key)return;
   const values:number[]=[];
-  let phenomenonGates=0,phenomenonBeacons=0,phenomenonPassages=0,compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,skyLens=0,starLens=0,ribbonHeight=0,liminalSky=0,liminalBodies=0,relicBodies=0;
+  let phenomenonGates=0,phenomenonBeacons=0,passageTargets=0,phenomenonPassages=0,compact=0,full=0,pulseBatches=0,pulseCount=0,formationBatches=0,formationCount=0,starBatches=0,starCount=0,spatialStars=0,depthGain=0,ribbonBatches=0,ribbonCount=0,ribbonAnimated=0,wakeBatches=0,wakeCount=0,skyLens=0,starLens=0,ribbonHeight=0,liminalSky=0,liminalBodies=0,relicBodies=0;
   scene.traverse(object=>{
    if(object.name.startsWith('phenomenon-'))phenomenonGates++;
    if(object.name==='dream-beacon')phenomenonBeacons++;
+   if(object.name==='passage-touch')passageTargets++;
    if(object.name==='dream-passage')phenomenonPassages++;
    const points=object as Points;
    if(points.isPoints&&points.name==='celestial-star-field'){
@@ -82,7 +83,7 @@ function MaterialFrameProbe({material,scope,active}:{material:UniverseMaterial;s
     if(candidate.fragmentShader===batteryOrbFragment||candidate.fragmentShader===batteryBatchOrbFragment)compact++;else full++;
    }
   });
-  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({phenomenonGates,phenomenonBeacons,phenomenonPassages,skyLens,starLens,ribbonHeight,expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
+  gl.domElement.setAttribute('data-rem-oracle-finish-observed',JSON.stringify({phenomenonGates,phenomenonBeacons,phenomenonPassages,passageTargets,skyLens,starLens,ribbonHeight,expected,count:values.length,values:[...new Set(values)],compact,full,pulseBatches,pulseCount,formationBatches,formationCount,starBatches,starCount,spatialStars,depthGain,ribbonBatches,ribbonCount,ribbonAnimated,wakeBatches,wakeCount,liminalSky,liminalBodies,relicBodies}));
   if(values.length&&values.every(v=>v===expected)){gl.domElement.setAttribute('data-rem-oracle-finish',material);observed.current=key;}
   else gl.domElement.removeAttribute('data-rem-oracle-finish');
  });
@@ -379,7 +380,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
-          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
+          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField selected={selectedDreamId} event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={routeFrame?.distance??(selectedDreamId?focusedDistance:(groupFrame??overview).distance)} width={width} height={height} sequence={handledCommand} active={active}/>:null}
