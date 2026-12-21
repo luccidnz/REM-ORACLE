@@ -1410,7 +1410,7 @@ try{
  await selectQuality('auto');
  // Exercise the rolling current in isolation so other phenomena cannot take priority.
  const trio={...original.data,dreams:fixture.dreams.slice(0,3).map((d,i)=>({
-   ...d,isLucid:false,content:'I crossed a bridge over water and looked at the river. Memory '+i,
+   ...fixture.dreams[0],id:d.id,title:d.title,dreamDate:d.dreamDate,createdAt:d.createdAt,updatedAt:d.updatedAt,isLucid:false,
    position:[{x:-4,y:-1,z:0},{x:0,y:2,z:1},{x:4,y:-1,z:0}][i]
  }))};
  await importVault(Buffer.from(JSON.stringify(trio)),'current-trio.json','Vault restored');
