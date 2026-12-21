@@ -1408,6 +1408,32 @@ try{
  await text('Profile').click();await text('Settings & appearance').click();
  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BATTERY'}).filter({visible:true}).first().waitFor();
  await selectQuality('auto');
+ // Exercise the rolling current in isolation so other phenomena cannot take priority.
+ const trio={...original.data,dreams:fixture.dreams.slice(0,3).map((d,i)=>({
+   ...d,isLucid:false,content:'I crossed a bridge over water and looked at the river. Memory '+i,
+   position:[{x:-4,y:-1,z:0},{x:0,y:2,z:1},{x:4,y:-1,z:0}][i]
+ }))};
+ await importVault(Buffer.from(JSON.stringify(trio)),'current-trio.json','Vault restored');
+ await label('Back').click();await text('Map').click();await label('Universe').click();
+ await label('Recentre map').click();
+ await label('Explore dream phenomena').click();
+ await activeDock.getByText('Dream current',{exact:true}).waitFor();
+ await activeDock.getByText(/latest 3 of 3 dreams/).waitFor();
+ await label('Show full dream route').click();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{
+   const report=JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}');
+   return report.phenomenonGates===3&&report.phenomenonPassages===2&&report.passageTargets===2;
+ }));
+ await cameraEvidence(await region('map-render-surface'),{settled:true});
+ await capture('dream-current-trio');
+ for(const name of ['QA memory 01','QA memory 02','QA memory 03']){
+   await label('Travel to next phenomenon evidence dream').click();
+   await phenomenonFocus.getByText(name,{exact:true}).waitFor();
+ }
+ await label('Close dream phenomena').click();
+ await label('Recentre map').click();
+ step('Three dream current, both interactive passages and full travel cycle verified');
+ await text('Profile').click();await text('Settings & appearance').click();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
