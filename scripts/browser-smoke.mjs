@@ -500,6 +500,8 @@ try{
  const horizonMarker=page.getByTestId('horizon-route').filter({visible:true});
  const horizonScene=page.getByTestId('map-scene').filter({visible:true}).first();
  await label('Travel to Browser smoke ocean').waitFor({timeout:30000});
+ // The travel label can mount a frame before the projected marker has bounds.
+ await horizonMarker.first().waitFor({state:'visible',timeout:30000});
  assert.equal(await horizonMarker.count(),1,'two-dream graph has exactly one genuine destination');
  const assertHorizonBounds=async()=>{
    const bounds=await horizonScene.boundingBox();assert.ok(bounds);
