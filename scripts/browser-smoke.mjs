@@ -500,6 +500,8 @@ try{
  const horizonMarker=page.getByTestId('horizon-route').filter({visible:true});
  const horizonScene=page.getByTestId('map-scene').filter({visible:true}).first();
  await label('Travel to Browser smoke ocean').waitFor({timeout:30000});
+ // The travel label can mount a frame before the projected marker has bounds.
+ await horizonMarker.first().waitFor({state:'visible',timeout:30000});
  assert.equal(await horizonMarker.count(),1,'two-dream graph has exactly one genuine destination');
  const assertHorizonBounds=async()=>{
    const bounds=await horizonScene.boundingBox();assert.ok(bounds);
@@ -576,7 +578,7 @@ try{
  await label('Minimise dream details').waitFor();
  await label('Minimise dream details').click();
  await label('Expand dream details').waitFor();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1;}catch{return false;}}));
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===2&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===1&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').passageTargets===1;}catch{return false;}}));
  const phenomenonFocus=page.getByTestId('dream-focus').filter({visible:true}).first();
  const wasOcean=await phenomenonFocus.getByText('Browser smoke ocean',{exact:true}).isVisible();
  const routeSurface=await region('map-render-surface');
@@ -604,7 +606,7 @@ try{
  await phenomenonFocus.getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('living-phenomena');
  await label('Close dream phenomena').click();
- await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0;}catch{return false;}}));
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').passageTargets===0;}catch{return false;}}));
  step('Phenomenon evidence travel and mounted 3D gates verified');
 
  await label('Browse this astral form').click();
@@ -1408,6 +1410,32 @@ try{
  await text('Profile').click();await text('Settings & appearance').click();
  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BATTERY'}).filter({visible:true}).first().waitFor();
  await selectQuality('auto');
+ // Exercise the rolling current in isolation so other phenomena cannot take priority.
+ const trio={...original.data,dreams:fixture.dreams.slice(0,3).map((d,i)=>({
+   ...fixture.dreams[0],id:d.id,title:d.title,dreamDate:d.dreamDate,createdAt:d.createdAt,updatedAt:d.updatedAt,isLucid:false,
+   position:[{x:-4,y:-1,z:0},{x:0,y:2,z:1},{x:4,y:-1,z:0}][i]
+ }))};
+ await importVault(Buffer.from(JSON.stringify(trio)),'current-trio.json','Vault restored');
+ await label('Back').click();await text('Map').click();await label('Universe').click();
+ await label('Recentre map').click();
+ await label('Explore dream phenomena').click();
+ await activeDock.getByText('Dream current',{exact:true}).waitFor();
+ await activeDock.getByText(/latest 3 of 3 dreams/).waitFor();
+ await label('Show full dream route').click();
+ await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{
+   const report=JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}');
+   return report.phenomenonGates===3&&report.phenomenonPassages===2&&report.passageTargets===2;
+ }));
+ await cameraEvidence(await region('map-render-surface'),{settled:true});
+ await capture('dream-current-trio');
+ for(const name of ['QA memory 01','QA memory 02','QA memory 03']){
+   await label('Travel to next phenomenon evidence dream').click();
+   await phenomenonFocus.getByText(name,{exact:true}).waitFor();
+ }
+ await label('Close dream phenomena').click();
+ await label('Recentre map').click();
+ step('Three dream current, both interactive passages and full travel cycle verified');
+ await text('Profile').click();await text('Settings & appearance').click();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');

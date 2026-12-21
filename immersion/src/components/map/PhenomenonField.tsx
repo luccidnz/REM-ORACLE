@@ -2,7 +2,7 @@ import {useMemo,useRef} from 'react';
 import type {useFrame as frameHook} from '@react-three/fiber';
 import {AdditiveBlending,CatmullRomCurve3,Vector3,type Group,type Mesh} from 'three';
 import type {Phenomenon,PhenomenonPath} from '@/core/map/phenomena';
-import {phenomenonBeacons,phenomenonColours,phenomenonPaths} from '@/core/map/phenomena';
+import {passageDestination,phenomenonBeacons,phenomenonColours,phenomenonPaths} from '@/core/map/phenomena';
 type Point={id:string;position:{x:number;y:number;z:number}};
 export function bindPhenomenonField(useFrame:typeof frameHook){
  function Gate({event,point,index,reduceMotion,onTravel}:{event:Phenomenon;point:Point;index:number;reduceMotion:boolean;onTravel:(id:string)=>void}){
@@ -12,7 +12,14 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
   const travel=()=>onTravel(point.id);
   return <group position={[point.position.x,point.position.y,point.position.z]} name={'phenomenon-'+event.kind}>
    <group ref={spin}>
-    {event.kind==='genesis'?<>
+    {event.kind==='current'?<>
+     {[0,1,2].map(i=><group key={i} rotation={[0,0,i*2*Math.PI/3]}>
+      <mesh position={[0,.75,0]} rotation={[.45,0,0]} scale={[.56,1,1]} onClick={e=>{e.stopPropagation();travel();}}>
+       <torusGeometry args={[.81,.035,6,40]}/><meshBasicMaterial color={colour} transparent opacity={.86}/>
+      </mesh>
+      <mesh position={[0,1.5,.33]} scale={[.075,.18,.075]} raycast={()=>null}><octahedronGeometry args={[1,0]}/><meshBasicMaterial color="#FFE3EF"/></mesh>
+     </group>)}
+    </>:event.kind==='genesis'?<>
      <mesh rotation={[Math.PI/2,0,0]} onClick={e=>{e.stopPropagation();travel();}}><torusGeometry args={[1.16,.025,8,48]}/><meshBasicMaterial color={colour}/></mesh>
      {[0,1,2,3,4,5].map(i=><mesh key={i} position={[1.16*Math.cos(i*Math.PI/3),0,1.16*Math.sin(i*Math.PI/3)]} raycast={()=>null}><octahedronGeometry args={[.11,0]}/><meshBasicMaterial color={colour}/></mesh>)}
     </>:event.kind==='return'?<>
@@ -24,17 +31,35 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
    </group>
   </group>;
  }
- function Passage({path,event,reduceMotion,index,onTravel}:{path:PhenomenonPath;event:Phenomenon;reduceMotion:boolean;index:number;onTravel:(id:string)=>void}){
+ function Passage({path,event,reduceMotion,index,onTravel,selected}:{selected:string|null;path:PhenomenonPath;event:Phenomenon;reduceMotion:boolean;index:number;onTravel:(id:string)=>void}){
   const curve=useMemo(()=>new CatmullRomCurve3(path.points.map(p=>new Vector3(...p))),[path]);
   const pulse=useRef<Mesh>(null);
+  const tail=useRef<Group>(null);
+  const cross=()=>onTravel(passageDestination(path,selected));
   const colour=phenomenonColours[event.kind];
   useFrame(({clock})=>{
-   if(pulse.current)curve.getPointAt(reduceMotion ? .5 : (clock.elapsedTime*.16+index*.31)%1,pulse.current.position);
+   const t=reduceMotion ? .5 : (clock.elapsedTime*.16+index*.31)%1;
+   if(pulse.current)curve.getPointAt(t,pulse.current.position);
+   if(tail.current){
+    for(let i=0;i<tail.current.children.length;i++){
+     const spark=tail.current.children[i]!,u=t-(i+1)*.032;
+     spark.visible=u>0;
+     if(spark.visible)curve.getPointAt(u,spark.position);
+    }
+   }
   });
   return <group name="dream-passage">
    <mesh raycast={()=>null}><tubeGeometry args={[curve,40,.065,6,false]}/><meshBasicMaterial color={colour} transparent opacity={.13} depthWrite={false} blending={AdditiveBlending}/></mesh>
    <mesh raycast={()=>null}><tubeGeometry args={[curve,40,.018,5,false]}/><meshBasicMaterial color={colour} transparent opacity={.68} depthWrite={false}/></mesh>
-   <mesh ref={pulse} position={curve.getPointAt(.5)} onClick={e=>{e.stopPropagation();onTravel(path.to);}}>
+   <mesh name="passage-touch" onClick={e=>{if(e.delta>6)return;e.stopPropagation();cross();}}>
+    <tubeGeometry args={[curve,32,.16,6,false]}/><meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
+   </mesh>
+   {!reduceMotion?<group ref={tail} name="passage-tail">
+    {[.079,.058,.039,.024].map((r,i)=><mesh key={r} raycast={()=>null}>
+     <octahedronGeometry args={[r,0]}/><meshBasicMaterial color={colour} transparent opacity={.88-i*.18} depthWrite={false} blending={AdditiveBlending}/>
+    </mesh>)}
+   </group>:null}
+   <mesh ref={pulse} position={curve.getPointAt(.5)} raycast={()=>null}>
     <octahedronGeometry args={[.115,0]}/><meshBasicMaterial color={colour}/>
    </mesh>
   </group>;
@@ -51,11 +76,11 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
    </group>
   </group>;
  }
- return function PhenomenonField({event,events,dreams,reduceMotion,limit=6,onTravel,onDiscover}:{event?:Phenomenon|undefined;events:readonly Phenomenon[];dreams:readonly Point[];reduceMotion:boolean;limit?:number;onTravel:(id:string)=>void;onDiscover:(key:string)=>void}){
+ return function PhenomenonField({event,events,dreams,reduceMotion,limit=6,onTravel,onDiscover,selected}:{selected:string|null;event?:Phenomenon|undefined;events:readonly Phenomenon[];dreams:readonly Point[];reduceMotion:boolean;limit?:number;onTravel:(id:string)=>void;onDiscover:(key:string)=>void}){
   const passages=useMemo(()=>event?phenomenonPaths(event,dreams):[],[event,dreams]);
   const survey=useMemo(()=>event?[]:phenomenonBeacons(events,limit),[event,events,limit]);
   return event?<>{event.ids.map((id,index)=>{const point=dreams.find(d=>d.id===id);return point?<Gate key={event.key+id} event={event} point={point} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>:null;})}
-   {passages.map((path,index)=><Passage key={event.key+':'+index} path={path} event={event} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>)}
+   {passages.map((path,index)=><Passage selected={selected} key={event.key+':'+index} path={path} event={event} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>)}
   </>:<>{survey.map(({event,id})=>{const point=dreams.find(d=>d.id===id);return point?<Beacon key={event.key} event={event} point={point} reduceMotion={reduceMotion} onDiscover={onDiscover}/>:null;})}</>;
  };
 }
