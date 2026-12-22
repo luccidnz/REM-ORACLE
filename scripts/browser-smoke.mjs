@@ -30,7 +30,7 @@ const step=name=>console.log('[browser smoke] '+name);
 const text=(value)=>page.getByText(value,{exact:true}).filter({visible:true}).first();
 const label=(value)=>page.getByLabel(value,{exact:true}).filter({visible:true}).first();
 const waitText=async(value)=>text(value).waitFor({state:'visible',timeout:30000});
-const capture=async(name)=>{await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/'+name+'.png',fullPage:true});};
+const capture=async(name)=>{await mkdir('browser-smoke',{recursive:true});await page.screenshot({path:'browser-smoke/'+name+'.png',fullPage:true,timeout:60000});};
 try{
  browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  const context=await browser.newContext({viewport:{width:412,height:840},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
@@ -1409,7 +1409,8 @@ try{
  step('Mounted battery shaders verified for individual and dense sculptures');
  await text('Profile').click();await text('Settings & appearance').click();
  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BATTERY'}).filter({visible:true}).first().waitFor();
- await selectQuality('auto');
+ // Pin this motion test to a non-battery tier even on a slow software renderer.
+ await selectQuality('balanced');
  // Exercise the rolling current in isolation so other phenomena cannot take priority.
  const trio={...original.data,dreams:fixture.dreams.slice(0,5).map((d,i)=>({
    ...fixture.dreams[0],id:d.id,title:d.title,dreamDate:d.dreamDate,createdAt:d.createdAt,updatedAt:d.updatedAt,isLucid:false,
@@ -1472,7 +1473,7 @@ try{
  await page.emulateMedia({reducedMotion:'reduce'});
  await playCurrent.waitFor({state:'hidden'});
  await page.setViewportSize({width:412,height:840});
- await label('Expand dream details').waitFor();
+ await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
  step('Current replay restarted, paused, resumed, respected reduced motion and stopped at the end');
  await label('Focus current dream').click();
  for(const name of ['QA memory 01','QA memory 02','QA memory 03','QA memory 04','QA memory 05']){
@@ -1483,6 +1484,7 @@ try{
  await label('Recentre map').click();
  step('Five-stop history in both directions, three gates and full travel cycle verified');
  await text('Profile').click();await text('Settings & appearance').click();
+ await selectQuality('auto');
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');
  step('50-dream stress fixture removed and original fictional vault restored');
