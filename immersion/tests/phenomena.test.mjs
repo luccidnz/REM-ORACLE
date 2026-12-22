@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {passageDestination,derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
+import {currentView,passageDestination,derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
 const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
 test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
  const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
@@ -90,4 +90,33 @@ test('tapping a passage goes to the other end or towards the newer dream',()=>{
  const leg={from:'a',to:'b'};
  assert.equal(passageDestination(leg,'b'),'a');
  for(const id of ['a','c',null])assert.equal(passageDestination(leg,id),'b');
+});
+
+test('a current follows the full visible history with three gates and stable identity',()=>{
+ const ds=['a','b','c','d','e'].map((id,i)=>dream(id,'2026-03-0'+(i+1),['river','river']));
+ const e=derivePhenomena(ds.toReversed())[0];
+ const copy=structuredClone(e);
+ const windows=['abc','abc','bcd','cde','cde'];
+ for(const [i,d] of ds.entries()){
+  const v=currentView(e,d.id);
+  assert.equal(v.event.ids.join(''),windows[i]);
+  assert.equal(v.event.key,e.key);
+  assert.equal(v.earlier,ds[i-1]?.id);
+  assert.equal(v.later,ds[i+1]?.id);
+  assert.equal(evidenceStep(v.event,d.id),ds[(i+1)%5].id);
+  assert.equal(v.progress,(i+1)+' of 5');
+ }
+ assert.deepEqual(e,copy);
+ assert.equal(currentView(e,'x'),null);
+ assert.equal(currentView(undefined,'a'),null);
+ const filtered=derivePhenomena(ds.filter(d=>d.id!=='b'))[0];
+ assert.equal(currentView(filtered,'b'),null);
+ assert.equal(currentView(filtered,'c').earlier,'a');
+});
+test('current dates are calendar dates, including leap days and same-day entries',()=>{
+ const ds=['2024-02-28','2024-02-29','2024-02-29','2024-03-02'].map((date,i)=>dream(String(i),date,['moon']));
+ const e=derivePhenomena(ds)[0];
+ assert.deepEqual(ds.map(d=>currentView(e,d.id).elapsed),['First appearance','1 day later','Same day','2 days later']);
+ assert.equal(currentView(e,'1').shortDate,'29 Feb 2024');
+ assert.equal(currentView(derivePhenomena(ds)[1],'1'),null);
 });

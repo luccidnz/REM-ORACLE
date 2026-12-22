@@ -27,7 +27,7 @@ import { directResonance } from '@/core/map/livingUniverse';
 import type { UniverseMaterial } from '@/core/map/universePreferences';
 import { ConstellationThreads } from './ConstellationThreads';
 import {bindPhenomenonField} from './PhenomenonField';
-import {derivePhenomena,evidenceStep,phenomenonStep,phenomenonColours,passageSurvey} from '@/core/map/phenomena';
+import {currentView,derivePhenomena,evidenceStep,phenomenonStep,phenomenonColours,passageSurvey} from '@/core/map/phenomena';
 
 const FrameProbe=bindFrameProbe(useFrame);
 const DenseSculptures=bindDenseSculptures(useFrame);
@@ -81,7 +81,9 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
 
   const phenomena=useMemo(()=>derivePhenomena(dreams),[dreams]);
   const [phenomenonKey,setPhenomenonKey]=useState<string|null>(null);
-  const phenomenon=phenomena.find(p=>p.key===phenomenonKey);
+  const encounter=phenomena.find(p=>p.key===phenomenonKey);
+  const historyView=useMemo(()=>currentView(encounter,selectedDreamId),[encounter,selectedDreamId]);
+  const phenomenon=historyView?.event??encounter;
   const showPhenomena=active&&!comparisonMode&&!showHorizon;
   const encounterOpen=Boolean(showPhenomena&&phenomenon);
   const [surveyKey,setSurveyKey]=useState<string|null>(null);
@@ -260,6 +262,11 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const travelPhenomenon=(id:string)=>{
     const target=dreams.find(d=>d.id===id);if(target)focusDream(target);
   };
+  const moveInCurrent=(id:string|undefined)=>{
+    if(!id)return;
+    const target=dreams.find(d=>d.id===id);
+    if(target)onSelectDream(target);
+  };
   const discoverPhenomenon=(key:string)=>{
     const next=phenomena.find(p=>p.key===key);
     if(next){setPhenomenonKey(next.key);const id=next.ids.at(-1);if(id)travelPhenomenon(id);}
@@ -322,13 +329,18 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
     </View>
       {encounterOpen&&phenomenon?<View testID="phenomenon-controls" style={[styles.encounterDock,horizonTop>0&&[styles.immersiveEncounter,{bottom:horizonBottom+8}]]}>
         <View style={styles.encounterCopy}>
-          <Text accessibilityLiveRegion="polite" style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{phenomenon.title}</Text>
-          <Text numberOfLines={2} style={styles.phenomenonDetail}>{phenomenon.detail}</Text>
+          <Text accessibilityLiveRegion="polite" numberOfLines={1} style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{historyView&&routeFrame?historyView.progress+' · '+historyView.label:phenomenon.title}</Text>
+          <Text numberOfLines={2} style={styles.phenomenonDetail}>{historyView&&routeFrame?historyView.shortDate+' · '+historyView.elapsed:historyView&&historyView.later?historyView.label+' · '+historyView.progress:phenomenon.detail}</Text>
         </View>
         <View style={styles.phenomenonRow}>
           {survey&&selectedDreamId&&phenomenon.ids.includes(selectedDreamId)?<Pressable accessibilityRole="button" accessibilityLabel={routeFrame?'Focus current dream':'Show full dream route'} accessibilityState={{selected:Boolean(routeFrame)}} onPress={()=>setSurveyKey(routeFrame?null:phenomenon.key)} style={[styles.phenomenonButton,routeFrame&&{borderColor:phenomenonColours[phenomenon.kind]}]}><Text style={styles.phenomenonText}>{routeFrame?'Focus':'Route'}</Text></Pressable>:null}
+          {historyView&&routeFrame?<>{(['earlier','later'] as const).map(direction=>{
+            const id=historyView[direction],label=direction==='earlier'?'Earlier':'Later';
+            return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={label+' dream in current'} accessibilityState={{disabled:!id}} disabled={!id} onPress={()=>moveInCurrent(id)} style={[styles.phenomenonButton,!id&&{opacity:.46}]}><Text style={styles.phenomenonText}>{label}</Text></Pressable>;
+          })}</>:<>
           <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel</Text></Pressable>
           {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
+          </>}
           <Pressable accessibilityRole="button" accessibilityLabel="Close dream phenomena" onPress={()=>setPhenomenonKey(null)} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>×</Text></Pressable>
         </View>
       </View>:null}

@@ -1411,16 +1411,16 @@ try{
  await page.getByTestId('map-quality-current').filter({hasText:'Current quality: BATTERY'}).filter({visible:true}).first().waitFor();
  await selectQuality('auto');
  // Exercise the rolling current in isolation so other phenomena cannot take priority.
- const trio={...original.data,dreams:fixture.dreams.slice(0,3).map((d,i)=>({
+ const trio={...original.data,dreams:fixture.dreams.slice(0,5).map((d,i)=>({
    ...fixture.dreams[0],id:d.id,title:d.title,dreamDate:d.dreamDate,createdAt:d.createdAt,updatedAt:d.updatedAt,isLucid:false,
-   position:[{x:-4,y:-1,z:0},{x:0,y:2,z:1},{x:4,y:-1,z:0}][i]
+   position:[{x:-4,y:-1,z:0},{x:0,y:2,z:1},{x:4,y:-1,z:0},{x:3,y:3,z:-1},{x:-3,y:1,z:1}][i]
  }))};
  await importVault(Buffer.from(JSON.stringify(trio)),'current-trio.json','Vault restored');
  await label('Back').click();await text('Map').click();await label('Universe').click();
  await label('Recentre map').click();
  await label('Explore dream phenomena').click();
  await activeDock.getByText('Dream current',{exact:true}).waitFor();
- await activeDock.getByText(/latest 3 of 3 dreams/).waitFor();
+ await activeDock.getByText(/latest 3 of 5 dreams/).waitFor();
  await label('Show full dream route').click();
  await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{
    const report=JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}');
@@ -1428,13 +1428,29 @@ try{
  }));
  await cameraEvidence(await region('map-render-surface'),{settled:true});
  await capture('dream-current-trio');
- for(const name of ['QA memory 01','QA memory 02','QA memory 03']){
+ const earlierStop=label('Earlier dream in current'),laterStop=label('Later dream in current');
+ await laterStop.waitFor();
+ assert.ok(await laterStop.isDisabled());
+ for(const index of [4,3,2,1,2,3,4,5].entries()){
+   const [stepIndex,stop]=index;
+   await (stepIndex<4?earlierStop:laterStop).click();
+   await phenomenonFocus.getByText('QA memory 0'+stop,{exact:true}).waitFor();
+   await activeDock.getByText(new RegExp('^'+stop+' of 5')).waitFor();
+   await activeDock.getByText(new RegExp('^'+stop+' Jan 2026')).waitFor();
+   if(stop===1)assert.ok(await earlierStop.isDisabled());
+   if(stepIndex===1){
+     await cameraEvidence(await region('map-render-surface'),{settled:true});
+     await capture('current-history-midpoint');
+   }
+ }
+ await label('Focus current dream').click();
+ for(const name of ['QA memory 01','QA memory 02','QA memory 03','QA memory 04','QA memory 05']){
    await label('Travel to next phenomenon evidence dream').click();
    await phenomenonFocus.getByText(name,{exact:true}).waitFor();
  }
  await label('Close dream phenomena').click();
  await label('Recentre map').click();
- step('Three dream current, both interactive passages and full travel cycle verified');
+ step('Five-stop history in both directions, three gates and full travel cycle verified');
  await text('Profile').click();await text('Settings & appearance').click();
  await importVault(original.bytes,'restore-demo-oracle.json','Vault restored');
  assert.deepEqual(identities((await exportVault()).data.dreams),originalIdentity,'restore original demo after stress fixture');

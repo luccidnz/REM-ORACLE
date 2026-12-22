@@ -1,7 +1,9 @@
 // A phenomenon is an evidence-backed event in the currently visible dream scene.
 // No random seeds, clock dependence, network access or writes to the dream vault.
 export type PhenomenonKind='genesis'|'return'|'lucid'|'current';
-export type Phenomenon={key:string;kind:PhenomenonKind;title:string;detail:string;ids:string[]};
+type HistoryStop={id:string;date:string};
+type CurrentHistory={label:string;stops:HistoryStop[]};
+export type Phenomenon={history?:CurrentHistory;key:string;kind:PhenomenonKind;title:string;detail:string;ids:string[]};
 type DreamEvidence={id:string;dreamDate:string;isLucid:boolean;analysis:{symbols:readonly {canonical:string;label:string}[];themes:readonly {label:string}[]}};
 const DAY=86400000;
 function day(value:string){
@@ -12,11 +14,11 @@ export const phenomenonColours:Record<PhenomenonKind,string>={genesis:'#73F5C4',
 export function derivePhenomena(dreams:readonly DreamEvidence[]):Phenomenon[]{
  const sorted=[...new Map(dreams.map(d=>[d.id,d])).values()].filter(d=>day(d.dreamDate)!==null)
   .sort((a,b)=>day(a.dreamDate)!-day(b.dreamDate)!||a.id.localeCompare(b.id));
- const motifs=new Map<string,{label:string;prior:DreamEvidence;count:number;before:string|undefined;oldest:string|undefined;latestGap:number}>();
+ const motifs=new Map<string,{label:string;prior:DreamEvidence;stops:HistoryStop[];latestGap:number}>();
  const events=new Map<string,Phenomenon>();
- const add=(kind:PhenomenonKind,ids:string[],label:string,detail:string)=>{
+ const add=(kind:PhenomenonKind,ids:string[],label:string,detail:string,history?:CurrentHistory)=>{
   const key=JSON.stringify([kind,...ids]);
-  if(!events.has(key))events.set(key,{key,kind,title:label,detail,ids});
+  if(!events.has(key))events.set(key,{key,kind,title:label,detail,ids,...(history?{history}:{})});
  };
  const lucid:DreamEvidence[]=[];
  for(const d of sorted){
@@ -28,10 +30,12 @@ export function derivePhenomena(dreams:readonly DreamEvidence[]):Phenomenon[]{
    const latestGap=previous?(day(d.dreamDate)!-day(previous.prior.dreamDate)!)/DAY:0;
    if(previous){
     const ids=[previous.prior.id,d.id],gap=latestGap;
-    if(previous.count===1)add('genesis',ids,'Motif genesis',label+' · first recurrence in this view');
+    if(previous.stops.length===1)add('genesis',ids,'Motif genesis',label+' · first recurrence in this view');
     if(gap>=30)add('return',ids,'Temporal rift',label+' · '+gap+' days between appearances');
    }
-   motifs.set(key,{label,prior:d,before:previous?.prior.id,oldest:previous?.before,latestGap,count:(previous?.count??0)+1});
+   const stops=previous?.stops??[];
+   stops.push({id:d.id,date:d.dreamDate});
+   motifs.set(key,{label,prior:d,latestGap,stops});
   }
   if(d.isLucid){
    lucid.push(d);
@@ -40,8 +44,8 @@ export function derivePhenomena(dreams:readonly DreamEvidence[]):Phenomenon[]{
  }
  // Keep only the latest trio per motif. A long break already has a rift.
  for(const m of motifs.values()){
-  if(m.oldest&&m.before&&m.latestGap<30){
-   add('current',[m.oldest,m.before,m.prior.id],'Dream current',m.label+' · latest 3 of '+m.count+' dreams');
+  if(m.stops.length>=3&&m.latestGap<30){
+   add('current',m.stops.slice(-3).map(s=>s.id),'Dream current',m.label+' · latest 3 of '+m.stops.length+' dreams',{label:m.label,stops:m.stops});
   }
  }
  // A long-gap first recurrence is one rift, rather than two competing markers.
@@ -55,6 +59,8 @@ export function phenomenonStep(events:readonly Phenomenon[],key:string|null){
  return events[(i+1)%events.length]??null;
 }
 export function evidenceStep(event:Phenomenon,selectedId:string|null){
+ const stops=event.history?.stops;
+ if(stops?.length)return stops[(stops.findIndex(s=>s.id===selectedId)+1)%stops.length]?.id??null;
  const i=event.ids.findIndex(id=>id===selectedId);
  return event.ids[(i+1)%event.ids.length]??null;
 }
@@ -115,4 +121,22 @@ export function passageSurvey(event:Phenomenon,dreams:readonly PlacedDream[]){
 
 export function passageDestination(path:Pick<PhenomenonPath,'from'|'to'>,selected:string|null){
  return selected===path.to?path.from:path.to;
+}
+
+// Rebuild the visible trio from the selected dream, never a saved array index.
+// The event key stays fixed so moving through time keeps the camera in Route.
+export function currentView(event:Phenomenon|undefined,selected:string|null){
+ if(event?.kind!=='current'||!event.history)return null;
+ const {label,stops}=event.history;
+ const i=stops.findIndex(s=>s.id===selected);
+ if(i<0||stops.length<3)return null;
+ const start=Math.min(Math.max(0,i-1),stops.length-3);
+ const ids=stops.slice(start,start+3).map(s=>s.id);
+ const here=stops[i]!,prior=stops[i-1];
+ const gap=prior?(day(here.date)!-day(prior.date)!)/DAY:null;
+ const [year,month,date]=here.date.split('-');
+ const shortDate=Number(date)+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][Number(month)-1]+' '+year;
+ const elapsed=gap===null?'First appearance':gap===0?'Same day':gap===1?'1 day later':gap+' days later';
+ return {event:{...event,ids},label,progress:(i+1)+' of '+stops.length,shortDate,elapsed,
+  earlier:prior?.id,later:stops[i+1]?.id};
 }
