@@ -2,7 +2,7 @@ import {useMemo,useRef} from 'react';
 import type {useFrame as frameHook} from '@react-three/fiber';
 import {AdditiveBlending,CatmullRomCurve3,Vector3,type Group,type Mesh} from 'three';
 import type {Phenomenon,PhenomenonPath} from '@/core/map/phenomena';
-import {passageDestination,phenomenonBeacons,phenomenonColours,phenomenonPaths} from '@/core/map/phenomena';
+import {replayFraction,passageDestination,phenomenonBeacons,phenomenonColours,phenomenonPaths} from '@/core/map/phenomena';
 type Point={id:string;position:{x:number;y:number;z:number}};
 export function bindPhenomenonField(useFrame:typeof frameHook){
  function Gate({event,point,index,reduceMotion,onTravel,active}:{active:boolean;event:Phenomenon;point:Point;index:number;reduceMotion:boolean;onTravel:(id:string)=>void}){
@@ -35,14 +35,15 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
    </group>
   </group>;
  }
- function Passage({path,event,reduceMotion,index,onTravel,selected}:{selected:string|null;path:PhenomenonPath;event:Phenomenon;reduceMotion:boolean;index:number;onTravel:(id:string)=>void}){
+ function Passage({path,event,reduceMotion,index,onTravel,selected,started}:{started:number|null;selected:string|null;path:PhenomenonPath;event:Phenomenon;reduceMotion:boolean;index:number;onTravel:(id:string)=>void}){
   const curve=useMemo(()=>new CatmullRomCurve3(path.points.map(p=>new Vector3(...p))),[path]);
   const pulse=useRef<Mesh>(null);
   const tail=useRef<Group>(null);
   const cross=()=>onTravel(passageDestination(path,selected));
-  const colour=phenomenonColours[event.kind];
+  const guided=started!==null&&!reduceMotion;
+  const colour=guided?'#FFE09C':phenomenonColours[event.kind];
   useFrame(({clock})=>{
-   const t=reduceMotion ? .5 : (clock.elapsedTime*.16+index*.31)%1;
+   const t=started!==null&&!reduceMotion?replayFraction(performance.now()-started):reduceMotion ? .5 : (clock.elapsedTime*.16+index*.31)%1;
    if(pulse.current)curve.getPointAt(t,pulse.current.position);
    if(tail.current){
     for(let i=0;i<tail.current.children.length;i++){
@@ -53,7 +54,7 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
    }
   });
   return <group name="dream-passage">
-   <mesh raycast={()=>null}><tubeGeometry args={[curve,40,.065,6,false]}/><meshBasicMaterial color={colour} transparent opacity={.13} depthWrite={false} blending={AdditiveBlending}/></mesh>
+   <mesh raycast={()=>null}><tubeGeometry args={[curve,40,.065,6,false]}/><meshBasicMaterial color={colour} transparent opacity={guided ? .38 : .13} depthWrite={false} blending={AdditiveBlending}/></mesh>
    <mesh raycast={()=>null}><tubeGeometry args={[curve,40,.018,5,false]}/><meshBasicMaterial color={colour} transparent opacity={.68} depthWrite={false}/></mesh>
    <mesh name="passage-touch" onClick={e=>{if(e.delta>6)return;e.stopPropagation();cross();}}>
     <tubeGeometry args={[curve,32,.16,6,false]}/><meshBasicMaterial transparent opacity={0} depthWrite={false} colorWrite={false}/>
@@ -63,7 +64,7 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
      <octahedronGeometry args={[r,0]}/><meshBasicMaterial color={colour} transparent opacity={.88-i*.18} depthWrite={false} blending={AdditiveBlending}/>
     </mesh>)}
    </group>:null}
-   <mesh ref={pulse} position={curve.getPointAt(.5)} raycast={()=>null}>
+   <mesh name={guided?'replay-comet':'passage-comet'} ref={pulse} scale={guided?1.65:1} position={curve.getPointAt(.5)} raycast={()=>null}>
     <octahedronGeometry args={[.115,0]}/><meshBasicMaterial color={colour}/>
    </mesh>
   </group>;
@@ -80,11 +81,11 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
    </group>
   </group>;
  }
- return function PhenomenonField({event,events,dreams,reduceMotion,limit=6,onTravel,onDiscover,selected}:{selected:string|null;event?:Phenomenon|undefined;events:readonly Phenomenon[];dreams:readonly Point[];reduceMotion:boolean;limit?:number;onTravel:(id:string)=>void;onDiscover:(key:string)=>void}){
+ return function PhenomenonField({event,events,dreams,reduceMotion,limit=6,onTravel,onDiscover,selected,replay}:{replay:{from:string;to:string;started:number}|null;selected:string|null;event?:Phenomenon|undefined;events:readonly Phenomenon[];dreams:readonly Point[];reduceMotion:boolean;limit?:number;onTravel:(id:string)=>void;onDiscover:(key:string)=>void}){
   const passages=useMemo(()=>event?phenomenonPaths(event,dreams):[],[event,dreams]);
   const survey=useMemo(()=>event?[]:phenomenonBeacons(events,limit),[event,events,limit]);
   return event?<>{event.ids.map((id,index)=>{const point=dreams.find(d=>d.id===id);return point?<Gate active={selected===id} key={event.key+id} event={event} point={point} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>:null;})}
-   {passages.map((path,index)=><Passage selected={selected} key={event.key+':'+index} path={path} event={event} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>)}
+   {passages.map((path,index)=><Passage started={replay&&path.from===replay.from&&path.to===replay.to?replay.started:null} selected={selected} key={event.key+':'+index} path={path} event={event} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>)}
   </>:<>{survey.map(({event,id})=>{const point=dreams.find(d=>d.id===id);return point?<Beacon key={event.key} event={event} point={point} reduceMotion={reduceMotion} onDiscover={onDiscover}/>:null;})}</>;
  };
 }

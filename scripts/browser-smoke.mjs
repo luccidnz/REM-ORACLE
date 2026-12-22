@@ -1443,6 +1443,37 @@ try{
      await capture('current-history-midpoint');
    }
  }
+ const playCurrent=label('Play dream current'),pauseCurrent=label('Pause dream current');
+ assert.equal(await playCurrent.count(),0,'reduced motion keeps manual controls only');
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await playCurrent.click();
+ await activeDock.getByText(/^1 of 5/).waitFor();
+ await pauseCurrent.waitFor();
+ await page.waitForTimeout(1700);
+ await capture('current-replay-phone');
+ await activeDock.getByText(/^2 of 5/).waitFor();
+ await pauseCurrent.click();
+ await playCurrent.waitFor();
+ await page.setViewportSize({width:1366,height:768});
+ await page.getByTestId('landscape-map-heading').filter({visible:true}).first().waitFor();
+ await page.waitForTimeout(5200);
+ assert.ok(await activeDock.getByText(/^2 of 5/).isVisible(),'pause survives resize and a full beat');
+ await capture('current-replay-laptop');
+ await playCurrent.click();
+ await activeDock.getByText(/^3 of 5/).waitFor();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await pauseCurrent.waitFor({state:'hidden'});
+ await laterStop.click();
+ await activeDock.getByText(/^4 of 5/).waitFor();
+ await page.emulateMedia({reducedMotion:'no-preference'});
+ await playCurrent.click();
+ await activeDock.getByText(/^5 of 5/).waitFor();
+ await playCurrent.waitFor();
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await playCurrent.waitFor({state:'hidden'});
+ await page.setViewportSize({width:412,height:840});
+ await label('Expand dream details').waitFor();
+ step('Current replay restarted, paused, resumed, respected reduced motion and stopped at the end');
  await label('Focus current dream').click();
  for(const name of ['QA memory 01','QA memory 02','QA memory 03','QA memory 04','QA memory 05']){
    await label('Travel to next phenomenon evidence dream').click();
