@@ -5,12 +5,16 @@ import type {Phenomenon,PhenomenonPath} from '@/core/map/phenomena';
 import {passageDestination,phenomenonBeacons,phenomenonColours,phenomenonPaths} from '@/core/map/phenomena';
 type Point={id:string;position:{x:number;y:number;z:number}};
 export function bindPhenomenonField(useFrame:typeof frameHook){
- function Gate({event,point,index,reduceMotion,onTravel}:{event:Phenomenon;point:Point;index:number;reduceMotion:boolean;onTravel:(id:string)=>void}){
+ function Gate({event,point,index,reduceMotion,onTravel,active}:{active:boolean;event:Phenomenon;point:Point;index:number;reduceMotion:boolean;onTravel:(id:string)=>void}){
   const spin=useRef<Group>(null);
   const colour=phenomenonColours[event.kind];
   useFrame(({clock})=>{if(spin.current){spin.current.rotation.y=reduceMotion?index*.7:clock.elapsedTime*.19+index*.7;spin.current.rotation.z=.3;}});
   const travel=()=>onTravel(point.id);
   return <group position={[point.position.x,point.position.y,point.position.z]} name={'phenomenon-'+event.kind}>
+   {active&&event.kind==='current'?<group name="current-crown">
+    <mesh rotation={[Math.PI*.39,0,.2]} raycast={()=>null}><torusGeometry args={[1.37,.027,6,56]}/><meshBasicMaterial color="#FFF1CA" transparent opacity={.92}/></mesh>
+    <mesh position={[0,1.88,0]} scale={[.14,.26,.14]} raycast={()=>null}><octahedronGeometry args={[1,0]}/><meshBasicMaterial color="#FFF1CA"/></mesh>
+   </group>:null}
    <group ref={spin}>
     {event.kind==='current'?<>
      {[0,1,2].map(i=><group key={i} rotation={[0,0,i*2*Math.PI/3]}>
@@ -79,7 +83,7 @@ export function bindPhenomenonField(useFrame:typeof frameHook){
  return function PhenomenonField({event,events,dreams,reduceMotion,limit=6,onTravel,onDiscover,selected}:{selected:string|null;event?:Phenomenon|undefined;events:readonly Phenomenon[];dreams:readonly Point[];reduceMotion:boolean;limit?:number;onTravel:(id:string)=>void;onDiscover:(key:string)=>void}){
   const passages=useMemo(()=>event?phenomenonPaths(event,dreams):[],[event,dreams]);
   const survey=useMemo(()=>event?[]:phenomenonBeacons(events,limit),[event,events,limit]);
-  return event?<>{event.ids.map((id,index)=>{const point=dreams.find(d=>d.id===id);return point?<Gate key={event.key+id} event={event} point={point} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>:null;})}
+  return event?<>{event.ids.map((id,index)=>{const point=dreams.find(d=>d.id===id);return point?<Gate active={selected===id} key={event.key+id} event={event} point={point} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>:null;})}
    {passages.map((path,index)=><Passage selected={selected} key={event.key+':'+index} path={path} event={event} index={index} reduceMotion={reduceMotion} onTravel={onTravel}/>)}
   </>:<>{survey.map(({event,id})=>{const point=dreams.find(d=>d.id===id);return point?<Beacon key={event.key} event={event} point={point} reduceMotion={reduceMotion} onDiscover={onDiscover}/>:null;})}</>;
  };
