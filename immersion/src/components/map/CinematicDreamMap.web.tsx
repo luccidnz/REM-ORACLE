@@ -1,3 +1,4 @@
+import {useCurrentReplay} from './useCurrentReplay';
 import {skyProjection} from './nebulaShaders';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
@@ -179,6 +180,13 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const resolution=useRef(initialResolution());
   const [appliedScale,setAppliedScale]=useState(1);
   const batchQuality=adaptiveBatchQuality(renderProfile.effectiveQuality,quality,appliedScale,comparisonMode);
+  const moveInCurrent=(id:string|undefined)=>{
+    if(!id)return;
+    const target=dreams.find(d=>d.id===id);
+    if(target)onSelectDream(target);
+  };
+  const canReplay=Boolean(historyView&&routeFrame&&!reduceMotion&&batchQuality!=='battery');
+  const {live:replay,start:startReplay,stop:stopReplay}=useCurrentReplay(phenomenon,selectedDreamId,canReplay,moveInCurrent);
   useEffect(()=>{resolution.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
   useEffect(()=>{resolution.current={...resolution.current,slow:0,fast:0};},[active,performanceScope]);
   const handleFrameSample=useCallback((sample:FrameMetrics)=>{
@@ -265,7 +273,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
 
   useEffect(()=>{
     if(!cameraCommand||cameraCommand.sequence<=handledCommand.current)return;
-    handledCommand.current=cameraCommand.sequence;clearAutoResume();
+    stopReplay();handledCommand.current=cameraCommand.sequence;clearAutoResume();
     if(cameraCommand.kind==='reset'){control.current.yaw=.25;control.current.pitch=.12;resetView();return;}
     if(cameraCommand.kind==='left'||cameraCommand.kind==='right')control.current.yaw=orbitYaw(control.current.yaw,cameraCommand.kind);
     else control.current.distance=zoomDistance(control.current.distance,cameraCommand.kind,Math.max(48,overview.distance*1.15));
@@ -277,6 +285,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, state) => Math.abs(state.dx) + Math.abs(state.dy) > 4,
       onPanResponderGrant: (event) => {
+        stopReplay();
         clearAutoResume();
         control.current.autoDrift = false;
         lastGesture.current = { dx: 0, dy: 0 };
@@ -316,11 +325,11 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
         scheduleAutoResume(650);
       },
     }),
-    [clearAutoResume, scheduleAutoResume,overview.distance],
+    [clearAutoResume, scheduleAutoResume,overview.distance,stopReplay],
   );
 
   const focusDream = (dream: DreamRecord) => {
-    setSurveyKey(null);
+    stopReplay();setSurveyKey(null);
     clearAutoResume();
     control.current.autoDrift = false;
     control.current.target = [dream.position.x, dream.position.y, dream.position.z];
@@ -330,11 +339,6 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
 
   const travelPhenomenon=(id:string)=>{
     const target=dreams.find(d=>d.id===id);if(target)focusDream(target);
-  };
-  const moveInCurrent=(id:string|undefined)=>{
-    if(!id)return;
-    const target=dreams.find(d=>d.id===id);
-    if(target)onSelectDream(target);
   };
   const discoverPhenomenon=(key:string)=>{
     const next=phenomena.find(p=>p.key===key);
@@ -365,6 +369,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           camera={{ fov: 54, near: 0.08, far: 260, position: [0, 1, 12] }}
           gl={{ antialias: renderProfile.antialias, alpha: false, powerPreference: renderProfile.effectiveQuality === 'battery' ? 'low-power' : 'high-performance' }}
           onPointerMissed={() => {
+            stopReplay();
             // Deselecting may reframe via the selection effect. An empty tap
             // alone must not override a deliberately positioned camera.
             if(selectedDreamId)onClearSelection?.();
@@ -387,7 +392,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
           ))}
-          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField selected={selectedDreamId} event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
+          {showPhenomena&&(phenomenon||!selectedDreamId)?<PhenomenonField replay={replay} selected={selectedDreamId} event={phenomenon} events={phenomena} dreams={dreams} reduceMotion={reduceMotion||batchQuality==='battery'} limit={batchQuality==='battery'?3:6} onTravel={travelPhenomenon} onDiscover={discoverPhenomenon}/>:null}
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {onPerformanceSample?<CameraContinuityProbe control={control} fit={routeFrame?.distance??(selectedDreamId?focusedDistance:(groupFrame??overview).distance)} width={width} height={height} sequence={handledCommand} active={active}/>:null}
@@ -409,8 +414,10 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           {survey&&selectedDreamId&&phenomenon.ids.includes(selectedDreamId)?<Pressable accessibilityRole="button" accessibilityLabel={routeFrame?'Focus current dream':'Show full dream route'} accessibilityState={{selected:Boolean(routeFrame)}} onPress={()=>setSurveyKey(routeFrame?null:phenomenon.key)} style={[styles.phenomenonButton,routeFrame&&{borderColor:phenomenonColours[phenomenon.kind]}]}><Text style={styles.phenomenonText}>{routeFrame?'Focus':'Route'}</Text></Pressable>:null}
           {historyView&&routeFrame?<>{(['earlier','later'] as const).map(direction=>{
             const id=historyView[direction],label=direction==='earlier'?'Earlier':'Later';
-            return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={label+' dream in current'} accessibilityState={{disabled:!id}} disabled={!id} onPress={()=>moveInCurrent(id)} style={[styles.phenomenonButton,!id&&{opacity:.46}]}><Text style={styles.phenomenonText}>{label}</Text></Pressable>;
-          })}</>:<>
+            return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={label+' dream in current'} accessibilityState={{disabled:!id}} disabled={!id} onPress={()=>{stopReplay();moveInCurrent(id);}} style={[styles.phenomenonButton,!id&&{opacity:.46}]}><Text style={[styles.phenomenonText,canReplay&&width<560&&{fontSize:24}]}>{canReplay&&width<560?(direction==='earlier'?'‹':'›'):label}</Text></Pressable>;
+          })}
+          {canReplay?<Pressable accessibilityRole="button" accessibilityLabel={replay?'Pause dream current':'Play dream current'} onPress={replay?stopReplay:startReplay} style={[styles.phenomenonButton,{borderColor:'#FFE4A6',backgroundColor:replay?'#53374A':'#282039'}]}><Text style={[styles.phenomenonText,{color:'#FFE4A6'}]}>{replay?'Pause':'Play'}</Text></Pressable>:null}
+          </>:<>
           <Pressable accessibilityRole="button" accessibilityLabel="Travel to next phenomenon evidence dream" onPress={()=>{const id=evidenceStep(phenomenon,selectedDreamId);if(id)travelPhenomenon(id);}} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Travel</Text></Pressable>
           {phenomena.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next dream phenomenon" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Next</Text></Pressable>:null}
           </>}

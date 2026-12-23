@@ -140,3 +140,19 @@ export function currentView(event:Phenomenon|undefined,selected:string|null){
  return {event:{...event,ids},label,progress:(i+1)+' of '+stops.length,shortDate,elapsed,
   earlier:prior?.id,later:stops[i+1]?.id};
 }
+
+// Replay shares a monotonic clock with the 3D tracer. Never loop at the end.
+export const currentBeatMs=4800;
+export function replayLeg(event:Phenomenon|undefined,selected:string|null,restart=false){
+ if(event?.kind!=='current'||!event.history||!selected)return null;
+ const stops=event.history.stops;
+ const index=stops.findIndex(s=>s.id===selected);
+ if(index<0||stops.length<3)return null;
+ const start=restart&&index===stops.length-1?0:index;
+ const from=stops[start]?.id,to=stops[start+1]?.id;
+ return from&&to&&from!==to?{from,to}:null;
+}
+export function replayFraction(elapsed:number){
+ const t=Number.isFinite(elapsed)?Math.min(1,Math.max(0,(elapsed/currentBeatMs-.14)/.8)):0;
+ return t*t*(3-2*t);
+}

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {currentView,passageDestination,derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
+import {currentBeatMs,replayFraction,replayLeg,currentView,passageDestination,derivePhenomena,phenomenonStep,evidenceStep,phenomenonBeacons,phenomenonPaths,passageSurvey} from '../.core-build/src/core/map/phenomena.js';
 const dream=(id,dreamDate,symbols=[],isLucid=false)=>({id,dreamDate,isLucid,analysis:{symbols:symbols.map(s=>({canonical:s,label:s})),themes:[]}});
 test('first recurrence becomes a genesis; long return becomes a rift instead',()=>{
  const a=dream('a','2026-01-01',['water']),b=dream('b','2026-01-02',['water']),c=dream('c','2026-02-01',['water']);
@@ -119,4 +119,33 @@ test('current dates are calendar dates, including leap days and same-day entries
  assert.deepEqual(ds.map(d=>currentView(e,d.id).elapsed),['First appearance','1 day later','Same day','2 days later']);
  assert.equal(currentView(e,'1').shortDate,'29 Feb 2024');
  assert.equal(currentView(derivePhenomena(ds)[1],'1'),null);
+});
+
+test('replay restarts only on request, continues from the selection and ends once',()=>{
+ const ds=['a','b','c','d','e'].map((id,i)=>dream(id,'2026-03-0'+(i+1),['river']));
+ const [event,genesis]=derivePhenomena(ds);
+ assert.equal(replayLeg(event,'e'),null);
+ assert.deepEqual(replayLeg(event,'e',true),{from:'a',to:'b'});
+ assert.deepEqual(replayLeg(event,'c',true),{from:'c',to:'d'});
+ for(const id of ['a','b','c','d']){
+  const v=currentView(event,id);
+  const leg=replayLeg(v.event,id);
+  assert.equal(leg.to,v.later);
+  assert.ok(v.event.ids.includes(leg.to));
+ }
+ assert.equal(replayLeg(event,'hidden',true),null);
+ assert.equal(replayLeg(genesis,'a',true),null);
+ assert.equal(replayLeg(undefined,null),null);
+ assert.equal(replayLeg(derivePhenomena(ds.slice(1))[0],'a'),null);
+});
+test('replay tracer progresses monotonically with a short hold at each gate',()=>{
+ let last=0;
+ for(let i=-300;i<=currentBeatMs+300;i+=10){
+  const value=replayFraction(i);
+  assert.ok(value>=last&&value<=1);
+  last=value;
+ }
+ assert.equal(replayFraction(300),0);
+ assert.equal(replayFraction(currentBeatMs-100),1);
+ assert.equal(replayFraction(NaN),0);
 });
