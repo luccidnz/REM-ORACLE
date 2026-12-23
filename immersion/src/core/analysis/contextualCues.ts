@@ -165,7 +165,7 @@ export function contextualReflections(content:string){
   anchor('embodied-flight','Flight in another form',[flight.wording]);
   symbolic.unshift('You see the world through the eyes of the '+form+(flight.place?' above '+flight.place:'')+'. What could you see from that height that you might have missed on the ground?');
   spiritual.unshift('You might imagine the '+form+' as a way of seeing familiar ground afresh. Did that wider view bring a sense of belonging, distance, or something else entirely?');
-  questions.unshift('What did you notice first about having the body of the '+form+'?',flight.place?'Which part of '+flight.place+' drew your attention from above?':'How did you decide where to fly?');
+  questions.unshift('What did you notice first about having the body of the '+form+'?',flight.place?'Which part of '+flight.place+' drew your attention from above?':'What did it feel like to move through the air in that body?');
  }
  return {symbolic,spiritual,questions,anchors};
 }
@@ -173,14 +173,16 @@ export function contextualReflections(content:string){
 // Require the dreamer to take the form and perform the action in the same clause.
 export function embodiedFlight(content:string){
  const speech=otherSpeechRanges(content);
- const pattern=/\bI\s+(became|turned into|transformed into|was)\s+(?:an?|the)\s+((?:Haast(?:['’]s)?\s+|golden\s+|bald\s+|giant\s+|great\s+)?(?:eagle|owl|bird))\s*(?:,\s*(?:and\s+)?|and\s+|then\s+)(?:then\s+)?(?:I\s+)?(?:flew|soared)\b/gi;
+ const pattern=/\bI\s+(became|turned into|transformed into|changed into|morphed into|shapeshifted into|was)\s+(?:an?|the)\s+((?:Haast(?:['’]s)?\s+|golden\s+|bald\s+|giant\s+|great\s+)?(?:eagle|owl|bird))\s*(?:,\s*(?:and\s+)?|and\s+|then\s+)(?:then\s+)?(?:I\s+)?(?:flew|soared)\b/gi;
  for(const m of content.matchAll(pattern)){
   const i=m.index??0;
   if(speech.some(([a,b])=>i>=a&&i<b))continue;
-  if(/\b(?:if|whether|wish(?:ed)?|imagined|pretended|as though|as if|what if)\s*$/i.test(content.slice(Math.max(0,i-55),i)))continue;
+  const before=content.slice(Math.max(0,i-80),i);
+  if(/\b(?:if|whether|wish(?:ed)?|imagin(?:e|ed)|pretend(?:ed)?|suppose|as though|as if|what if|denied|never said|did(?: not|n['’]t) say|(?:he|she|they) said)\s+(?:that\s+)?$/i.test(before))continue;
+  if(/^\s+(?:off the handle|into a rage)\b/i.test(content.slice(i+m[0].length,i+m[0].length+30)))continue;
   const named=content.slice(i+m[0].length,i+m[0].length+100).match(/^\s+(?:over|across|above)\s+(?:the\s+)?(?:(?:whole|entire|length of the)\s+)?((?:North|South|Stewart|Great Barrier|Waiheke) Island)\b/i)?.[1];
   const place=named&&/^(?:north|south) /i.test(named)?'the '+named:named;
-  return {wording:m[0],bird:m[2]!,place,changed:m[1]!.toLowerCase()!=='was'};
+  return {index:i,wording:m[0],bird:m[2]!.replace(/\s+/g,' '),place,changed:m[1]!.toLowerCase()!=='was'};
  }
  return null;
 }
