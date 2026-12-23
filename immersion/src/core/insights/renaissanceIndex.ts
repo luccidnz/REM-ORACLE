@@ -1,19 +1,17 @@
 import type { DreamRecord } from '../models.js';
 import { explicitFeelingCues, type FeelingCue } from '../analysis/dreamNarrative.js';
-import { readingPresentation } from '../analysis/readingPresentation.js';
+import { needsReadingRefresh,readingPresentation } from '../analysis/readingPresentation.js';
 
 // Memory-only, scoped by the caller's already-entitled records. The saved
 // vault, map position, graph and analysis objects are never written.
 const refreshBudget = 128;
 type Cached = { content:string; title:string; createdAt:string; isLucid:boolean; saved:DreamRecord['analysis']; record:DreamRecord; refreshed:boolean; failed:boolean };
 const cache = new WeakMap<DreamRecord,Cached>();
-function eligible(d:DreamRecord){
- return d.analysis.source==='local-oracle-v1' && /^local-oracle-1\.(?:[01](?:\.\d+)?|2\.[0-8])$/.test(d.analysis.engineVersion??'');
-}
+
 export function observatoryIndex(records:readonly DreamRecord[]){
  let refreshed=0, deferred=0, failed=0, attempts=0;
  const dreams=records.map(d=>{
-  if(!eligible(d))return d;
+  if(!needsReadingRefresh(d))return d;
   const prior=cache.get(d);
   if(prior && prior.content===d.content && prior.title===d.title && prior.createdAt===d.createdAt && prior.isLucid===d.isLucid && prior.saved===d.analysis){
    if(prior.refreshed)refreshed++;else if(prior.failed)failed++;

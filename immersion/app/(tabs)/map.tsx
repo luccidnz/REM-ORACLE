@@ -1,3 +1,4 @@
+import {readingPresentation} from '@/core/analysis/readingPresentation';
 import { useReducedMotionPreference } from '@/hooks/useReducedMotionPreference';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, BackHandler, Platform, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View,useWindowDimensions } from 'react-native';
@@ -205,6 +206,10 @@ export default function DreamMapScreen() {
   }, [mode, visibleDreams, visibleConnections.length,constellation,formation,sceneDreams.length]);
 
   const selectedDream = useMemo(() => sceneDreams.find((dream) => dream.id === selectedDreamId) ?? null, [selectedDreamId, sceneDreams]);
+  const selectedSummary=useMemo(()=>{
+    if(!selectedDream)return '';
+    try{return readingPresentation(selectedDream).analysis.summary;}catch{return selectedDream.analysis.summary;}
+  },[selectedDream]);
   const horizonDestinations=useMemo(()=>horizonRoutes(sceneDreams,visibleConnections,selectedDreamId,visited),[sceneDreams,visibleConnections,selectedDreamId,visited]);
   const horizonActive=wayfinding&&quiet&&Boolean(selectedDream)&&mode!=='timeline'&&rendererStatus==='ready'&&!comparing;
   useEffect(()=>{if(!quiet||!selectedDream||mode==='timeline'||rendererStatus==='error')setWayfinding(false);},[quiet,selectedDream,mode,rendererStatus]);
@@ -366,7 +371,7 @@ export default function DreamMapScreen() {
                 ? formatDreamDate(selectedDream.dreamDate)
                 : mode === 'constellations' && selectedDream.analysis.symbols.length
                   ? selectedDream.analysis.symbols.slice(0, 3).map((symbol) => symbol.label).join(' · ')
-                  : selectedDream.analysis.summary}</Text>
+                  : selectedSummary}</Text>
             </Pressable>
             {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasSignatureQuery('');setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
             {mode!=='timeline'&&horizonDestinations.length>0&&rendererStatus==='ready'?<Pressable accessibilityRole="button" accessibilityLabel="Explore dream horizon" onPress={()=>{setWayfinding(true);setQuiet(true);}} style={[styles.linkChip,styles.horizonEntry]}><Text style={[styles.linkText,{color:colours.cyan}]}>✧ Explore horizon</Text></Pressable>:null}
