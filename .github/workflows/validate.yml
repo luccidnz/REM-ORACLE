@@ -11,12 +11,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   validate:
+    outputs:
+      android: ${{ steps.scope.outputs.android }}
+      vault: ${{ steps.scope.outputs.vault }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Test selection policy
+        run: python3 scripts/test-ci-scope.py
+      - name: Select checks
+        id: scope
+        env:
+          CI_ACTION: ${{ github.event.action || github.event_name }}
+          CI_DRAFT: ${{ github.event.pull_request.draft || false }}
+          CI_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/ci-scope.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -43,22 +55,29 @@ jobs:
       - name: Record validation scope
         run: |
           echo "Source: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
-          echo "Full acceptance requested: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}" >> "$GITHUB_STEP_SUMMARY"
       - name: Hosted tester build
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
+        if: ${{ steps.scope.outputs.browser == 'true' }}
         run: bash cloudflare-build.sh
       - name: Install isolated browser test runner
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
+        if: ${{ steps.scope.outputs.browser == 'true' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/rem-oracle-browser" --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/rem-oracle-browser/node_modules/playwright/cli.js" install --with-deps chromium
       - name: Hosted app browser smoke test
-        if: ${{ github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false) }}
+        if: ${{ steps.scope.outputs.browser == 'true' }}
         run: PLAYWRIGHT_PACKAGE="$RUNNER_TEMP/rem-oracle-browser/package.json" node scripts/browser-smoke.mjs
       - name: Preserve browser QA screenshots
-        if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.action == 'ready_for_review' || (github.event.action != 'converted_to_draft' && github.event.pull_request.draft == false)) }}
+        if: ${{ always() && (steps.scope.outputs.browser == 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: rem-oracle-browser-qa
           path: browser-smoke/
           if-no-files-found: ignore
+  native:
+    needs: validate
+    if: ${{ needs.validate.outputs.android == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    uses: ./.github/workflows/android-qa.yml
+  vault:
+    needs: validate
+    if: ${{ needs.validate.outputs.vault == 'true' }}
+    uses: ./.github/workflows/vault-upgrade.yml

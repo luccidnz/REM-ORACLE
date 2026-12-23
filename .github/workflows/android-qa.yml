@@ -1,17 +1,11 @@
 name: REM ORACLE isolated Android QA
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: native-qa-${{ github.event.pull_request.number || github.run_id }}
-  cancel-in-progress: true
 jobs:
   android-qa:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'renaissance/')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
