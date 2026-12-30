@@ -325,6 +325,8 @@ export default function DreamMapScreen() {
   };
 
   const phoneFocus=!horizontalMap&&mode==='universe'&&width<760;
+  // Reserve room for the dream title. Smaller screens retain labelled history in Details.
+  const showPhoneHistory=phoneFocus&&!phenomenonDetails&&width>=400&&fontScale<=1.15&&Boolean(previousDream||forwardDream);
   const sidePanel=horizontalMap&&!quiet&&(!!selectedDream||comparing||fontScale>1.2||width<540);
   const compactQuietControls=compactLandscape||(width<360&&fontScale<=1.2);
   const inlineLandscape=horizontalMap&&!quiet&&!sidePanel;
@@ -352,12 +354,22 @@ export default function DreamMapScreen() {
         {selectedDream&&phoneFocus?<View testID={phenomenonDetails?'phone-dream-strip':'dream-focus'} style={styles.phoneStrip}>
           <Pressable accessibilityRole="button" accessibilityLabel={'Enter '+selectedDream.title}
             onPress={()=>setPortalId(selectedDream.id)} style={styles.phonePortal}>
-            {width>=350&&fontScale<=1.3?<MoodSeal dreamId={selectedDream.id} size={34}/>:null}
+            {width>=350&&fontScale<=1.3&&(!showPhoneHistory||width>=480)?<MoodSeal dreamId={selectedDream.id} size={34}/>:null}
             <View style={styles.focusMain}>
               <Text numberOfLines={1} style={styles.compactEncounterName}>{selectedDream.title}</Text>
               <Text numberOfLines={1} style={[styles.focusMeta,{color:colours.cyan}]}>{selectedDream.isLucid?'Lucid · ':''}Enter dream →</Text>
             </View>
           </Pressable>
+          {showPhoneHistory&&previousDream?
+            <Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream"
+              onPress={()=>navigateTrail(-1)} style={styles.compactEncounterButton}>
+              <WebSafeIcon name="chevron-back" size={20} color={colours.text}/>
+            </Pressable>:null}
+          {showPhoneHistory&&forwardDream?
+            <Pressable accessibilityRole="button" accessibilityLabel="Forward to next dream in trail"
+              onPress={()=>navigateTrail(1)} style={styles.compactEncounterButton}>
+              <WebSafeIcon name="chevron-forward" size={20} color={colours.text}/>
+            </Pressable>:null}
           {nextEcho&&width>=360&&fontScale<=1.15&&!phenomenonDetails?
             <Pressable accessibilityRole="button" accessibilityLabel="Follow echo" onPress={()=>selectDream(nextEcho)} style={styles.compactEncounterButton}>
               <Text style={styles.linkText}>Echo →</Text>
