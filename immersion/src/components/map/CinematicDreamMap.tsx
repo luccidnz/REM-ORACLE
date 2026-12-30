@@ -117,6 +117,9 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
     const target=dreams.find(d=>d.id===id);
     if(target)onSelectDream(target);
   };
+  const compactDock=width < 560*Math.max(1,window.fontScale);
+  const stops=encounter?.history?.stops;
+  const stopIndex=historyView&&routeFrame&&stops?stops.findIndex(stop=>stop.id===selectedDreamId):-1;
   const canReplay=Boolean(historyView&&routeFrame&&!reduceMotion&&batchQuality!=='battery');
   const {live:replay,start:startReplay,stop:stopReplay}=useCurrentReplay(phenomenon,selectedDreamId,canReplay,moveInCurrent);
   useEffect(()=>{adaptive.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
@@ -332,16 +335,21 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
       {showHorizon&&horizonSnapshot?.scope===horizonScope?<HorizonOverlay routes={horizonSnapshot.routes} onTravel={id=>{const dream=dreams.find(d=>d.id===id);if(dream&&horizon?.some(r=>r.id===id))focusDream(dream);}}/>:null}
       {showLabels?<View pointerEvents="box-none" style={StyleSheet.absoluteFill}>{labels.map(l=><Pressable key={l.key} testID="formation-map-label" accessibilityRole="button" accessibilityLabel={'Focus '+l.label+' on map'} onPress={()=>onFocusFormation?.(l.key)} style={{position:'absolute',left:l.x,top:l.y,width:l.width,height:l.height,justifyContent:'center',alignItems:'center',borderRadius:10,backgroundColor:'#101727E0',borderWidth:1,borderColor:formationColour(l.key)}}><Text numberOfLines={2} style={{color:formationColour(l.key),fontSize:11,fontWeight:'600',textAlign:'center'}}>{l.label}</Text></Pressable>)}</View>:null}
     </View>
-      {encounterOpen&&phenomenon?<View testID="phenomenon-controls" style={[styles.encounterDock,horizonTop>0&&[styles.immersiveEncounter,{bottom:horizonBottom+8}]]}>
-        <View style={styles.encounterCopy}>
-          <Text accessibilityLiveRegion="polite" numberOfLines={1} style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{historyView&&routeFrame?historyView.progress+' · '+historyView.label:phenomenon.title}</Text>
+      {encounterOpen&&phenomenon?<View testID="phenomenon-controls" style={[styles.encounterDock,compactDock&&styles.stackedDock,horizonTop>0&&[styles.immersiveEncounter,{bottom:horizonBottom+8}]]}>
+        <View style={[styles.encounterCopy,compactDock&&styles.stackedCopy]}>
+          <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.phenomenonTitle,{color:phenomenonColours[phenomenon.kind]}]}>{historyView&&routeFrame?historyView.progress+' · '+historyView.label:phenomenon.title}</Text>
           <Text numberOfLines={2} style={styles.phenomenonDetail}>{historyView&&routeFrame?historyView.shortDate+' · '+historyView.elapsed:historyView&&historyView.later?historyView.label+' · '+historyView.progress:phenomenon.detail}</Text>
+          {stops&&stops.length>1&&stopIndex>=0?<View pointerEvents="none" style={styles.routeTrack}>
+            <View style={[styles.routeTrail,{width:`${100*stopIndex/(stops.length-1)}%`}]}>
+              <View style={styles.routeStar}/>
+            </View>
+          </View>:null}
         </View>
-        <View style={styles.phenomenonRow}>
+        <View style={[styles.phenomenonRow,compactDock&&styles.stackedRow]}>
           {survey&&selectedDreamId&&phenomenon.ids.includes(selectedDreamId)?<Pressable accessibilityRole="button" accessibilityLabel={routeFrame?'Focus current dream':'Show full dream route'} accessibilityState={{selected:Boolean(routeFrame)}} onPress={()=>setSurveyKey(routeFrame?null:phenomenon.key)} style={[styles.phenomenonButton,routeFrame&&{borderColor:phenomenonColours[phenomenon.kind]}]}><Text style={styles.phenomenonText}>{routeFrame?'Focus':'Route'}</Text></Pressable>:null}
           {historyView&&routeFrame?<>{(['earlier','later'] as const).map(direction=>{
             const id=historyView[direction],label=direction==='earlier'?'Earlier':'Later';
-            return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={label+' dream in current'} accessibilityState={{disabled:!id}} disabled={!id} onPress={()=>{stopReplay();moveInCurrent(id);}} style={[styles.phenomenonButton,!id&&{opacity:.46}]}><Text style={[styles.phenomenonText,canReplay&&width<560&&{fontSize:24}]}>{canReplay&&width<560?(direction==='earlier'?'‹':'›'):label}</Text></Pressable>;
+            return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={label+' dream in current'} accessibilityState={{disabled:!id}} disabled={!id} onPress={()=>{stopReplay();moveInCurrent(id);}} style={[styles.phenomenonButton,!id&&{opacity:.46}]}><Text style={[styles.phenomenonText,compactDock&&(canReplay||width<390)&&{fontSize:24}]}>{compactDock&&(canReplay||width<390)?(direction==='earlier'?'‹':'›'):label}</Text></Pressable>;
           })}
           {canReplay?<Pressable accessibilityRole="button" accessibilityLabel={replay?'Pause dream current':'Play dream current'} onPress={replay?stopReplay:startReplay} style={[styles.phenomenonButton,{borderColor:'#FFE4A6',backgroundColor:replay?'#53374A':'#282039'}]}><Text style={[styles.phenomenonText,{color:'#FFE4A6'}]}>{replay?'Pause':'Play'}</Text></Pressable>:null}
           </>:<>
@@ -360,10 +368,16 @@ const styles = StyleSheet.create({
  phenomena:{position:'absolute',right:8,maxWidth:'80%',alignItems:'flex-end'},
  encounterDock:{flexShrink:0,flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:5,paddingHorizontal:8,paddingVertical:5,borderTopWidth:1,borderColor:'#76CFD080',backgroundColor:'#081722'},
  immersiveEncounter:{position:'absolute',left:8,right:8,borderWidth:1,borderRadius:12,backgroundColor:'#081722ED'},
+ stackedDock:{flexDirection:'column',flexWrap:'nowrap',alignItems:'stretch',gap:7},
+ stackedCopy:{flexGrow:0,flexBasis:'auto',paddingHorizontal:4},
+ stackedRow:{justifyContent:'space-between',flexShrink:0},
+ routeTrack:{height:2,marginHorizontal:4,marginVertical:4,borderRadius:1,backgroundColor:'#354058'},
+ routeTrail:{height:2,backgroundColor:'#E0B777',borderRadius:1},
+ routeStar:{position:'absolute',right:-4,top:-3,width:8,height:8,borderRadius:4,backgroundColor:'#FFF1BE',borderWidth:1,borderColor:'#FFCC78'},
  encounterCopy:{flexGrow:1,flexBasis:120,minWidth:0,gap:2},
  phenomenonTitle:{fontSize:14,fontWeight:'700'},
  phenomenonDetail:{color:'#C5D5DD',fontSize:12},
  phenomenonRow:{flexDirection:'row',flexWrap:'wrap',gap:4,flexShrink:1,maxWidth:'100%'},
- phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:6,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
+ phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:6,borderRadius:9,borderWidth:1,borderColor:'#55828C',backgroundColor:'#102533'},
  phenomenonText:{fontSize:12,color:'#C9F3ED',fontWeight:'600'},
 });
