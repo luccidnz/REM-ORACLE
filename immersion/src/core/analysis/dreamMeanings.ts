@@ -1,4 +1,4 @@
-import { contextualOccurrence, contextualReflections, recurringWording } from './contextualCues.js';
+import { embodiedFlight, contextualOccurrence, contextualReflections, recurringWording } from './contextualCues.js';
 import { dreamNarrative } from './dreamNarrative.js';
 // Original offline interpretive reference. These are possible symbolic readings,
 // not universal meanings, clinical findings, predictions or quotations from books.
@@ -23,13 +23,13 @@ export const DREAM_MEANINGS:readonly MeaningEntry[]=[
  entry('bridge','Bridge',['bridge','bridges','walkway'],'A bridge may represent connection, transition or an attempt to move between situations. Its condition and whether you cross it matter.','A bridge may symbolise passage between states of awareness.','What was on each side, and did you reach the other?'),
  entry('door','Door or portal',['door','doors','portal','gate','entrance'],'A doorway may suggest opportunity, access, boundaries or a decision about what to enter or leave.','A doorway can be an image of initiation or passage into a new perspective.','Was it open, closed, locked or inviting?'),
  entry('house','House or room',['house','home','room','hallway','basement','attic'],'A house can represent familiar life, personal space, memories or parts of identity. Unfamiliar rooms may evoke unexplored possibilities.','A house may be a metaphor for the inner world.','Which part of the house stood out, and did it feel like yours?'),
- entry('flight','Flying',['flying','flew','floating in the air','floating above','floated above','levitating','soaring'],'Flight can evoke freedom, escape, perspective or difficulty staying grounded. The ability to steer changes the meaning.','Flight may be read as a metaphor for expansion or release.','Could you control your flight, and did you want to land?'),
+ entry('flight','Flying',['flying','flew','soared','floating in the air','floating above','floated above','levitating','soaring'],'Flight can evoke freedom, escape, perspective or difficulty staying grounded. The ability to steer changes the meaning.','Flight may be read as a metaphor for expansion or release.','Could you control your flight, and did you want to land?'),
  entry('pursuit','Being chased',['chased','running from','hunted','pursued'],'Pursuit can evoke pressure, avoidance or a conflict that feels difficult to face. The pursuer and your response matter.','A pursuit may be a symbolic invitation to consider what remains unresolved.','What were you moving away from, and could you stop?'),
  entry('teeth','Teeth',['teeth','tooth'],'Teeth can evoke vulnerability, appearance, speech or worries about change. They can also reflect ordinary bodily sensations.','Teeth may be a metaphor for expression or personal strength.','What happened to the teeth, and how did you react?'),
  entry('death','Death or ending',['death','dead','dying','funeral','grave'],'Death imagery can evoke endings, grief, change or remembered relationships. It is not a prediction of literal death.','An ending may be a metaphor for transition or renewal.','What was ending or changing in the dream, if anything?'),
  entry('snake','Snake',['snake','snakes','serpent'],'Snakes may evoke danger, caution, fascination or renewal. The same image can carry opposite meanings depending on the encounter.','A snake can symbolise transformation through the image of shedding a skin.','Was the snake threatening, observing, escaping or simply present?'),
  entry('dog','Dog',['dog','dogs','puppy'],'Dogs may evoke loyalty, companionship, protection or unease, depending on your experience with them.','A dog may be an archetypal image of companionship or guardianship.','Was the dog familiar, and what was its behaviour?'),
- entry('bird','Bird',['bird','birds','eagle','owl'],'Birds can evoke freedom, observation, distance or communication. A trapped bird differs from a bird in flight.','A bird may symbolise a wider perspective or movement between places.','What was the bird doing, and did you interact with it?'),
+ entry('bird','Bird',['bird','birds','eagle','eagles','owl','owls'],'Birds can evoke freedom, observation, distance or communication. A trapped bird differs from a bird in flight.','A bird may symbolise a wider perspective or movement between places.','What was the bird doing, and did you interact with it?'),
  entry('mirror','Mirror',['mirror','mirrors','reflection'],'A mirror can evoke self-image, recognition, difference or the way you think others see you.','A mirror may invite contemplation of identity or self-awareness.','Did you recognise what appeared in the mirror?'),
  entry('fire','Fire',['fire','flame','flames','burning','blaze'],'Fire can evoke energy, anger, warmth, destruction or change. A hearth differs from a fire that threatens a home.','Fire can be read as a metaphor for renewal or transformation.','What was burning, and did the fire help or threaten you?'),
  entry('vehicle','Vehicle',['car','van','train','bus','plane','boat'],'Vehicles may represent movement through circumstances, direction or independence. The person steering often matters.','A vehicle may symbolise a journey or the way you approach change.','Who was driving, and did you know the destination?'),
@@ -163,6 +163,7 @@ const normalise=(s:string)=>s.toLowerCase().replace(/[’]/g,"'").replace(/\s+/g
 export interface MatchedMeaning{entry:MeaningEntry;evidence:string[];index:number}
 export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):MatchedMeaning[]{
  const text=normalise(content);
+ const flight=embodiedFlight(text);
  return DREAM_MEANINGS.flatMap(entry=>{
   if(onlyIds&&!onlyIds.has(entry.id))return [];
   const found=entry.terms.flatMap(term=>{
@@ -178,6 +179,17 @@ export function matchDreamMeanings(content:string,onlyIds?:ReadonlySet<string>):
    }
    return [];
   }).sort((a,b)=>a.index-b.index||b.term.length-a.term.length);
+  // “Became” on its own can refer to a feeling. Require an embodied scene.
+  if(entry.id==='transformation'&&flight?.changed&&/^i became /.test(flight.wording)){
+   found.push({term:'became',index:flight.index+2});
+   found.sort((a,b)=>a.index-b.index);
+  }
+  if(flight&&entry.id==='bird'&&found.some(x=>x.index>=flight.index&&x.index<flight.index+flight.wording.length)){
+   entry={...entry,
+    symbolic:'Taking flight in the body of the '+flight.bird+' may give you a different sense of your own reach, strength or vulnerability.',
+    spiritual:'You might explore what the '+flight.bird+' means to you and how it felt to see through its eyes.',
+    question:'What still felt like you while you were the '+flight.bird+'?'};
+  }
   if(entry.id==='recurrence'){
    const wording=recurringWording(content);
    if(wording&&!found.some(x=>x.term===wording))found.push({term:wording,index:text.indexOf(wording)});

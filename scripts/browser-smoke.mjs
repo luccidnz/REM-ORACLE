@@ -277,7 +277,12 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().waitFor();
  await page.setViewportSize({width:412,height:840});
  await page.getByTestId('portrait-map-heading').filter({visible:true}).first().waitFor();
- await label('Enter dream portal').click();
+ await label('Expand dream details').waitFor();
+ const phoneEntry=label('Enter Browser smoke ocean');
+ await phoneEntry.click({trial:true});
+ const phoneEntryBox=await phoneEntry.boundingBox();
+ assert.ok(phoneEntryBox&&phoneEntryBox.height>=44&&phoneEntryBox.width>=44&&phoneEntryBox.y>=0&&phoneEntryBox.y+phoneEntryBox.height<=840,'Phone title opens the portal from a visible touch target');
+ await phoneEntry.click();
  await text('Enter now').waitFor({state:'visible'});
  await page.getByTestId('portal-astral-field').filter({visible:true}).first().waitFor();
  await page.getByTestId('portal-chamber').filter({visible:true}).first().waitFor();
@@ -484,7 +489,7 @@ try{
   await page.getByTestId('immersive-universe').filter({visible:true}).first().waitFor({state:'hidden'});
  }
  step('Immersive universe reclaims app navigation height and restores tabs by Escape, exit toggle and Show map controls');
- await text('Follow echo →').click();
+ await label('Follow echo').click();
  await label('Return to previous dream').click();
  await waitText('Browser smoke river');
  await label('Forward to next dream in trail').click();
@@ -495,6 +500,8 @@ try{
  step('Echo trail forward, back and forward history preserved');
  // Horizon is opt-in; real linked dreams can be followed without leaving
  // the quiet scene. Verify real hit targets in portrait and short landscape.
+ await label('Expand dream details').click();
+ await label('Minimise dream details').waitFor();
  await label('Explore dream horizon').click();
  await label('Enter current dream Browser smoke river').waitFor();
  const horizonMarker=page.getByTestId('horizon-route').filter({visible:true});
@@ -609,6 +616,8 @@ try{
  await page.waitForFunction(()=>[...document.querySelectorAll('canvas[data-rem-oracle-active="true"]')].some(c=>{try{return JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonGates===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').phenomenonPassages===0&&JSON.parse(c.getAttribute('data-rem-oracle-finish-observed')||'{}').passageTargets===0;}catch{return false;}}));
  step('Phenomenon evidence travel and mounted 3D gates verified');
 
+ await label('Expand dream details').click();
+ await label('Minimise dream details').waitFor();
  await label('Browse this astral form').click();
  await page.getByTestId('atlas-gallery-guide').filter({visible:true}).waitFor();
  assert.match(await label('Search map dreams').inputValue(),/^form:(veil|helix|calyx|rift|drift)$/);

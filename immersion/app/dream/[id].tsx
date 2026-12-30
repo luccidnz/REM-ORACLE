@@ -156,13 +156,13 @@ export default function DreamDetailScreen() {
       </>}
 
       <SectionLabel style={styles.section}>Emotional language cues</SectionLabel>
-      {presentation?.recomputed?<Text style={[styles.date,{marginBottom:10}]}>These tags and the map reflect the originally saved analysis. Your refreshed reading appears above.</Text>:null}
+      {presentation?.recomputed?<Text style={[styles.date,{marginBottom:10}]}>Journal links below use the original tags. Your refreshed reading and Insights use the updated wording.</Text>:null}
       <View style={styles.wrap}>{!dream.analysis.emotions.length && <Text style={styles.date}>The wording leaves the feeling open.</Text>}{dream.analysis.emotions.map((emotion) => <TagPill key={emotion.key} label={emotion.key} accent={palette.glow} />)}</View>
 
-      <SectionLabel style={styles.section}>Symbols</SectionLabel>
+      <SectionLabel style={styles.section}>{presentation?.recomputed?'Saved symbols':'Symbols'}</SectionLabel>
       <View style={styles.wrap}>{!dream.analysis.symbols.length && <Text style={styles.date}>The local oracle found no matching symbols in this entry.</Text>}{dream.analysis.symbols.map((symbol) => <Pressable key={symbol.canonical} accessibilityRole="button" accessibilityLabel={'Explore symbol '+symbol.label} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{query:'symbolid:'+symbol.canonical}})} style={styles.motifChip}><Text style={styles.motifText}>{symbol.label} ↗</Text></Pressable>)}</View>
 
-      {dream.analysis.themes.length>0?<><SectionLabel style={styles.section}>Themes to explore</SectionLabel><View style={styles.wrap}>{dream.analysis.themes.map(theme=><Pressable key={theme.key} accessibilityRole="button" accessibilityLabel={'Explore theme '+theme.label} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{query:'themeid:'+theme.key}})} style={styles.motifChip}><Text style={[styles.motifText,{color:palette.glow}]}>{theme.label} ↗</Text></Pressable>)}</View><Text style={{...typography.caption,color:colours.textMuted,marginTop:8}}>Possible threads in the wording, not fixed meanings.</Text></>:null}
+      {dream.analysis.themes.length>0?<><SectionLabel style={styles.section}>{presentation?.recomputed?'Saved themes':'Themes to explore'}</SectionLabel><View style={styles.wrap}>{dream.analysis.themes.map(theme=><Pressable key={theme.key} accessibilityRole="button" accessibilityLabel={'Explore theme '+theme.label} onPress={()=>router.push({pathname:'/(tabs)/journal',params:{query:'themeid:'+theme.key}})} style={styles.motifChip}><Text style={[styles.motifText,{color:palette.glow}]}>{theme.label} ↗</Text></Pressable>)}</View><Text style={{...typography.caption,color:colours.textMuted,marginTop:8}}>Possible threads in the wording, not fixed meanings.</Text></>:null}
       {dream.analysis.symbols.length>0?<GlassCard style={{marginTop:10,padding:14}}>
         <Pressable accessibilityRole="button" accessibilityState={{expanded:showEvidence}} onPress={()=>setShowEvidence(v=>!v)} style={{minHeight:44,flexDirection:'row',alignItems:'center',gap:8}}>
           <Text style={{...typography.bodyStrong,color:colours.text,flex:1}}>How the oracle found these symbols</Text><Text style={{color:colours.violetBright}}>{showEvidence?'−':'+'}</Text>

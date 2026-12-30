@@ -1,4 +1,4 @@
-import { contextualReflections } from './contextualCues.js';
+import { embodiedFlight, contextualReflections } from './contextualCues.js';
 import type { DreamDraft, DreamSymbol, EmotionScore } from '../models.js';
 import { EMOTION_LEXICON, SYMBOL_RULES, THEME_LABELS } from './lexicons.js';
 
@@ -49,6 +49,14 @@ function quote(words: string, limit = 16): string {
 }
 
 function summariseScene(text: string, scenes: { part: string }[], symbols: DreamSymbol[], residual: string | undefined): string {
+  const flight=embodiedFlight(text);
+  if(flight){
+    const form=flight.bird;
+    const action=flight.changed?'took the form of':'were';
+    const article=/^[aeiou]/i.test(form)?'an':'a';
+    const scene='You '+action+' '+article+' '+form+(flight.place?' and flew over '+flight.place+'.':' and took flight.');
+    return residual?scene+' On waking, you recall '+quote(residual)+'.':scene;
+  }
   const wordCount = text.split(/\s+/).length;
   const anchors = symbols.slice(0, 2).map(evidenceName)
     .sort((a, b) => text.toLowerCase().indexOf(a) - text.toLowerCase().indexOf(b));
