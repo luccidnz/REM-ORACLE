@@ -24,6 +24,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Verify QA responsiveness and cancellation
+        run: node --experimental-strip-types --test scripts/native-qa-runner.test.mjs
       - name: Assemble separate QA application
         run: |
           bash scripts/prepare-source.sh "$RUNNER_TEMP/rem-oracle-qa"
