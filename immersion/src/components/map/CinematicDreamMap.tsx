@@ -1,6 +1,7 @@
 import {useCurrentReplay} from './useCurrentReplay';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
+import {orbAppearance} from '@/core/map/orbAppearance';
+import { ScrollView, PanResponder, Pressable,StyleSheet, Text,View,useWindowDimensions } from 'react-native';
 import { Canvas,useFrame } from '@react-three/fiber/native';
 import {bindFrameProbe} from './FrameProbe';
 import {bindFormationLabelProbe} from './FormationLabelProbe';
@@ -67,6 +68,9 @@ interface Props {
 }
 
 export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, walkTarget=null, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onPhenomenonActiveChange,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+  const [failure,setFailure]=useState<string|null>(null);
+  const [rendererRetry,setRendererRetry]=useState(0);
+  const light=rendererRetry>0;
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -86,7 +90,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const encounter=phenomena.find(p=>p.key===phenomenonKey);
   const historyView=useMemo(()=>currentView(encounter,selectedDreamId),[encounter,selectedDreamId]);
   const phenomenon=historyView?.event??encounter;
-  const showPhenomena=active&&!comparisonMode&&!showHorizon;
+  const showPhenomena=!failure&&!light&&active&&!comparisonMode&&!showHorizon;
   const encounterOpen=Boolean(showPhenomena&&phenomenon);
   const [surveyKey,setSurveyKey]=useState<string|null>(null);
   const survey=useMemo(()=>encounterOpen&&phenomenon?passageSurvey(phenomenon,dreams):null,[encounterOpen,phenomenon,dreams]);
@@ -106,19 +110,18 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   const pinchDistance = useRef<number | null>(null);
   const lastGesture = useRef({ dx: 0, dy: 0 });
   const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [rendererRetry, setRendererRetry] = useState(0);
-  const renderProfile = useMemo(() => mapRenderProfile(quality, dreams.length), [quality, dreams.length]);
+  const renderProfile = useMemo(() => mapRenderProfile(light?'battery':quality, dreams.length), [quality, dreams.length,light]);
   const sculpturePlan=useMemo(()=>denseUniversePlan(dreams,selectedDreamId,renderProfile.effectiveQuality,resonance),[dreams,selectedDreamId,renderProfile.effectiveQuality,resonance]);
   const rendererKey = `${themeKey}:${renderProfile.effectiveQuality}:${rendererRetry}`;
   const adaptive=useRef(initialResolution());
   const [appliedScale,setAppliedScale]=useState(1);
-  const batchQuality=adaptiveBatchQuality(renderProfile.effectiveQuality,quality,appliedScale,comparisonMode);
+  const batchQuality=light?'battery':adaptiveBatchQuality(renderProfile.effectiveQuality,quality,appliedScale,comparisonMode);
   const moveInCurrent=(id:string|undefined)=>{
     if(!id)return;
     const target=dreams.find(d=>d.id===id);
     if(target)onSelectDream(target);
   };
-  const canReplay=Boolean(historyView&&routeFrame&&!reduceMotion&&batchQuality!=='battery');
+  const canReplay=Boolean(!failure&&historyView&&routeFrame&&!reduceMotion&&batchQuality!=='battery');
   const {live:replay,start:startReplay,stop:stopReplay}=useCurrentReplay(phenomenon,selectedDreamId,canReplay,moveInCurrent);
   useEffect(()=>{adaptive.current=initialResolution();setAppliedScale(1);},[quality,rendererKey]);
   useEffect(()=>{adaptive.current={...adaptive.current,slow:0,fast:0};},[active,performanceScope]);
@@ -282,15 +285,32 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
   };
   const retryRenderer = () => {
     onRendererStatus?.('waiting');
+    setFailure(null);
     setRendererRetry((value) => value + 1);
   };
+
+  if(failure)return <FlatDreamMap dreams={dreams} connections={connections} selectedDreamId={selectedDreamId}
+    onSelectDream={onSelectDream} onClearSelection={()=>onClearSelection?.()} retry={retryRenderer} code={failure}/>;
 
   return (
     <View style={styles.fill}>
     <View testID="map-render-surface" onLayout={e=>{const {width:w,height:h}=e.nativeEvent.layout;if(w>0&&h>0)setSceneSize(old=>old.width===w&&old.height===h?old:{width:w,height:h});}} style={[styles.fill, { backgroundColor: theme.background }]} {...panResponder.panHandlers}>
       <DreamMapErrorBoundary
         resetKey={rendererKey}
-        onError={(error) => {setLabels([]);onRendererStatus?.('error', error.message);}}
+        onError={(error) => {
+          stopReplay();
+          clearAutoResume();
+          setLabels([]);
+          setSurveyKey(null);
+          setPhenomenonKey(null);
+          setHorizonSnapshot(null);
+          const message=String(error?.message??error);
+          const kind=/shader|uniform/i.test(message)?'shader':/context|webgl|expo.gl/i.test(message)?'context':
+            /hook|render depth|maximum update/i.test(message)?'react':/geometry|buffer/i.test(message)?'geometry':'scene';
+          const code=(light?'L':'3D')+'-'+kind;
+          setFailure(code);
+          onRendererStatus?.('error',code);
+        }}
         onRetry={retryRenderer}
       >
         <Canvas
@@ -313,11 +333,11 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           <ambientLight intensity={0.34} />
           <directionalLight position={[6, 10, 8]} intensity={1.1} color={theme.keyLight} />
           <pointLight position={[-8, -4, 5]} intensity={2.2} distance={22} color={theme.fillLight} />
-          <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={budget.octaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
-          <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />
+          {!light?<NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={budget.octaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />:null}
+          {!light?<StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />:null}
           {batchQuality!=='battery'&&dreams.length<=24&&!selectedDreamId&&!focusedConstellation&&!constellationGroups?.length?<DreamWakeField dreams={dreams} quality={batchQuality} focused={false} reduceMotion={reduceMotion||!drift}/>:null}
-          <DreamConnections walkTarget={walkTarget} dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={budget.pulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
-          {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
+          <DreamConnections walkTarget={walkTarget} dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={budget.pulses} selectedId={selectedDreamId} waves={waves&&!light} quality={batchQuality} />
+          {!light&&constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
           {sculpturePlan.individual.map((dream) => (
             <DreamOrb key={dream.id} dream={dream} selected={selectedDreamId === dream.id} resonance={resonance.get(dream.id)??0} resonanceSource={selectedDreamId} material={material} quality={renderProfile.effectiveQuality} sceneCount={dreams.length} reduceMotion={reduceMotion} onPress={focusDream} />
@@ -326,7 +346,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           <CameraRig framing={selectedDreamId||constellationGroups?.length?null:{points:dreams,fit:overview.distance,aspect:width/height,pad:overviewSculpturePadding(dreams.length)/1.18}} control={control} reduceMotion={reduceMotion} />
           {showHorizon&&horizon?<HorizonProbe key={horizonScope} routes={horizon} width={width} height={height} topInset={horizonTop} bottomInset={horizonBottom} onRoutes={acceptHorizon}/>:null}
           {showLabels&&constellationGroups?<FormationLabelProbe dreams={dreams} groups={constellationGroups} width={width} height={height} onLabels={setLabels}/>:null}
-          {onPerformanceSample||quality==='auto'?<FrameProbe active={active} scope={performanceScope+':'+appliedScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
+          {!light&&(onPerformanceSample||quality==='auto')?<FrameProbe active={active} scope={performanceScope+':'+appliedScale} nodes={dreams.length} quality={renderProfile.effectiveQuality} onSample={handleFrameSample}/>:null}
         </Canvas>
       </DreamMapErrorBoundary>
       {showPhenomena&&!encounterOpen&&phenomena.length>0?<View testID="phenomenon-controls" pointerEvents="box-none" style={[styles.phenomena,{top:Math.max(8,horizonTop+8)}]}><Pressable accessibilityRole="button" accessibilityLabel="Explore dream phenomena" onPress={nextPhenomenon} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>✧ Phenomena · {phenomena.length}</Text></Pressable></View>:null}
@@ -368,3 +388,45 @@ const styles = StyleSheet.create({
  phenomenonButton:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',paddingHorizontal:6,borderRadius:9,borderWidth:1,borderColor:'#76CFD060',backgroundColor:'#081722ED'},
  phenomenonText:{fontSize:12,color:'#C9F3ED',fontWeight:'600'},
 });
+
+// No GL surface or gesture capture in recovery. Render a bounded neighbourhood
+// around the selected dream and keep every visible record reachable below it.
+function FlatDreamMap({dreams,connections,selectedDreamId,onSelectDream,onClearSelection,retry,code}:Pick<Props,'dreams'|'connections'|'selectedDreamId'|'onSelectDream'|'onClearSelection'>&{retry:()=>void;code:string}){
+ const [size,setSize]=useState({w:0,h:0});
+ const centre=dreams.find(d=>d.id===selectedDreamId)??dreams[0];
+ const scores=directResonance(connections,centre?.id??null);
+ const rest=dreams.filter(d=>d!==centre).sort((a,b)=>(scores.get(b.id)??0)-(scores.get(a.id)??0));
+ const radius=Math.min(size.w,size.h)/2-30;
+ const limit=Math.max(0,Math.min(8,Math.floor(radius/14)));
+ const orbit=radius>=56?rest.slice(0,limit):[];
+ const spots=orbit.map((d,i)=>{
+   const angle=i*2*Math.PI/orbit.length-Math.PI/2;
+   return {d,angle,x:radius*Math.cos(angle),y:radius*Math.sin(angle)};
+ });
+ return <View testID="flat-dream-map" style={styles.fill}>
+   <View style={{flexDirection:'row',alignItems:'center',paddingHorizontal:10,gap:6}}>
+     <Text accessibilityLiveRegion="polite" style={{flex:1,color:'#B9B6D8',fontSize:12}}>2D map · {code}</Text>
+     <Pressable accessibilityRole="button" onPress={retry} style={styles.phenomenonButton}><Text style={styles.phenomenonText}>Retry lighter 3D</Text></Pressable>
+   </View>
+   <View style={{flex:1,overflow:'hidden',backgroundColor:'#090D21'}} onLayout={e=>{
+     const {width:w,height:h}=e.nativeEvent.layout;
+     setSize(old=>old.w===w&&old.h===h?old:{w,h});
+   }}>
+     {spots.map(({d,angle,x,y})=>scores.has(d.id)?<View key={d.id} pointerEvents="none" style={{position:'absolute',left:(size.w-radius+x)/2,top:(size.h+y)/2,width:radius,height:2,backgroundColor:'#8ACDE9',transform:[{rotate:angle+'rad'}]}}/>:null)}
+     {centre&&size.h>=48?[{d:centre,x:0,y:0},...spots].map(({d,x,y})=>{
+       const colour=orbAppearance(d.id).glow;
+       return <Pressable key={d.id} accessibilityRole="button" accessibilityLabel={d.title} accessibilityState={{selected:d.id===selectedDreamId}}
+         onPress={()=>d.id===selectedDreamId?onClearSelection?.():onSelectDream(d)}
+         style={{position:'absolute',left:size.w/2+x-23,top:size.h/2+y-23,width:46,height:46,alignItems:'center',justifyContent:'center',borderRadius:23,borderWidth:1,borderColor:d===centre?colour:'#393F67',backgroundColor:'#181B38'}}>
+         <Text style={{fontSize:d===centre?26:20,color:colour}}>{d.isLucid?'✧':'◆'}</Text>
+       </Pressable>;
+     }):null}
+   </View>
+   <ScrollView horizontal style={{flexGrow:0,maxHeight:70}} contentContainerStyle={{gap:6,padding:5}}>
+     {dreams.map(d=><Pressable key={d.id} accessibilityRole="button" accessibilityState={{selected:d.id===selectedDreamId}} onPress={()=>onSelectDream(d)}
+       style={[styles.phenomenonButton,{maxWidth:190,borderColor:d.id===selectedDreamId?'#74E9EF':'#474363'}]}>
+       <Text numberOfLines={1} style={styles.phenomenonText}>{d.title}</Text>
+     </Pressable>)}
+   </ScrollView>
+ </View>;
+}
