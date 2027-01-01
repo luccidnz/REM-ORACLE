@@ -18,7 +18,7 @@ import { useUniversePreferences } from '@/components/map/useUniversePreferences'
 import { emptyDreamTrail, recordDreamTrail, trailDestination, pruneDreamTrail, unseenNeighbour, rememberVisit } from '@/core/map/explorationTrail';
 import { selectMapDreams,scopedConnections,type CameraCommand } from '@/core/map/mapExploration';
 import {formationColour} from '@/core/map/formationLabels';
-import {dreamStep,horizonRoutes,immersiveKey} from '@/core/map/horizonNavigation';
+import {dreamStep,horizonRoutes,immersiveKey,threadRoute} from '@/core/map/horizonNavigation';
 import { directResonance,livingConstellations,formationMembers,focusFormationLayout } from '@/core/map/livingUniverse';
 import { DreamAtlasPicker } from '@/components/map/DreamAtlasPicker';
 import { rediscoverJourney } from '@/core/map/atlasDiscovery';
@@ -266,11 +266,59 @@ export default function DreamMapScreen() {
     return pauseAmbience;
   }, [startAmbience,pauseAmbience,soundEnabled,sceneActive,portalId,universe.ready,universe.value.soundscape,vaultError]));
 
-  const selectDream = (dream: (typeof dreams)[number],stayHorizon=false) => {
+  const selectDream = useCallback((dream: (typeof dreams)[number],stayHorizon=false) => {
     if(!stayHorizon)setQuiet(false);
     setSelectedDream(dream.id);
     if (hapticsEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>undefined);
+  },[setSelectedDream,hapticsEnabled]);
+
+  type Walk={route:ReturnType<typeof threadRoute>;index:number;playing:boolean;preview:boolean;scope:string};
+  const [walk,setWalk]=useState<Walk|null>(null);
+  const walkScope=useMemo(()=>JSON.stringify([mode,focusedConstellation,secondaryMembers,windowDays,reduceMotion,
+    sceneDreams.map(d=>d.id),visibleConnections.map(e=>[e.fromDreamId,e.toDreamId,e.score,e.reasons,e.sharedSymbols])]),
+    [mode,focusedConstellation,secondaryMembers,windowDays,reduceMotion,sceneDreams,visibleConnections]);
+  const walking=walk&&walk.scope===walkScope&&walk.route[walk.index]?.id===selectedDreamId&&
+    sceneActive&&immersiveAvailable&&!quiet&&!portalId&&!studioOpen&&!atlasOpen&&!controlsExpanded?walk:null;
+  const nextStop=walking?.route[walking.index+1];
+  const freshWalk=horizonDestinations.some(d=>!visited.includes(d.id));
+  const startWalk=()=>{
+    if(!selectedDreamId)return;
+    const route=threadRoute(sceneDreams,visibleConnections,selectedDreamId,freshWalk?visited:[]);
+    if(route.length){
+      setPhenomenonDetails(false);
+      setWalk({route,index:0,playing:!reduceMotion,preview:false,scope:walkScope});
+    }
   };
+  const walkStep=useCallback((direction:-1|1,automatic=false)=>{
+    if(!walking)return;
+    const index=walking.index+direction;
+    const stop=walking.route[index];
+    if(!stop)return;
+    const dream=sceneDreams.find(d=>d.id===stop.id);
+    if(!dream){setWalk(null);return;}
+    setWalk({...walking,index,preview:false,playing:automatic&&index<walking.route.length-1});
+    selectDream(dream);
+  },[walking,sceneDreams,selectDream]);
+  useEffect(()=>{
+    if(!walking){if(walk)setWalk(null);return;}
+    if(!walking.playing||!nextStop)return;
+    const timer=setTimeout(()=>{
+      if(walking.preview)walkStep(1,true);
+      else setWalk({...walking,preview:true});
+    },walking.preview?1200:2600);
+    return ()=>clearTimeout(timer);
+  },[walk,walking,nextStop,walkStep]);
+  useEffect(()=>{
+    if(!walking)return;
+    const exit=()=>{setWalk(null);return true;};
+    if(Platform.OS==='web'&&typeof window!=='undefined'){
+      const key=(e:KeyboardEvent)=>{if(e.key==='Escape')exit();};
+      window.addEventListener('keydown',key);
+      return ()=>window.removeEventListener('keydown',key);
+    }
+    const sub=BackHandler.addEventListener('hardwareBackPress',exit);
+    return ()=>sub.remove();
+  },[walking]);
 
   const stepDream=(direction:-1|1)=>{
     const target=dreamStep(sceneDreams,selectedDreamId,direction);
@@ -343,7 +391,19 @@ export default function DreamMapScreen() {
       {sceneDreams.length>1?<Pressable accessibilityRole="button" accessibilityLabel="Next visible dream" onPress={()=>stepDream(1)} style={styles.cameraButton}><Text style={styles.cameraGlyph}>→</Text></Pressable>:null}
     </View>
   ):<Pressable accessibilityRole="button" accessibilityLabel="Browse visible dreams" onPress={()=>stepDream(1)} style={styles.atlasButton}><Text style={styles.atlasText}>Browse →</Text></Pressable>;
-  const mapControls=<>
+  const mapControls=walking?<View testID="thread-walk" style={{backgroundColor:'#101323',padding:8,gap:4}}>
+    <Text numberOfLines={1} style={styles.compactEncounterName}>{selectedDream?.title}</Text>
+    <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.linkText,{color:(nextStop??walking.route[walking.index]!).colour}]}>
+      {nextStop?`Thread Walk · ${walking.index+1}/${walking.route.length} · ${nextStop.reason} →`:
+        `Walk complete · ${walking.route.length} dreams · ${[...new Set(walking.route.slice(1).map(s=>s.reason))].join(' · ')}`}
+    </Text>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:4}}>
+      {walking.index>0?<Pressable accessibilityRole="button" accessibilityLabel="Previous thread stop" onPress={()=>walkStep(-1)} style={styles.compactEncounterButton}><Text style={styles.linkText}>←</Text></Pressable>:null}
+      {nextStop&&!reduceMotion?<Pressable accessibilityRole="button" onPress={()=>setWalk({...walking,playing:!walking.playing,preview:false})} style={styles.compactEncounterButton}><Text style={styles.linkText}>{walking.playing?'Pause':'Resume'}</Text></Pressable>:null}
+      {nextStop?<Pressable accessibilityRole="button" accessibilityLabel="Next thread stop" onPress={()=>walkStep(1)} style={styles.compactEncounterButton}><Text style={styles.linkText}>Next →</Text></Pressable>:null}
+      <Pressable accessibilityRole="button" accessibilityLabel="Exit thread walk" onPress={()=>setWalk(null)} style={styles.compactEncounterButton}><Text style={styles.linkText}>Exit</Text></Pressable>
+    </View>
+  </View>:<>
       {(mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'||TESTER_TOOLS_ENABLED&&!quiet)?<View testID="map-camera-strip" style={[styles.cameraStrip,compactLandscape&&quiet&&styles.quietLandscapeCamera,inlineLandscape&&styles.inlineCamera,immersiveActive&&styles.clearCamera]}>
       {!quiet&&mode!=='timeline'&&visibleDreams.length>0&&!horizontalMap&&width>=360&&fontScale<=1.2?<Text style={styles.cameraHint}>Orbit · pinch · explore</Text>:null}
         {mode!=='timeline'&&visibleDreams.length>0&&rendererStatus!=='error'?<View testID="camera-rail" style={[styles.cameraDock,compactLandscape&&styles.boundedCameraDock]}>{(['in','out','reset',...(quiet?['left','right'] as const:[])] as const).map(kind=><Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind==='in'?'Zoom in':kind==='out'?'Zoom out':kind==='left'?'Orbit left':kind==='right'?'Orbit right':'Recentre map'} onPress={()=>{if(kind==='reset'){setSelectedDream(null);setFocusedConstellation(null);setSecondaryMembers(false);}command(kind);}} style={styles.cameraButton}><Text style={styles.cameraGlyph}>{kind==='in'?'+':kind==='out'?'−':kind==='left'?'‹':kind==='right'?'›':'◎'}</Text></Pressable>)}</View>:null}
@@ -410,6 +470,7 @@ export default function DreamMapScreen() {
             </Pressable>
             {selectedNeighbours.length?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}><Pressable accessibilityRole="button" onPress={()=>{if(nextEcho)selectDream(nextEcho);}} style={styles.linkChip}><Text numberOfLines={1} style={styles.linkText}>Follow echo →</Text></Pressable><Pressable accessibilityRole="button" onPress={()=>{setAtlasSignatureQuery('');setAtlasConnected(true);setAtlasOpen(true);}} style={styles.linkChip}><Text style={styles.linkText}>Echoes ({selectedNeighbours.length})</Text></Pressable></View>:null}
             {mode!=='timeline'&&horizonDestinations.length>0&&rendererStatus==='ready'?<Pressable accessibilityRole="button" accessibilityLabel="Explore dream horizon" onPress={()=>{setWayfinding(true);setQuiet(true);}} style={[styles.linkChip,styles.horizonEntry]}><Text style={[styles.linkText,{color:colours.cyan}]}>✧ Explore horizon</Text></Pressable>:null}
+            {mode!=='timeline'&&horizonDestinations.length>0&&rendererStatus==='ready'?<Pressable accessibilityRole="button" accessibilityLabel="Start thread walk" onPress={startWalk} style={[styles.linkChip,styles.horizonEntry]}><Text style={styles.linkText}>{freshWalk?'Thread Walk':'Thread Walk · replay'}</Text></Pressable>:null}
             {selectedAppearance?<Pressable accessibilityRole="button" accessibilityLabel="Browse this astral form" onPress={()=>{setAtlasConnected(false);setAtlasSignatureQuery('form:'+selectedAppearance.family);setAtlasOpen(true);}} style={[styles.linkChip,{alignSelf:'flex-start',marginTop:5}]}><Text style={styles.linkText}>Browse this form</Text></Pressable>:null}
             {previousDream||forwardDream?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>{previousDream?<Pressable accessibilityRole="button" accessibilityLabel="Return to previous dream" onPress={()=>navigateTrail(-1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>‹ {dreamLookup.get(previousDream.id)?.title??'Previous dream'}</Text></Pressable>:null}{forwardDream?<Pressable accessibilityRole="button" accessibilityLabel="Forward to next dream in trail" onPress={()=>navigateTrail(1)} style={[styles.linkChip,{maxWidth:'100%'}]}><Text numberOfLines={1} style={styles.linkText}>{dreamLookup.get(forwardDream.id)?.title??'Next dream'} ›</Text></Pressable>:null}</View>:null}
             </View>
@@ -477,11 +538,12 @@ export default function DreamMapScreen() {
         focusedConstellation={focusedConstellation}
         dreams={sceneDreams}
         connections={visibleConnections}
+        walkTarget={walking?.preview?nextStop?.id??null:null}
         selectedDreamId={selectedDreamId}
         reduceMotion={reduceMotion||comparing}
         quality={mapQuality}
         themeKey={mapTheme}
-        onSelectDream={dream=>selectDream(dream,immersiveActive||horizonActive)}
+        onSelectDream={dream=>{setWalk(null);selectDream(dream,immersiveActive||horizonActive);}}
         onClearSelection={() => setSelectedDream(null)}
         onPhenomenonActiveChange={setPhenomenonActive}
         onRendererStatus={updateRendererStatus}

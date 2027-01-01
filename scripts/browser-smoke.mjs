@@ -498,6 +498,18 @@ try{
  await page.getByTestId('dream-focus').filter({visible:true}).first().getByText('Browser smoke river',{exact:true}).waitFor();
  await capture('twentieth-light-reversible-trail');
  step('Echo trail forward, back and forward history preserved');
+ await label('Expand dream details').click();
+ await label('Start thread walk').click();
+ const walkPanel=page.getByTestId('thread-walk').filter({visible:true}).first();
+ await walkPanel.getByText('Browser smoke river',{exact:true}).waitFor();
+ await label('Next thread stop').click();
+ await walkPanel.getByText('Browser smoke ocean',{exact:true}).waitFor();
+ await walkPanel.getByText(/Walk complete/).waitFor();
+ await label('Previous thread stop').click();
+ await walkPanel.getByText('Browser smoke river',{exact:true}).waitFor();
+ await label('Exit thread walk').click();
+ await walkPanel.waitFor({state:'hidden'});
+ step('Thread Walk replay, natural ending, previous and exit on phone');
  // Horizon is opt-in; real linked dreams can be followed without leaving
  // the quiet scene. Verify real hit targets in portrait and short landscape.
  await label('Expand dream details').click();

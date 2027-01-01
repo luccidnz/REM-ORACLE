@@ -15,18 +15,21 @@ interface Props {
   reduceMotion: boolean;
   colour?: string;
   maxAnimatedPulses?: number;
+  walkTarget?:string|null;
   selectedId?: string|null;
   waves?:boolean;
   quality?:'high'|'balanced'|'battery';
 }
 
 export function bindDreamConnections(useFrame:typeof frameHook){
- function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14,selectedId=null,waves=true,quality='balanced' }: Props) {
+ function DreamConnections({ dreams, connections, reduceMotion, colour = '#9A83FF', maxAnimatedPulses = 14,selectedId=null,walkTarget=null,waves=true,quality='balanced' }: Props) {
   const lines = useRef<LineSegments>(null);
   const dreamMap = useMemo(() => new Map(dreams.map((dream) => [dream.id, dream])), [dreams]);
   const visible = useMemo(() => connections.filter((connection) => dreamMap.has(connection.fromDreamId) && dreamMap.has(connection.toDreamId)), [connections, dreamMap]);
   const focused=useMemo(()=>selectedId?visible.filter(c=>c.fromDreamId===selectedId||c.toDreamId===selectedId).sort((a,b)=>b.score-a.score):[],[visible,selectedId]);
-  const pulses=useMemo(()=>{const budget=Number.isFinite(maxAnimatedPulses)?Math.max(0,Math.floor(maxAnimatedPulses)):0;return waves&&!reduceMotion?(selectedId?focused:visible).slice(0,selectedId?budget:Math.min(3,budget)):[];},[waves,reduceMotion,selectedId,focused,visible,maxAnimatedPulses]);
+  const guide=useMemo(()=>walkTarget?focused.filter(c=>c.fromDreamId===walkTarget||c.toDreamId===walkTarget).slice(0,1):[],[walkTarget,focused]);
+  const pulses=useMemo(()=>{const budget=Number.isFinite(maxAnimatedPulses)?Math.max(0,Math.floor(maxAnimatedPulses)):0;if(guide.length&&quality!=='battery'&&budget&&waves&&!reduceMotion)return guide;
+    return waves&&!reduceMotion?(selectedId?focused:visible).slice(0,selectedId?budget:Math.min(3,budget)):[];},[guide,quality,waves,reduceMotion,selectedId,focused,visible,maxAnimatedPulses]);
   const ribbons=useMemo(()=>resonanceRibbonPlan(visible,selectedId,quality,dreams.length),[visible,selectedId,quality,dreams.length]);
   const geometry = useMemo(() => {
     const positions = new Float32Array(visible.length * ARC_SEGMENTS * 6);
@@ -35,7 +38,7 @@ export function bindDreamConnections(useFrame:typeof frameHook){
       const a = dreamMap.get(connection.fromDreamId)!;
       const b = dreamMap.get(connection.toDreamId)!;
       const semantic = new Color(connection.reasons.length ? connectionColourForReasons(connection.reasons) : colour);
-      const emphasis=threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId)*overviewThreadGain(dreams.length,visible.length,Boolean(selectedId));
+      const emphasis=guide[0]===connection?2.2:threadEmphasis(connection.score,Boolean(selectedId),connection.fromDreamId===selectedId||connection.toDreamId===selectedId)*overviewThreadGain(dreams.length,visible.length,Boolean(selectedId));
       const curve=resonanceCurve(a.position,b.position,connection.id);
       for (let segment = 0; segment < ARC_SEGMENTS; segment++) {
         for (let endpoint = 0; endpoint < 2; endpoint++) {
@@ -52,7 +55,7 @@ export function bindDreamConnections(useFrame:typeof frameHook){
     result.setAttribute('position', new BufferAttribute(positions, 3));
     result.setAttribute('color', new BufferAttribute(colours, 3));
     return result;
-  }, [visible, dreamMap, colour,selectedId,dreams.length]);
+  }, [guide,visible, dreamMap, colour,selectedId,dreams.length]);
   const material = useMemo(() => new LineBasicMaterial({ color: '#FFFFFF', vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, blending: AdditiveBlending }), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
   useEffect(() => () => material.dispose(), [material]);
@@ -66,7 +69,7 @@ export function bindDreamConnections(useFrame:typeof frameHook){
     <group>
       <lineSegments ref={lines} geometry={geometry} material={material} raycast={()=>null} />
       {ribbons.length?<ResonanceRibbons connections={ribbons} dreamMap={dreamMap} fallbackColour={colour} focused={Boolean(selectedId)} animate={waves&&!reduceMotion}/>:null}
-      {pulses.length?<EnergyPulses connections={pulses} dreamMap={dreamMap} fallbackColour={colour} sourceId={selectedId}/>:null}
+      {pulses.length?<EnergyPulses guided={pulses===guide} connections={pulses} dreamMap={dreamMap} fallbackColour={colour} sourceId={selectedId}/>:null}
     </group>
   );
 }
@@ -116,9 +119,9 @@ export function bindDreamConnections(useFrame:typeof frameHook){
 
  // One draw call for all animated pulses. World-space radius and perspective
  // determine sprite diameter; no additional textures or per-pulse materials.
- function EnergyPulses({connections,dreamMap,fallbackColour,sourceId}:{connections:DreamConnection[];dreamMap:Map<string,DreamRecord>;fallbackColour:string;sourceId:string|null}){
+ function EnergyPulses({connections,dreamMap,fallbackColour,sourceId,guided}:{guided:boolean;connections:DreamConnection[];dreamMap:Map<string,DreamRecord>;fallbackColour:string;sourceId:string|null}){
   const age=useRef(0);
-  useEffect(()=>{age.current=0;},[sourceId]);
+  useEffect(()=>{age.current=0;},[sourceId,guided]);
   const viewport=useMemo(()=>new Vector2(),[]);
   const paths=useMemo(()=>connections.map((c,index)=>({
    curve:resonanceCurve(dreamMap.get(c.fromDreamId)!.position,dreamMap.get(c.toDreamId)!.position,c.id),
@@ -146,8 +149,9 @@ export function bindDreamConnections(useFrame:typeof frameHook){
    material.uniforms.uHeight!.value=Number.isFinite(height)&&height>0?height:1;
    const positions=geometry.getAttribute('position') as BufferAttribute,radii=geometry.getAttribute('pulseRadius') as BufferAttribute,opacity=geometry.getAttribute('pulseOpacity') as BufferAttribute;
    paths.forEach((p,i)=>{
-    const t=resonancePulseProgress(p.score,p.index,Boolean(sourceId),p.reverse,age.current,state.clock.elapsedTime);
-    const point=p.curve(t);positions.setXYZ(i,point.x,point.y,point.z);radii.setX(i,resonancePulseRadius(Boolean(sourceId),t));opacity.setX(i,resonancePulseOpacity(t));
+    const progress=Math.min(1,age.current/1.15);
+    const t=guided?(p.reverse?1-progress:progress):resonancePulseProgress(p.score,p.index,Boolean(sourceId),p.reverse,age.current,state.clock.elapsedTime);
+    const point=p.curve(t);positions.setXYZ(i,point.x,point.y,point.z);radii.setX(i,(guided?1.7:1)*resonancePulseRadius(Boolean(sourceId),t));opacity.setX(i,resonancePulseOpacity(t));
    });
    positions.needsUpdate=true;radii.needsUpdate=true;opacity.needsUpdate=true;
   });
