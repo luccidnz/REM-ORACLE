@@ -102,3 +102,25 @@ export function immersiveKey(event:{
     default:return null;
   }
 }
+
+export type ThreadStop = Pick<HorizonRoute, 'id'|'reason'|'colour'>;
+
+// Plan once per departure. The live exploration history changes on every hop.
+// An explicit replay ignores prior sessions, never the stops of this walk.
+export function threadRoute(dreams:readonly Dream[], edges:readonly Edge[], start:string, visited:readonly string[]):ThreadStop[]{
+ const route:ThreadStop[]=[{id:start,reason:'Departure',colour:'#8DE5DB'}];
+ const seen=new Set([...visited,start]);
+ let current=start;
+ while(route.length<8){
+  const choices=horizonRoutes(dreams,edges,current,[...seen]).filter(d=>!seen.has(d.id));
+  const last=route[route.length-1]!.reason;
+  const best=choices[0];
+  if(!best) break;
+  // Stay with a recurring motif when two paths are almost equally strong.
+  const next=choices.find(c=>c.reason===last&&c.reason!=='Recorded link'&&c.score>=best.score*.9)??best;
+  route.push({id:next.id,reason:next.reason,colour:next.colour});
+  current=next.id;
+  seen.add(current);
+ }
+ return route.length>1?route:[];
+}

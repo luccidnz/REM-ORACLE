@@ -52,6 +52,7 @@ interface Props {
   focusedConstellation?: string|null;
   dreams: DreamRecord[];
   connections: DreamConnection[];
+  walkTarget?:string|null;
   selectedDreamId: string | null;
   reduceMotion: boolean;
   quality: 'auto' | 'high' | 'balanced' | 'battery';
@@ -65,7 +66,7 @@ interface Props {
   onRendererStatus?: (status: DreamMapRendererStatus, detail?: string) => void;
 }
 
-export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onPhenomenonActiveChange,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
+export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceRoutes,horizonTop=0,horizonBottom=0, dreams:sourceDreams, connections, selectedDreamId, walkTarget=null, reduceMotion, quality, themeKey, onSelectDream, onClearSelection,onPhenomenonActiveChange,onFocusFormation, onRendererStatus,onPerformanceSample,performanceScope='', material='original', waves=true, drift=true, constellationGroups,focusedConstellation=null,cameraCommand=null }: Props) {
   const window=useWindowDimensions();
   const [sceneSize,setSceneSize]=useState({width:window.width,height:window.height});
   const {width,height}=sceneSize;
@@ -315,7 +316,7 @@ export function CinematicDreamMap({ active,comparisonMode=false, horizon:sourceR
           <NebulaDome reduceMotion={reduceMotion} theme={theme} nebulaOctaves={budget.octaves} widthSegments={renderProfile.nebulaWidthSegments} heightSegments={renderProfile.nebulaHeightSegments} />
           <StarField count={renderProfile.starCount} reduceMotion={reduceMotion} colour={theme.stars} anchor={overview.target} depthGain={batchQuality==='battery'?0:selectedDreamId ? .40 : 1} />
           {batchQuality!=='battery'&&dreams.length<=24&&!selectedDreamId&&!focusedConstellation&&!constellationGroups?.length?<DreamWakeField dreams={dreams} quality={batchQuality} focused={false} reduceMotion={reduceMotion||!drift}/>:null}
-          <DreamConnections dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={budget.pulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
+          <DreamConnections walkTarget={walkTarget} dreams={dreams} connections={connections} reduceMotion={reduceMotion} colour={theme.connections} maxAnimatedPulses={budget.pulses} selectedId={selectedDreamId} waves={waves} quality={batchQuality} />
           {constellationGroups?.length?<ConstellationThreads dreams={dreams} groups={constellationGroups} colour={theme.connections} focused={focusedConstellation} quality={renderProfile.effectiveQuality}/>:null}
           {sculpturePlan.batches.map((batch,i)=><DenseSculptures key={'dense:'+sculpturePlan.batchKeys[i]} dreams={batch} quality={batchQuality} sceneCount={dreams.length} material={material} reduceMotion={reduceMotion} onPress={focusDream}/>)}
           {sculpturePlan.individual.map((dream) => (
